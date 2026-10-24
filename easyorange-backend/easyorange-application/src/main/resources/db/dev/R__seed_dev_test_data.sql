@@ -141,7 +141,7 @@ INSERT INTO `eo_product` (
 -- 服饰鞋包 - 箱包(32)
 (50,  12,  '018bcfe5-aa68-7922-a3db-41564ef8aa38', 'Fjallraven Kanken 双肩包 森林绿',            599.00,   899.00, 1, 'ONLINE',         167, '2', '同城面交',   '微信: zhangmei_wx',  '北极狐,双肩包,经典',         'Fjallraven Kanken 双肩包 森林绿 北极狐 双肩包 经典',  0, NOW() - INTERVAL 26 DAY, NOW()),
 (51,  5,  '018bcfe5-aa68-7922-a3db-41564ef8aa38', 'Nike 运动双肩包 黑色 30L',                   159.00,   299.00, 1, 'ONLINE',         112, '3', '体育馆',     '微信: zhaowei_wx',   'Nike,双肩包,运动',           'Nike 运动双肩包 黑色 30L Nike 双肩包 运动',            0, NOW() - INTERVAL 21 DAY, NOW()),
--- 生活用品 - 宿舍资产(40)
+-- 生活用品 - 宿舍商品(40)
 (52,  1,  '018bcfe5-ae50-7d0e-8b91-0562ae97ba94', '小米台灯Pro 护眼阅读灯',                      89.00,   149.00, 1, 'ONLINE',         167, '2', '宿舍区',     '微信: testuser_wx',  '小米,台灯,护眼',             '小米台灯Pro 护眼阅读灯 小米 台灯 护眼',                0, NOW() - INTERVAL 39 DAY, NOW()),
 (53,  6,  '018bcfe5-ae50-7d0e-8b91-0562ae97ba94', '懒人加湿器 4.5L 静音款',                      89.00,   159.00, 0, 'SOLD',           134, '2', '南校区',     '微信: sunli_wx',     '加湿器,静音,家用',           '懒人加湿器 4.5L 静音款 加湿器 静音 家用',              0, NOW() - INTERVAL 52 DAY, NOW()),
 (54,  14,  '018bcfe5-ae50-7d0e-8b91-0562ae97ba94', '得力碎纸机 家用4级保密',                     199.00,   399.00, 1, 'ONLINE',          56, '3', '计算机学院', '微信: liguang_wx',   '得力,碎纸机,办公',          '得力碎纸机 家用4级保密 得力 碎纸机 办公',              0, NOW() - INTERVAL 11 DAY, NOW()),
@@ -577,19 +577,19 @@ INSERT INTO `eo_message` (
     `is_read`, `read_time`, `business_id`, `create_time`, `update_time`
 ) VALUES
 -- 欢迎消息
-('MSG01', NULL, '1',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 119 DAY, NULL, NOW() - INTERVAL 120 DAY, NOW()),
-('MSG02', NULL, '3',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 99 DAY,  NULL, NOW() - INTERVAL 100 DAY, NOW()),
-('MSG03', NULL, '4',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 79 DAY,  NULL, NOW() - INTERVAL 80 DAY,  NOW()),
-('MSG04', NULL, '5',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 59 DAY,  NULL, NOW() - INTERVAL 60 DAY,  NOW()),
-('MSG05', NULL, '6',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 54 DAY,  NULL, NOW() - INTERVAL 55 DAY,  NOW()),
-('MSG06', NULL, '7',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 49 DAY,  NULL, NOW() - INTERVAL 50 DAY,  NOW()),
-('MSG07', NULL, '8',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 44 DAY,  NULL, NOW() - INTERVAL 45 DAY,  NOW()),
-('MSG08', NULL, '9',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 94 DAY,  NULL, NOW() - INTERVAL 95 DAY,  NOW()),
-('MSG09', NULL, '10', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 39 DAY,  NULL, NOW() - INTERVAL 40 DAY,  NOW()),
-('MSG10', NULL, '11', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 34 DAY,  NULL, NOW() - INTERVAL 35 DAY,  NOW()),
-('MSG11', NULL, '12', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 29 DAY,  NULL, NOW() - INTERVAL 30 DAY,  NOW()),
-('MSG12', NULL, '13', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 24 DAY,  NULL, NOW() - INTERVAL 25 DAY,  NOW()),
-('MSG13', NULL, '14', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置资产，AI 工程化能力帮你定价、写描述，快去发布你的第一件资产吧~', 1, NOW() - INTERVAL 19 DAY,  NULL, NOW() - INTERVAL 20 DAY,  NOW()),
+('MSG01', NULL, '1',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 119 DAY, NULL, NOW() - INTERVAL 120 DAY, NOW()),
+('MSG02', NULL, '3',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 99 DAY,  NULL, NOW() - INTERVAL 100 DAY, NOW()),
+('MSG03', NULL, '4',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 79 DAY,  NULL, NOW() - INTERVAL 80 DAY,  NOW()),
+('MSG04', NULL, '5',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 59 DAY,  NULL, NOW() - INTERVAL 60 DAY,  NOW()),
+('MSG05', NULL, '6',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 54 DAY,  NULL, NOW() - INTERVAL 55 DAY,  NOW()),
+('MSG06', NULL, '7',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 49 DAY,  NULL, NOW() - INTERVAL 50 DAY,  NOW()),
+('MSG07', NULL, '8',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 44 DAY,  NULL, NOW() - INTERVAL 45 DAY,  NOW()),
+('MSG08', NULL, '9',  1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 94 DAY,  NULL, NOW() - INTERVAL 95 DAY,  NOW()),
+('MSG09', NULL, '10', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 39 DAY,  NULL, NOW() - INTERVAL 40 DAY,  NOW()),
+('MSG10', NULL, '11', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 34 DAY,  NULL, NOW() - INTERVAL 35 DAY,  NOW()),
+('MSG11', NULL, '12', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 29 DAY,  NULL, NOW() - INTERVAL 30 DAY,  NOW()),
+('MSG12', NULL, '13', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 24 DAY,  NULL, NOW() - INTERVAL 25 DAY,  NOW()),
+('MSG13', NULL, '14', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！在这里你可以发布闲置商品，AI 工程化能力帮你定价、写描述，快去发布你的第一件商品吧~', 1, NOW() - INTERVAL 19 DAY,  NULL, NOW() - INTERVAL 20 DAY,  NOW()),
 ('MSG14', NULL, '15', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！你的账号因连续登录失败已被临时锁定，如非本人操作请联系客服。', 1, NOW() - INTERVAL 14 DAY, NULL, NOW() - INTERVAL 15 DAY, NOW()),
 ('MSG15', NULL, '16', 1, '欢迎加入 EasyOrange', '欢迎来到 EasyOrange！你的账号因发布违规商品已被限制交易，完成整改后可申请恢复。', 1, NOW() - INTERVAL 11 DAY, NULL, NOW() - INTERVAL 12 DAY, NOW()),
 -- 商品上架提醒
@@ -598,19 +598,19 @@ INSERT INTO `eo_message` (
 -- 订单 2（liming 买 testuser 的 MacBook Air，已完成）消息链
 ('MSG18', NULL, '3',  3, '订单创建成功', '你已成功下单「MacBook Air M2 13寸 16+512 深空灰」，请尽快完成支付。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
 ('MSG19', NULL, '1',  3, '收到新订单',   '你的商品「MacBook Air M2 13寸 16+512 深空灰」有新订单，请尽快处理。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
-('MSG20', NULL, '3',  4, '支付成功',     '订单支付成功，资产方将尽快为你发货。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
+('MSG20', NULL, '3',  4, '支付成功',     '订单支付成功，卖家将尽快为你发货。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
 ('MSG21', NULL, '1',  4, '买家已付款', '买家已付款，请尽快发货。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
-('MSG22', NULL, '3',  3, '订单已完成',   '你已确认收货，订单完成，交易款已结算给资产方。', 1, NOW() - INTERVAL 53 DAY, '2', NOW() - INTERVAL 53 DAY, NOW()),
+('MSG22', NULL, '3',  3, '订单已完成',   '你已确认收货，订单完成，交易款已结算给卖家。', 1, NOW() - INTERVAL 53 DAY, '2', NOW() - INTERVAL 53 DAY, NOW()),
 ('MSG23', NULL, '1',  3, '交易完成',     '买家已确认收货，交易款已结算至你的账户。', 1, NOW() - INTERVAL 53 DAY, '2', NOW() - INTERVAL 53 DAY, NOW()),
 -- 订单 3（chenxiao 买 testuser 的 MacBook Pro，已完成）消息链
 ('MSG24', NULL, '8',  3, '订单创建成功', '你已成功下单「MacBook Pro 14寸 M3 Pro 16+512」，请尽快完成支付。', 1, NOW() - INTERVAL 50 DAY, '3', NOW() - INTERVAL 50 DAY, NOW()),
 ('MSG25', NULL, '1',  3, '收到新订单',   '你的商品「MacBook Pro 14寸 M3 Pro 16+512」有新订单，请尽快处理。', 1, NOW() - INTERVAL 50 DAY, '3', NOW() - INTERVAL 50 DAY, NOW()),
-('MSG26', NULL, '8',  3, '订单已完成',   '你已确认收货，订单完成，交易款已结算给资产方。', 1, NOW() - INTERVAL 48 DAY, '3', NOW() - INTERVAL 48 DAY, NOW()),
+('MSG26', NULL, '8',  3, '订单已完成',   '你已确认收货，订单完成，交易款已结算给卖家。', 1, NOW() - INTERVAL 48 DAY, '3', NOW() - INTERVAL 48 DAY, NOW()),
 ('MSG27', NULL, '1',  3, '交易完成',     '买家已确认收货，交易款已结算至你的账户。', 1, NOW() - INTERVAL 48 DAY, '3', NOW() - INTERVAL 48 DAY, NOW()),
 -- 订单 13（wangfang 买 zhouyang 的 PS5，已发货）消息链
 ('MSG28', NULL, '4',  3, '订单创建成功', '你已成功下单「PS5 光驱版 国行主机」，请尽快完成支付。', 1, NOW() - INTERVAL 6 DAY, '13', NOW() - INTERVAL 6 DAY, NOW()),
 ('MSG29', NULL, '7',  3, '收到新订单',   '你的商品「PS5 光驱版 国行主机」有新订单，请尽快处理。', 1, NOW() - INTERVAL 6 DAY, '13', NOW() - INTERVAL 6 DAY, NOW()),
-('MSG30', NULL, '4',  4, '支付成功',     '订单支付成功，资产方将尽快为你发货。', 1, NOW() - INTERVAL 5 DAY, '13', NOW() - INTERVAL 5 DAY, NOW()),
+('MSG30', NULL, '4',  4, '支付成功',     '订单支付成功，卖家将尽快为你发货。', 1, NOW() - INTERVAL 5 DAY, '13', NOW() - INTERVAL 5 DAY, NOW()),
 ('MSG31', NULL, '7',  4, '买家已付款', '买家已付款，请尽快发货。', 0, NULL, '13', NOW() - INTERVAL 5 DAY, NOW()),
 -- 订单 15（sunli 买 testuser 的 AirPods Pro 2，待付款）消息链
 ('MSG32', NULL, '6',  3, '订单创建成功', '你已成功下单「AirPods Pro 2 全新未拆封」，请尽快完成支付，30 分钟未付款订单自动取消。', 0, NULL, '15', NOW() - INTERVAL 1 DAY, NOW()),

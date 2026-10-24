@@ -67,7 +67,7 @@ class OrderNotificationEventConsumerTest {
         return new Message(new byte[0], props);
     }
 
-    private void mockClaimSuccess() {
+    private void mockIdempotencySuccess() {
         when(idempotencyChecker.tryMark(anyString(), anyString())).thenReturn(true);
     }
 
@@ -93,7 +93,7 @@ class OrderNotificationEventConsumerTest {
         @Test
         @DisplayName("订单创建后通知买家")
         void onOrderCreated_shouldSendNotification() {
-            mockClaimSuccess();
+            mockIdempotencySuccess();
 
             OrderCreatedEvent event = new OrderCreatedEvent(
                     "evt-1",
@@ -112,7 +112,7 @@ class OrderNotificationEventConsumerTest {
         @Test
         @DisplayName("订单支付后通知买家")
         void onOrderPaid_shouldSendNotification() {
-            mockClaimSuccess();
+            mockIdempotencySuccess();
 
             consumer.onOrderEvent(new OrderPaidEvent("evt-2", ORDER_ID, BUYER_ID), buildMessage());
 
@@ -122,7 +122,7 @@ class OrderNotificationEventConsumerTest {
         @Test
         @DisplayName("订单发货后通知买家")
         void onOrderShipped_shouldSendNotification() {
-            mockClaimSuccess();
+            mockIdempotencySuccess();
 
             consumer.onOrderEvent(new OrderShippedEvent("evt-3", ORDER_ID, BUYER_ID), buildMessage());
 
@@ -132,7 +132,7 @@ class OrderNotificationEventConsumerTest {
         @Test
         @DisplayName("订单完成后通知买家")
         void onOrderCompleted_shouldSendNotification() {
-            mockClaimSuccess();
+            mockIdempotencySuccess();
 
             consumer.onOrderEvent(
                     new OrderCompletedEvent("evt-4", ORDER_ID, BUYER_ID, SELLER_ID, List.of(PRODUCT_ID)),
@@ -144,7 +144,7 @@ class OrderNotificationEventConsumerTest {
         @Test
         @DisplayName("订单取消后通知买家")
         void onOrderCancelled_shouldSendNotification() {
-            mockClaimSuccess();
+            mockIdempotencySuccess();
 
             consumer.onOrderEvent(
                     new OrderCancelledEvent(
@@ -157,7 +157,7 @@ class OrderNotificationEventConsumerTest {
         @Test
         @DisplayName("订单退款后通知买家")
         void onOrderRefunded_shouldSendNotification() {
-            mockClaimSuccess();
+            mockIdempotencySuccess();
 
             consumer.onOrderEvent(
                     new OrderRefundedEvent(
@@ -175,7 +175,7 @@ class OrderNotificationEventConsumerTest {
         @Test
         @DisplayName("旧版消息（无 buyerId）降级跳过，不发送通知")
         void onEvent_withoutBuyerId_shouldSkip() {
-            mockClaimSuccess();
+            mockIdempotencySuccess();
 
             consumer.onOrderEvent(new OrderPaidEvent("evt-8", ORDER_ID, null), buildMessage());
 
@@ -185,7 +185,7 @@ class OrderNotificationEventConsumerTest {
         @Test
         @DisplayName("旧版创建消息（无 buyerId）同样降级跳过，不落脏数据")
         void onOrderCreated_withoutBuyerId_shouldSkip() {
-            mockClaimSuccess();
+            mockIdempotencySuccess();
 
             consumer.onOrderEvent(
                     new OrderCreatedEvent(
