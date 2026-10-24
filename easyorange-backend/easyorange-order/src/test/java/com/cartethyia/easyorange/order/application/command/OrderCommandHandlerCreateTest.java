@@ -155,7 +155,7 @@ class OrderCommandHandlerCreateTest {
     }
 
     @Test
-    @DisplayName("资产不存在时下单失败")
+    @DisplayName("商品不存在时下单失败")
     void createOrder_productNotFound_throws() {
         CreateOrderCommand command =
                 new CreateOrderCommand(List.of(new CreateOrderItem("999", 1)), "北京市朝阳区", "13800138000", null);
@@ -164,7 +164,7 @@ class OrderCommandHandlerCreateTest {
 
         assertThatThrownBy(() -> commandHandler.createOrder(BUYER_ID, command))
                 .isInstanceOf(OrderDomainException.class)
-                .hasMessageContaining("资产不存在");
+                .hasMessageContaining("商品不存在");
     }
 
     @Test

@@ -203,7 +203,7 @@ class OrderCreationIT {
     }
 
     @Test
-    @DisplayName("买家即资产方：领域不变量拒绝且无残留")
+    @DisplayName("买家即卖家：领域不变量拒绝且无残留")
     void createOrder_buyerEqualsSeller_rejected() {
         seedFixture(new BigDecimal("59.00"), 3);
 
@@ -254,7 +254,7 @@ class OrderCreationIT {
                 productId,
                 sellerId,
                 categoryId,
-                "IT 下单链路测试资产-" + run,
+                "IT 下单链路测试商品-" + run,
                 price,
                 stock,
                 now,

@@ -2,9 +2,9 @@ package com.cartethyia.easyorange.adapter.outbound.elasticsearch;
 
 import co.elastic.clients.elasticsearch._types.SortOptions;
 import co.elastic.clients.elasticsearch._types.SortOrder;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.model.RrfFusion;
-import com.cartethyia.easyorange.ai.domain.port.AssetRetrievalPort;
+import com.cartethyia.easyorange.ai.domain.port.ProductRetrievalPort;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -30,15 +30,15 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 在售资产检索（ES 适配器）— 实现 {@link AssetRetrievalPort}。
+ * 在售商品检索（ES 适配器）— 实现 {@link ProductRetrievalPort}。
  * <p>
  * <b>与 {@link KnowledgeElasticsearchAdapter} 刻意对称：两路独立召回 + RRF 排名融合。</b>
  * kNN（{@code nameEmbedding}，dense_vector）与 BM25（{@code multi_match name^3/description}）各查一次，
  * 再用 {@link RrfFusion} 按排名融合。同请求里「knn + query」不行 —— ES 会把两路分数按内部规则合成
  * 一个分值，拿不到各自排名；而余弦相似度与 BM25 分值量纲不可比，只有排名能融。
  * <p>
- * <b>只召回 {@code ONLINE} 资产</b>：对话里推荐的每一条都得当下可下单，把草稿 / 待审核 / 已售资产
- * 推给用户是坏演示。过滤条件在两路召回里都带上（不能只过滤一路，否则漏掉的那路会把不可售资产带进候选池）。
+ * <b>只召回 {@code ONLINE} 商品</b>：对话里推荐的每一条都得当下可下单，把草稿 / 待审核 / 已售商品
+ * 推给用户是坏演示。过滤条件在两路召回里都带上（不能只过滤一路，否则漏掉的那路会把不可售商品带进候选池）。
  * <p>
  * 单路失败不影响另一路：任一路抛异常就退化为单路召回（与知识库同一语义）。
  */
@@ -47,7 +47,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Primary
 @ConditionalOnProperty(name = "easyorange.search.elasticsearch.enabled", havingValue = "true")
 @RequiredArgsConstructor
-public class AssetElasticsearchAdapter implements AssetRetrievalPort {
+public class ProductElasticsearchAdapter implements ProductRetrievalPort {
 
     /** 每路召回条数 = topK 的倍数：给融合留出「单路低位但另一路高位」的翻盘空间。 */
     private static final int CANDIDATE_MULTIPLIER = 2;
@@ -66,7 +66,7 @@ public class AssetElasticsearchAdapter implements AssetRetrievalPort {
     private final SearchLegMetrics legMetrics;
 
     @Override
-    public List<AssetHit> search(String query, List<Float> queryEmbedding, int topK) {
+    public List<ProductHit> search(String query, List<Float> queryEmbedding, int topK) {
         if (topK <= 0) {
             return List.of();
         }
@@ -113,12 +113,12 @@ public class AssetElasticsearchAdapter implements AssetRetrievalPort {
                 ids.add(hit.getId());
                 docs.put(hit.getId(), hit.getContent());
             }
-            legMetrics.record(SearchLegMetrics.Source.ASSET, leg, Duration.ofNanos(System.nanoTime() - start), true);
+            legMetrics.record(SearchLegMetrics.Source.CHAT, leg, Duration.ofNanos(System.nanoTime() - start), true);
             return new Leg(ids, docs);
         } catch (Exception e) {
             // 单路失败不影响另一路：退化为单路召回（向量那路优先于零结果）
-            log.warn("Asset retrieval leg failed, falling back to single-leg ranking", e);
-            legMetrics.record(SearchLegMetrics.Source.ASSET, leg, Duration.ofNanos(System.nanoTime() - start), false);
+            log.warn("Product retrieval leg failed, falling back to single-leg ranking", e);
+            legMetrics.record(SearchLegMetrics.Source.CHAT, leg, Duration.ofNanos(System.nanoTime() - start), false);
             return new Leg(List.of(), Map.of());
         }
     }
@@ -194,11 +194,11 @@ public class AssetElasticsearchAdapter implements AssetRetrievalPort {
                 .add(objectMapper.createObjectNode().set("term", term));
     }
 
-    private static AssetHit toHit(ProductDocument doc, double score) {
+    private static ProductHit toHit(ProductDocument doc, double score) {
         if (doc == null) {
             return null;
         }
-        return new AssetHit(
+        return new ProductHit(
                 doc.getId(),
                 doc.getName(),
                 doc.getPrice() != null ? BigDecimal.valueOf(doc.getPrice()) : null,

@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * 已召回资产的价格统计 — market_price_stats 工具的观察物（件数 / 均价 / 价格区间，零 LLM 调用）。
+ * 已召回商品的价格统计 — market_price_stats 工具的观察物（件数 / 均价 / 价格区间，零 LLM 调用）。
  * {@link #count()} 是<b>有效价格件数</b>而非入参件数：面议（price 为 null）与非正价不进统计，也不能算进均价分母。
  */
 public final class PriceStats {
@@ -25,13 +25,13 @@ public final class PriceStats {
     }
 
     /** 无有效价格（空列表 / 全为 null / 全为非正）时返回 empty。 */
-    public static Optional<PriceStats> of(List<AssetHit> hits) {
+    public static Optional<PriceStats> of(List<ProductHit> hits) {
         if (hits == null) {
             return Optional.empty();
         }
         List<BigDecimal> prices = hits.stream()
                 .filter(Objects::nonNull)
-                .map(AssetHit::price)
+                .map(ProductHit::price)
                 .filter(price -> price != null && price.signum() > 0)
                 .toList();
         if (prices.isEmpty()) {

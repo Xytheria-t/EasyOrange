@@ -86,11 +86,11 @@ class PromptContentTest {
     void allPromptsAtControlledVersions() {
         // 已升版 prompt 单列；版本号受控 —— 模板内容变更必须同升版本（同名多版本按号取最新）
         var bumpedVersions = java.util.Map.of(
-                "ai_chat_tool_system", "v4.6.0",
-                "ai_chat_system", "v1.4.0",
+                "ai_chat_tool_system", "v4.6.1",
+                "ai_chat_system", "v1.4.1",
                 "auto_listing", "v2.0.0",
-                "auto_listing_tool_system", "v1.1.0",
-                "auto_listing_image_clues", "v1.0.0");
+                "auto_listing_tool_system", "v1.1.1",
+                "auto_listing_image_clues", "v1.0.1");
         for (String name : ALL_PROMPTS) {
             var template = registry.getLatest(name).orElseThrow();
             assertThat(template.version())

@@ -383,7 +383,7 @@ function ProductDetailPage() {
                                             onClick={handleContactSeller}
                                         >
                                             <MessageCircle size={18} />
-                                            联系资产方
+                                            联系卖家
                                         </Button>
                                     </>
                                 )}
@@ -415,7 +415,7 @@ function ProductDetailPage() {
                                         <User size={16} />
                                     </div>
                                     <div className="pdp-detail-content">
-                                        <span className="pdp-detail-label">资产方</span>
+                                        <span className="pdp-detail-label">卖家</span>
                                         <span className="pdp-detail-value">{product.sellerName}</span>
                                     </div>
                                 </div>
@@ -428,8 +428,7 @@ function ProductDetailPage() {
                                 </div>
                                 <div className="pdp-description-body">
                                     <p className="pdp-description-text">
-                                        {product.description ||
-                                            '资产方暂未填写详细描述，可通过「联系资产方」了解更多信息'}
+                                        {product.description || '卖家暂未填写详细描述，可通过「联系卖家」了解更多信息'}
                                     </p>
                                 </div>
                             </div>
@@ -588,7 +587,7 @@ function ProductDetailPage() {
                                 </span>
                                 <div className="pdp-ai-tips-item-body">
                                     <strong>确认细节再交易</strong>
-                                    <p>建议与资产方确认资产细节后再进行交易</p>
+                                    <p>建议与卖家确认商品细节后再进行交易</p>
                                 </div>
                             </li>
                             <li className="pdp-ai-tips-item">
@@ -656,7 +655,7 @@ function ProductDetailPage() {
                                     });
                                 }}
                             >
-                                <span className="text-muted-foreground">私聊资产方协商交易地点</span>
+                                <span className="text-muted-foreground">私聊卖家协商交易地点</span>
                                 <MessageCircle size={16} className="text-muted-foreground" />
                             </Button>
                         </div>
@@ -679,7 +678,7 @@ function ProductDetailPage() {
                             <Label htmlFor="order-remark">备注</Label>
                             <Textarea
                                 id="order-remark"
-                                placeholder="选填，对资产方留言"
+                                placeholder="选填，对卖家留言"
                                 rows={3}
                                 {...orderForm.register('remark')}
                             />

@@ -5,10 +5,10 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 /**
- * product 模块错误码 — 资产（B2001~）与分类（B2020~）共用本枚举，范围 B2001-B2999，HTTP 状态映射见
+ * product 模块错误码 — 商品（B2001~）与分类（B2020~）共用本枚举，范围 B2001-B2999，HTTP 状态映射见
  * {@link IResultCode#resolveStatus(String)}。
  * <p>
- * <b>一个模块一个码枚举</b>：分类是资产域的概念（商品挂在分类上），不另开 {@code CategoryResultCode}，
+ * <b>一个模块一个码枚举</b>：分类是商品域的概念（商品挂在分类上），不另开 {@code CategoryResultCode}，
  * 模块内多个领域概念靠码值段区分，异常侧同样只留一个根类 {@code ProductDomainException}（见 ArchUnit 规则 11）。
  * <p>
  * 码值空洞（B2002 / B2004 / B2006~B2008 / B2010 / B2011 / B2013~B2018）是刻意的：状态拒绝统一走
@@ -18,12 +18,12 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum ProductResultCode implements IResultCode {
-    PRODUCT_NOT_FOUND("B2001", "资产不存在"),
-    PRODUCT_OUT_OF_STOCK("B2003", "资产库存不足"),
-    PRODUCT_NOT_OWNER("B2005", "非资产所有者"),
-    PRODUCT_STATUS_INVALID("B2009", "资产状态不合法"),
+    PRODUCT_NOT_FOUND("B2001", "商品不存在"),
+    PRODUCT_OUT_OF_STOCK("B2003", "商品库存不足"),
+    PRODUCT_NOT_OWNER("B2005", "非商品所有者"),
+    PRODUCT_STATUS_INVALID("B2009", "商品状态不合法"),
     INVALID_CONDITION_LEVEL("B2012", "成色等级不合法"),
-    PRODUCT_ERROR("B2019", "资产业务异常"),
+    PRODUCT_ERROR("B2019", "商品业务异常"),
 
     // ── 分类（B2020 起） ──
     // 分类原先由 admin 模块用裸中文串抛 BusinessException，既无错误码也无法聚合观测；

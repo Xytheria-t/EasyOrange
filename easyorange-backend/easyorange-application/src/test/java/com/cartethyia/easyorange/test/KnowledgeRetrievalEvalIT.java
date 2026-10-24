@@ -28,7 +28,7 @@ import org.springframework.data.elasticsearch.core.SearchHit;
 /**
  * 知识库侧检索评测 + 三腿消融（kNN-only / BM25-only / RRF 融合），跑**真实 embedding** 语义空间。
  * <p>
- * 与 {@code AssetRetrievalEvalIT}（合成 one-hot 向量）构成本项目检索证据的两层口径，引用时不得混写：
+ * 与 {@code ProductRetrievalEvalIT}（合成 one-hot 向量）构成本项目检索证据的两层口径，引用时不得混写：
  * 那一层证「融合机制有效 + kNN 路本身可用」，本 IT 证「真实语义空间的混合检索增益」——
  * 合成向量里同主题即余弦 1.0，量不出语义近邻对词面近邻的增益差。
  * <p>

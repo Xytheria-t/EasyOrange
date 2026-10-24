@@ -15,7 +15,7 @@ public interface ProductSnapshotPort {
     List<ProductSnapshot> findSnapshots(List<ProductId> productIds);
 
     /**
-     * 资产快照 — 实时状态（价格/状态/库存，下单校验与定价以此为准）+ 展示信息（标题/主图/描述/成色）。
+     * 商品快照 — 实时状态（价格/状态/库存，下单校验与定价以此为准）+ 展示信息（标题/主图/描述/成色）。
      */
     record ProductSnapshot(
             ProductId productId,

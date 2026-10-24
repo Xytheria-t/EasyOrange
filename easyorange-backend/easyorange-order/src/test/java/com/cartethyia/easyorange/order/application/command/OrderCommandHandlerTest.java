@@ -250,7 +250,7 @@ class OrderCommandHandlerTest {
         }
 
         @Test
-        @DisplayName("非资产方尝试发货时抛出异常")
+        @DisplayName("非卖家尝试发货时抛出异常")
         void shipOrder_notSeller() {
             ShipOrderCommand command = new ShipOrderCommand(ORDER_ID);
 

@@ -22,6 +22,6 @@ public interface StockLedgerRepository {
      */
     boolean recordIfAbsent(StockChange change);
 
-    /** 对账扫描：返回余额与最近一条流水快照不一致的资产。{@code limit} 为单次上限，异常时避免刷爆日志与告警。 */
+    /** 对账扫描：返回余额与最近一条流水快照不一致的商品。{@code limit} 为单次上限，异常时避免刷爆日志与告警。 */
     List<StockDrift> findDrifts(int limit);
 }

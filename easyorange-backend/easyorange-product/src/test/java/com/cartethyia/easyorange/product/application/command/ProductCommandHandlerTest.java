@@ -93,14 +93,14 @@ class ProductCommandHandlerTest {
     }
 
     @Test
-    @DisplayName("库存为 0 的资产也能创建（基线流水 delta=0，下单接口不限制 stock=0）")
+    @DisplayName("库存为 0 的商品也能创建（基线流水 delta=0，下单接口不限制 stock=0）")
     void createProduct_zeroStock_recordsZeroBaseline() {
         when(productRepository.save(any(Product.class)))
                 .thenAnswer(invocation -> ((Product) invocation.getArgument(0)).assignId("43"));
 
         CreateProductCommand command = new CreateProductCommand(
                 "2",
-                "零库存资产",
+                "零库存商品",
                 new BigDecimal("100"),
                 null,
                 0,
@@ -223,7 +223,7 @@ class ProductCommandHandlerTest {
     }
 
     @Test
-    @DisplayName("库存流水拒绝零数量的扣减/恢复，但允许库存为 0 的资产建基线（下单接口不限制 stock=0）")
+    @DisplayName("库存流水拒绝零数量的扣减/恢复，但允许库存为 0 的商品建基线（下单接口不限制 stock=0）")
     void stockChange_shouldRejectZeroQuantity() {
         var productId = ProductId.of(PRODUCT_ID);
 

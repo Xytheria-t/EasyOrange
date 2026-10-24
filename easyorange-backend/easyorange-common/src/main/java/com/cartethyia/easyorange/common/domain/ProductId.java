@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public record ProductId(@JsonValue String value) {
 
     public ProductId {
-        BizRequire.notBlank(value, "资产ID不能为空");
+        BizRequire.notBlank(value, "商品ID不能为空");
     }
 
     @JsonCreator

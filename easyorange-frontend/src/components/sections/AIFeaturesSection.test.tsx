@@ -23,14 +23,14 @@ describe('AIFeaturesSection', () => {
 
         expect(screen.getByText('AI 工程化')).toBeInTheDocument();
         expect(screen.getByText('两条主线')).toBeInTheDocument();
-        expect(screen.getByText('资产方省心')).toBeInTheDocument();
+        expect(screen.getByText('卖家省心')).toBeInTheDocument();
         expect(screen.getByText('认领方放心')).toBeInTheDocument();
     });
 
     it('renders two swimlanes grouped by mainline', () => {
         render(<AIFeaturesSection />);
 
-        expect(screen.getByText('资产方')).toBeInTheDocument();
+        expect(screen.getByText('卖家')).toBeInTheDocument();
         expect(screen.getByText('认领方')).toBeInTheDocument();
         expect(screen.getByText('发布助手单入口')).toBeInTheDocument();
         expect(screen.getByText('对话式找货')).toBeInTheDocument();

@@ -155,7 +155,7 @@ function MessagesPage() {
     const subtitle =
         totalUnread > 0
             ? `${sessions.length} 个会话 · ${totalUnread} 条未读`
-            : `${sessions.length} 个会话 · 与资产方实时沟通`;
+            : `${sessions.length} 个会话 · 与卖家实时沟通`;
 
     const listPanel = (() => {
         if (isLoading) {

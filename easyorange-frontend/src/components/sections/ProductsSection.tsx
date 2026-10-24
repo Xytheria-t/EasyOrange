@@ -141,8 +141,8 @@ export default function ProductsSection() {
             <div className="container">
                 <div className={`section-header reveal ${isVisible ? 'revealed' : ''}`}>
                     <span className="section-tag">精选推荐</span>
-                    <h2 className="section-title">热门资产</h2>
-                    <p className="section-desc">精心挑选的优质资产，总有一款适合你</p>
+                    <h2 className="section-title">热门商品</h2>
+                    <p className="section-desc">精心挑选的优质商品，总有一款适合你</p>
                 </div>
 
                 <div className={`products-filter reveal delay-100 ${isVisible ? 'revealed' : ''}`}>
@@ -213,14 +213,14 @@ export default function ProductsSection() {
                         ))
                     ) : (
                         <div className="text-center py-12 col-span-full">
-                            <p className="text-secondary">暂无资产</p>
+                            <p className="text-secondary">暂无商品</p>
                         </div>
                     )}
                 </div>
 
                 <div className={`products-more reveal delay-[400ms] ${isVisible ? 'revealed' : ''}`}>
                     <Button variant="outline" size="lg" onClick={() => navigate('/products')}>
-                        <span>查看更多资产</span>
+                        <span>查看更多商品</span>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                             <line x1="5" y1="12" x2="19" y2="12" />
                             <polyline points="12 5 19 12 12 19" />

@@ -51,7 +51,7 @@ public class OrderCommandHandler {
 
     private static final String ORDER_LOCK_PREFIX = "eo:order:lock:product:";
     private static final long LOCK_TRY_TIMEOUT_SECONDS = 10;
-    private static final String LOCK_BUSY_MESSAGE = "资产下单繁忙，请稍后重试";
+    private static final String LOCK_BUSY_MESSAGE = "商品下单繁忙，请稍后重试";
 
     private final OrderRepository orderRepository;
     private final DomainEventPublisher domainEventPublisher;
@@ -82,7 +82,7 @@ public class OrderCommandHandler {
         }
     }
 
-    /** 锁键按 productId 排序获取，避免多资产并发下单互相等待形成死锁。 */
+    /** 锁键按 productId 排序获取，避免多商品并发下单互相等待形成死锁。 */
     private List<String> buildLockKeys(CreateOrderCommand command) {
         return command.items().stream()
                 .map(CreateOrderCommand.CreateOrderItem::productId)
@@ -93,7 +93,7 @@ public class OrderCommandHandler {
     }
 
     private CreateOrderResult createOrderFlow(String buyerId, CreateOrderCommand command) {
-        // 准备订单项数据（含资产存在/在线/库存/同资产方校验）
+        // 准备订单项数据（含商品存在/在线/库存/同卖家校验）
         OrderItemPreparer.PreparationResult preparation = itemPreparer.prepareOrderItems(command.items());
 
         Transition<Order, OrderCreatedEvent> result = Order.createOrder(new OrderCreateSpec(

@@ -100,7 +100,7 @@ const PIPELINE_STEPS: PipelineStep[] = [
         icon: <SearchIcon />,
         title: '对话式检索',
         subtitle: 'kNN + BM25 双路召回',
-        detail: 'RRF 融合排名,只检索在售资产,答案带 [来源:标题] 溯源',
+        detail: 'RRF 融合排名,只检索在售商品,答案带 [来源:标题] 溯源',
     },
     {
         id: 'chat',
@@ -182,7 +182,7 @@ function PipelineStepRow({ step, isActive, isDone }: { step: PipelineStep; isAct
 const LANES = [
     {
         side: 'seller',
-        tag: '资产方',
+        tag: '卖家',
         title: '发布助手单入口',
         desc: '拍一张照,建议价与描述一次生成',
     },
@@ -263,7 +263,7 @@ function AIFeaturesSection() {
                             <span className="label-rule" aria-hidden="true" />
                         </span>
                         <h2 className="ai-features-title">
-                            <span className="title-side title-side-seller">资产方省心</span>
+                            <span className="title-side title-side-seller">卖家省心</span>
                             <span className="title-dot">·</span>
                             <span className="title-side title-side-buyer">认领方放心</span>
                         </h2>
@@ -272,7 +272,7 @@ function AIFeaturesSection() {
                         <span className="subtitle-side">
                             <span className="subtitle-dot subtitle-dot-seller" aria-hidden="true" />
                             <span>
-                                <strong>资产方侧</strong>,拍照识别一次产出建议价与标题描述
+                                <strong>卖家侧</strong>,拍照识别一次产出建议价与标题描述
                             </span>
                         </span>
                         <span className="subtitle-divider" aria-hidden="true" />

@@ -111,7 +111,7 @@ export function useProduct(id: string) {
 /**
  * 批量取商品（AI 对话引用溯源用）。
  *
- * AI 侧的召回物（AssetHit）只有 id / 标题 / 价格 / 类目 / 成色描述，够不上
+ * AI 侧的召回物（ProductHit）只有 id / 标题 / 价格 / 类目 / 成色描述，够不上
  * ProductCard 需要的完整 Product（图片、卖家、地点、原价、浏览量）。这里按
  * 召回出的 productId 走公开的 /products/batch 一次补全，而不是让后端把商品
  * 字段塞进 ES 文档 —— 那些字段变更频繁，索引侧多一份映射就要跟着重建一次。

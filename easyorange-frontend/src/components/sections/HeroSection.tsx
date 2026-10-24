@@ -270,8 +270,8 @@ export default function HeroSection() {
                             <input
                                 type="text"
                                 className="search-input"
-                                placeholder="搜索你想要的资产..."
-                                aria-label="搜索资产"
+                                placeholder="搜索你想要的商品..."
+                                aria-label="搜索商品"
                                 value={searchKeyword}
                                 onChange={e => setSearchKeyword(e.target.value)}
                             />
@@ -376,7 +376,7 @@ export default function HeroSection() {
                             >
                                 0
                             </span>
-                            <span className="stat-label">在管资产</span>
+                            <span className="stat-label">在管商品</span>
                         </div>
                         <div className="stat-divider"></div>
                         <div className="stat-item">

@@ -59,21 +59,21 @@ class OrderTest {
         }
 
         @Test
-        @DisplayName("认领方不能认领自己的资产")
+        @DisplayName("认领方不能认领自己的商品")
         void createOrder_buyerEqualsSeller_throws() {
             assertThatThrownBy(() -> Order.createOrder(
                             aCreateSpec().buyerId(BUYER_ID).sellerId(BUYER_ID).build()))
                     .isInstanceOf(BusinessException.class)
-                    .hasMessageContaining("不能认领自己的资产");
+                    .hasMessageContaining("不能认领自己的商品");
         }
 
         @Test
-        @DisplayName("订单资产不能为空")
+        @DisplayName("订单商品不能为空")
         void createOrder_emptyItems_throws() {
             assertThatThrownBy(() ->
                             Order.createOrder(aCreateSpec().items(List.of()).build()))
                     .isInstanceOf(BusinessException.class)
-                    .hasMessageContaining("订单资产不能为空");
+                    .hasMessageContaining("订单商品不能为空");
         }
     }
 

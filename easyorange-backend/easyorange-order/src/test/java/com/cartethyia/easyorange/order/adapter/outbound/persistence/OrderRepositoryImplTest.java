@@ -96,7 +96,7 @@ class OrderRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("findExpiredOrders 批量加载行项，取消事件携带资产与数量（缺行项会导致库存永不恢复）")
+    @DisplayName("findExpiredOrders 批量加载行项，取消事件携带商品与数量（缺行项会导致库存永不恢复）")
     void findExpiredOrders_loadsItems() {
         when(orderMapper.selectList(any())).thenReturn(List.of(pendingPaymentOrderDO()));
         when(orderItemMapper.selectList(any())).thenReturn(List.of(itemDO()));

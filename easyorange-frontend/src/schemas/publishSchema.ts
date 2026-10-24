@@ -10,14 +10,14 @@ import { z } from 'zod';
  * 避免 input/output 类型不一致问题。
  */
 export const publishSchema = z.object({
-    name: z.string().min(1, '请输入资产名称').max(200, '资产名称最多200个字符'),
+    name: z.string().min(1, '请输入商品名称').max(200, '商品名称最多200个字符'),
     description: z.string().max(2000, '描述最多2000个字符'),
     price: z
         .string()
         .min(1, '请输入价格')
         .refine(val => !Number.isNaN(Number(val)) && Number(val) > 0, '请输入有效价格'),
     originalPrice: z.string(),
-    categoryId: z.string().min(1, '请选择资产类别'),
+    categoryId: z.string().min(1, '请选择商品类别'),
     conditionLevel: z.string().min(1, '请选择新旧程度'),
     stock: z.string(),
     location: z.string().max(100, '地点最多100个字符'),

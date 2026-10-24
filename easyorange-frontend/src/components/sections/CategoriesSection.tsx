@@ -93,7 +93,7 @@ const CATEGORY_DESCS: Record<string, string> = {
 };
 
 function getCategoryDesc(name: string): string {
-    return CATEGORY_DESCS[name] || '精选资产 · 品质保证';
+    return CATEGORY_DESCS[name] || '精选商品 · 品质保证';
 }
 
 export default function CategoriesSection() {
@@ -156,7 +156,7 @@ export default function CategoriesSection() {
                 <div className="section-header reveal">
                     <span className="section-tag">探索分类</span>
                     <h2 className="section-title">发现你需要的</h2>
-                    <p className="section-desc">精选热门品类，快速找到心仪资产</p>
+                    <p className="section-desc">精选热门品类，快速找到心仪商品</p>
                 </div>
 
                 <div className="categories-grid reveal-stagger">

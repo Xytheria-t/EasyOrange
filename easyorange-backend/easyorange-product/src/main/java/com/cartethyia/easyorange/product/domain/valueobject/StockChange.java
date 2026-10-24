@@ -9,11 +9,11 @@ import com.cartethyia.easyorange.product.domain.enums.StockChangeType;
  * <p>
  * 幂等键为 {@code (changeType, bizId, productId)}：携带业务单号（订单 ID）的变更只允许落账一次，
  * 重复投递撞唯一键即跳过；{@link StockChangeType#INIT} / {@link StockChangeType#ADJUST} 的 {@code bizId} 为
- * {@code null}（MySQL 唯一索引不约束 NULL），因此同一资产可多次人工调整。
+ * {@code null}（MySQL 唯一索引不约束 NULL），因此同一商品可多次人工调整。
  *
  * @param changeType 变更类型
  * @param bizId      业务单号（订单 ID），{@code null} 表示不参与幂等约束
- * @param productId  资产 ID
+ * @param productId  商品 ID
  * @param delta      库存变化量（正数增加 / 负数减少）
  * @param stockAfter 变更后库存余额，对账基准
  */
@@ -21,7 +21,7 @@ public record StockChange(StockChangeType changeType, String bizId, ProductId pr
 
     public StockChange {
         BizRequire.notNull(changeType, "库存变更类型不能为空");
-        BizRequire.notNull(productId, "资产 ID 不能为空");
+        BizRequire.notNull(productId, "商品 ID 不能为空");
         BizRequire.requireTrue(stockAfter >= 0, "变更后库存不能为负数: " + stockAfter);
         BizRequire.requireTrue(
                 bizId != null || changeType == StockChangeType.INIT || changeType == StockChangeType.ADJUST,

@@ -10,9 +10,9 @@ export interface ChatRequest {
  * 前端拿 id 去查的都是真实记录：模型在正文里写错标题，点开仍会落到真实存在的那一条。
  */
 export interface ChatSource {
-    /** knowledge = 平台规则引文；asset = 在售资产，可点进商品详情 */
-    type: 'knowledge' | 'asset';
-    /** 命中文档 ID 或资产 ID */
+    /** knowledge = 平台规则引文；product = 在售商品引用，可点进商品详情 */
+    type: 'knowledge' | 'product';
+    /** 命中文档 ID 或商品 ID */
     id: string;
     title: string;
 }

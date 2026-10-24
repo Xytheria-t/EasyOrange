@@ -90,7 +90,7 @@ class KnowledgeRetrievalAppServiceTest {
     }
 
     @Test
-    @DisplayName("查询向量化失败 -> 退化为 BM25 单路召回（与资产侧同口径，不整条返回空）")
+    @DisplayName("查询向量化失败 -> 退化为 BM25 单路召回（与商品侧同口径，不整条返回空）")
     void search_embedFailureFallsBackToBm25() {
         setUpRetrieval();
         when(indexPortProvider.getIfAvailable()).thenReturn(indexPort);

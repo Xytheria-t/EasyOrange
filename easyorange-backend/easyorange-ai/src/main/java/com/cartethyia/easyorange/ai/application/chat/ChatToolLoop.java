@@ -10,10 +10,10 @@ import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopKernel;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopOutcome;
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
-import com.cartethyia.easyorange.ai.domain.model.AssetDetail;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
 import com.cartethyia.easyorange.ai.domain.model.ChatTurn;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
+import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.model.UserPreference;
 import com.cartethyia.easyorange.ai.domain.port.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.domain.port.PromptRegistryPort;
@@ -101,8 +101,8 @@ public class ChatToolLoop {
      */
     public record Result(
             List<KnowledgeHit> knowledgeHits,
-            List<AssetHit> assetHits,
-            List<AssetDetail> details,
+            List<ProductHit> productHits,
+            List<ProductDetail> details,
             ToolLoopOutcome outcome,
             int rounds,
             List<String> toolPath) {
@@ -110,13 +110,18 @@ public class ChatToolLoop {
         /** 出循环时一次性定稿 — 三个召回物来自 {@code tools} 实例上已积累的累加器，循环只有这一处读它。 */
         static Result of(ChatTools tools, ToolLoopOutcome outcome, int rounds, List<String> toolPath) {
             return new Result(
-                    tools.knowledgeHits(), tools.assetHits(), tools.details(), outcome, rounds, List.copyOf(toolPath));
+                    tools.knowledgeHits(),
+                    tools.productHits(),
+                    tools.details(),
+                    outcome,
+                    rounds,
+                    List.copyOf(toolPath));
         }
     }
 
     // ── 入口与装配 ──
 
-    /** 入口：跑完一次完整的多步循环，返回召回物（知识 / 资产 / 详情）与出口、轮数、工具轨迹。 */
+    /** 入口：跑完一次完整的多步循环，返回召回物（知识 / 商品 / 详情）与出口、轮数、工具轨迹。 */
     public Result run(Input input) {
         ChatTools tools = toolsFactory.create(attributedUserId(input));
         ToolLoopKernel.Result result = loopKernel.run(spec(input, tools));
@@ -201,7 +206,7 @@ public class ChatToolLoop {
         ToolCallArguments parsed = decision.parsedArguments();
         return switch (decision.tool()) {
             case ChatTools.TOOL_PRODUCT_DETAIL -> parsed.productId();
-            case ChatTools.TOOL_COMPARE_ASSETS ->
+            case ChatTools.TOOL_COMPARE_PRODUCTS ->
                 parsed.productIds() == null ? null : String.join("、", parsed.productIds());
             case ChatTools.TOOL_REMEMBER_PREFERENCE ->
                 orEmpty(parsed.preferenceKey()) + "=" + orEmpty(parsed.preferenceValue());

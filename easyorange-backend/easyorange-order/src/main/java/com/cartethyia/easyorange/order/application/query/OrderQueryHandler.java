@@ -56,7 +56,7 @@ public class OrderQueryHandler {
     }
 
     /**
-     * 我售出的订单（资产方视角） — sellerId 自动填充为当前登录用户。
+     * 我售出的订单（卖家视角） — sellerId 自动填充为当前登录用户。
      */
     @Transactional(readOnly = true)
     public PageResult<OrderVO> getSoldOrders(String userId, OrderQueryCondition query) {

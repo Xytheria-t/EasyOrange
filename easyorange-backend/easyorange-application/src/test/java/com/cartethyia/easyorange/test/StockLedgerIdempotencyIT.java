@@ -96,7 +96,7 @@ class StockLedgerIdempotencyIT extends AbstractIntegrationTest {
                 sellerId,
                 new CreateProductCommand(
                         "2",
-                        "IT 库存流水资产",
+                        "IT 库存流水商品",
                         new BigDecimal("10.00"),
                         null,
                         stock,

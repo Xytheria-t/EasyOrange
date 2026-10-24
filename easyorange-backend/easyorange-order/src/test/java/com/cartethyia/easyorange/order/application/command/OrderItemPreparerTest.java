@@ -50,11 +50,11 @@ class OrderItemPreparerTest {
 
     private static ProductSnapshot snapshot(String productId, String sellerId, boolean online, int stock) {
         return new ProductSnapshot(
-                productId, sellerId, new BigDecimal("99.99"), online, stock, "资产-" + productId, "img1", "描述", "A");
+                productId, sellerId, new BigDecimal("99.99"), online, stock, "商品-" + productId, "img1", "描述", "A");
     }
 
     @Test
-    @DisplayName("成功准备：一次读齐快照，返回资产方 ID 与含展示信息的订单项")
+    @DisplayName("成功准备：一次读齐快照，返回卖家 ID 与含展示信息的订单项")
     void prepare_validItems_returnsSellerAndEnrichedOrderItems() {
         when(productInventoryPort.getSnapshots(any()))
                 .thenReturn(List.of(snapshot("100", SELLER_ID, true, 10), snapshot("101", SELLER_ID, true, 3)));
@@ -67,7 +67,7 @@ class OrderItemPreparerTest {
         var first = result.orderItems().getFirst();
         assertThat(first.id()).isEqualTo(ITEM_ID);
         assertThat(first.productId().value()).isEqualTo("100");
-        assertThat(first.snapshot().name()).isEqualTo("资产-100");
+        assertThat(first.snapshot().name()).isEqualTo("商品-100");
         assertThat(first.snapshot().image()).isEqualTo("img1");
         assertThat(first.snapshot().conditionLevel()).isEqualTo("A");
         assertThat(first.quantity()).isEqualTo(2);
@@ -75,7 +75,7 @@ class OrderItemPreparerTest {
     }
 
     @Test
-    @DisplayName("资产缺展示信息时，订单留痕的展示字段回退为空串")
+    @DisplayName("商品缺展示信息时，订单留痕的展示字段回退为空串")
     void prepare_blankDisplayFields_fallsBackToEmptyStrings() {
         when(productInventoryPort.getSnapshots(any()))
                 .thenReturn(List.of(new ProductSnapshot(
@@ -93,43 +93,43 @@ class OrderItemPreparerTest {
     }
 
     @Test
-    @DisplayName("资产不存在时抛异常")
+    @DisplayName("商品不存在时抛异常")
     void prepare_missingProduct_throws() {
         when(productInventoryPort.getSnapshots(any())).thenReturn(List.of());
 
         assertThatThrownBy(() -> preparer.prepareOrderItems(List.of(item("999", 1))))
                 .isInstanceOf(OrderDomainException.class)
-                .hasMessageContaining("资产不存在: 999");
+                .hasMessageContaining("商品不存在: 999");
     }
 
     @Test
-    @DisplayName("资产已下架时抛异常")
+    @DisplayName("商品已下架时抛异常")
     void prepare_offlineProduct_throws() {
         when(productInventoryPort.getSnapshots(any())).thenReturn(List.of(snapshot("100", SELLER_ID, false, 10)));
 
         assertThatThrownBy(() -> preparer.prepareOrderItems(List.of(item("100", 1))))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("资产已下架");
+                .hasMessageContaining("商品已下架");
     }
 
     @Test
-    @DisplayName("资产库存不足时抛异常")
+    @DisplayName("商品库存不足时抛异常")
     void prepare_noStock_throws() {
         when(productInventoryPort.getSnapshots(any())).thenReturn(List.of(snapshot("100", SELLER_ID, true, 0)));
 
         assertThatThrownBy(() -> preparer.prepareOrderItems(List.of(item("100", 1))))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("资产库存不足");
+                .hasMessageContaining("商品库存不足");
     }
 
     @Test
-    @DisplayName("订单项来自不同资产方时抛异常")
+    @DisplayName("订单项来自不同卖家时抛异常")
     void prepare_differentSellers_throws() {
         when(productInventoryPort.getSnapshots(any()))
                 .thenReturn(List.of(snapshot("100", SELLER_ID, true, 10), snapshot("101", "3", true, 10)));
 
         assertThatThrownBy(() -> preparer.prepareOrderItems(List.of(item("100", 1), item("101", 1))))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("必须来自同一资产方");
+                .hasMessageContaining("必须来自同一卖家");
     }
 }

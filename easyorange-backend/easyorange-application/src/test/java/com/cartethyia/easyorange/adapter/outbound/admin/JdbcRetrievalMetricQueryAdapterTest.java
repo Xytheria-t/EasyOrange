@@ -55,9 +55,9 @@ class JdbcRetrievalMetricQueryAdapterTest {
         when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of());
 
-        adapter.recentRuns(RetrievalEvalLine.ASSET, 5);
+        adapter.recentRuns(RetrievalEvalLine.PRODUCT, 5);
 
-        verify(jdbcTemplate).query(anyString(), any(RowMapper.class), eq("asset-%"), eq(5));
+        verify(jdbcTemplate).query(anyString(), any(RowMapper.class), eq("product-%"), eq(5));
     }
 
     @Test

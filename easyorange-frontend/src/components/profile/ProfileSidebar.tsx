@@ -150,7 +150,7 @@ export function ProfileSidebar({ user, activeTab, onTabChange, onLogout, animate
                 <div className="ps-actions">
                     <Button className="ps-btn-primary" onClick={() => navigate('/publish')}>
                         <Package size={16} />
-                        <span className="ps-btn-text">提交资产</span>
+                        <span className="ps-btn-text">提交商品</span>
                         <span className="ps-btn-hint">让 AI 帮你智能托管</span>
                         <svg
                             className="ps-btn-arrow"

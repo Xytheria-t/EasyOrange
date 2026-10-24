@@ -34,7 +34,7 @@ class ToolCallLoopMetricsTest {
                 ChatTools.TOOL_PRODUCT_SEARCH,
                 ChatTools.TOOL_PRODUCT_DETAIL,
                 ChatTools.TOOL_MARKET_PRICE_STATS,
-                ChatTools.TOOL_COMPARE_ASSETS,
+                ChatTools.TOOL_COMPARE_PRODUCTS,
                 ChatTools.TOOL_REMEMBER_PREFERENCE,
                 "unknown")) {
             assertThat(registry.counter("easyorange.ai.chat.tool", "name", tool).count())
@@ -58,7 +58,7 @@ class ToolCallLoopMetricsTest {
                         ChatTools.TOOL_PRODUCT_SEARCH,
                         ChatTools.TOOL_PRODUCT_DETAIL,
                         ChatTools.TOOL_MARKET_PRICE_STATS,
-                        ChatTools.TOOL_COMPARE_ASSETS,
+                        ChatTools.TOOL_COMPARE_PRODUCTS,
                         ChatTools.TOOL_REMEMBER_PREFERENCE,
                         "unknown");
         assertThat(registry.find("easyorange.ai.chat.tool")

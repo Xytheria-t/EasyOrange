@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 后台分类管理 — **薄适配层**，不含任何分类业务规则。
  * <p>
- * <b>取舍</b>：分类是资产域的概念（商品挂在分类上），它的层级 / 环 / 重名 / 删除约束全部在
+ * <b>取舍</b>：分类是商品域的概念（商品挂在分类上），它的层级 / 环 / 重名 / 删除约束全部在
  * product 模块的 {@code Category} 聚合与 {@code CategoryCommandHandler} 里。
  * 本类只做三件事：把 web 的入参收成 {@link CategoryUpdateCommand}、决定走移动还是属性更新、划事务边界；
  * 出入参一律是 {@code domain} 的视图与写侧结果，HTTP 形状归 web 侧的 assembler。

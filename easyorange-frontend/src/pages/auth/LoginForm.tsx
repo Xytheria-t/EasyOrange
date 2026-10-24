@@ -151,7 +151,7 @@ export function LoginForm({ onLoginSuccess, onSwitchToRegister }: LoginFormProps
                     </svg>
                     欢迎回来
                 </h3>
-                <p>登录账户，继续探索资产</p>
+                <p>登录账户，继续探索商品</p>
             </div>
 
             <div className="auth-page-login-method-toggle">

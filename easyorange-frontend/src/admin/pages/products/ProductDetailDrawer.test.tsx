@@ -42,7 +42,7 @@ const sampleProduct: AdminProduct = {
     categoryId: '1',
     categoryName: '电子产品',
     sellerId: '1',
-    sellerName: '资产方A',
+    sellerName: '卖家A',
     sellerAvatar: null,
     viewCount: 100,
     createTime: '2026-05-16T10:00:00',
@@ -140,7 +140,7 @@ describe('ProductDetailDrawer', () => {
         expect(screen.getByText('¥100.00')).toBeInTheDocument();
         expect(screen.getByText('¥150.00')).toBeInTheDocument();
         expect(screen.getByText('电子产品')).toBeInTheDocument();
-        expect(screen.getByText('资产方A')).toBeInTheDocument();
+        expect(screen.getByText('卖家A')).toBeInTheDocument();
         // 成色走 CONDITION_LABEL_MAP（后端 ConditionLevel 码 1-4）：夹具 conditionLevel=2 -> 「几乎全新」。
         // 这条断言是旧码表（10/9/8/7/6）残留的护栏——映射错就会退回「未知」而被它抓住。
         expect(screen.getByText('几乎全新')).toBeInTheDocument();
@@ -241,7 +241,7 @@ describe('ProductDetailDrawer', () => {
         fireEvent.click(screen.getByText('驳回商品'));
 
         // Type a reason
-        const textarea = screen.getByPlaceholderText('说明不通过的原因，资产方会看到这段文字');
+        const textarea = screen.getByPlaceholderText('说明不通过的原因，卖家会看到这段文字');
         fireEvent.change(textarea, { target: { value: '信息不完整' } });
 
         const confirmBtn = screen.getByText('确认驳回');
@@ -259,7 +259,7 @@ describe('ProductDetailDrawer', () => {
         renderWithProviders(<ProductDetailDrawer open={true} productId={'1'} onClose={vi.fn()} onSuccess={vi.fn()} />);
         fireEvent.click(screen.getByText('驳回商品'));
 
-        const textarea = screen.getByPlaceholderText('说明不通过的原因，资产方会看到这段文字');
+        const textarea = screen.getByPlaceholderText('说明不通过的原因，卖家会看到这段文字');
         fireEvent.change(textarea, { target: { value: '信息不完整' } });
 
         fireEvent.click(screen.getByText('确认驳回'));
@@ -296,7 +296,7 @@ describe('ProductDetailDrawer', () => {
         const rejectTag = infoTags.find(el => el.tagName === 'BUTTON');
         expect(rejectTag).toBeTruthy();
         fireEvent.click(rejectTag as HTMLElement);
-        const textarea = screen.getByPlaceholderText('说明不通过的原因，资产方会看到这段文字') as HTMLTextAreaElement;
+        const textarea = screen.getByPlaceholderText('说明不通过的原因，卖家会看到这段文字') as HTMLTextAreaElement;
         expect(textarea.value).toContain('信息不完整');
     });
 

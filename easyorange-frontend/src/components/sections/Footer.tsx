@@ -88,7 +88,7 @@ export default function Footer() {
                             </span>
                             <span className="mini-stat-sep">·</span>
                             <span className="mini-stat">
-                                <strong>3,560+</strong> 在管资产
+                                <strong>3,560+</strong> 在管商品
                             </span>
                             <span className="mini-stat-sep">·</span>
                             <span className="mini-stat">
@@ -100,11 +100,11 @@ export default function Footer() {
                                 <span className="nav-compact-heading">平台</span>
                                 <a href="/products" className="nav-compact-link">
                                     <span className="link-dot"></span>
-                                    <span className="link-text">浏览资产</span>
+                                    <span className="link-text">浏览商品</span>
                                 </a>
                                 <a href="/publish" className="nav-compact-link">
                                     <span className="link-dot"></span>
-                                    <span className="link-text">提交资产</span>
+                                    <span className="link-text">提交商品</span>
                                 </a>
                             </div>
 
@@ -138,7 +138,7 @@ export default function Footer() {
                     <div className="bottom-glow-line"></div>
                     <p className="copyright-text">
                         <span className="heart-icon">💛</span>
-                        Made with care for AI-driven asset stewardship
+                        Made with care for AI-driven commerce
                     </p>
                     <p className="copyright-info">© 2025-2026 EasyOrange · Java AI Agent 工程化实战</p>
                 </div>

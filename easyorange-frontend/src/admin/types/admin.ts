@@ -316,8 +316,8 @@ export interface CreateKnowledgeDocRequest {
 
 // ==================== Retrieval Eval Types ====================
 
-/** 检索评测线（按 case_id 前缀判定）— KNOWLEDGE 真实 embedding 语义空间 / ASSET 合成向量语料 */
-export type RetrievalEvalLine = 'KNOWLEDGE' | 'ASSET';
+/** 检索评测线（按 case_id 前缀判定）— KNOWLEDGE 真实 embedding 语义空间 / PRODUCT 合成向量语料 */
+export type RetrievalEvalLine = 'KNOWLEDGE' | 'PRODUCT';
 
 /** 一次评测批次（run_id）的汇总行 — hit@5 与 MRR 的分母都是本批用例数 */
 export interface RetrievalEvalRun {

@@ -16,6 +16,6 @@ public interface StockLedgerMapper extends BaseMapper<StockLedgerDO> {
      */
     int insertIfAbsent(StockLedgerDO entry);
 
-    /** 对账扫描：返回实际库存与最近一条流水余额快照不一致的资产。 */
+    /** 对账扫描：返回实际库存与最近一条流水余额快照不一致的商品。 */
     List<StockDrift> selectDrifts(@Param("limit") int limit);
 }

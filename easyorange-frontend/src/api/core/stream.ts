@@ -255,7 +255,7 @@ function parseSources(raw: string): ChatSource[] {
                     const source = item as ChatSource;
                     return [
                         {
-                            type: source.type === 'asset' ? 'asset' : 'knowledge',
+                            type: source.type === 'product' ? 'product' : 'knowledge',
                             id: source.id,
                             title: typeof source.title === 'string' ? source.title : source.id,
                         },

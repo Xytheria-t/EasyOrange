@@ -211,12 +211,12 @@ function OrdersPage() {
                     </div>
                     <h3 className="orders-empty-title">暂无订单</h3>
                     <p className="orders-empty-desc">
-                        还没有认领任何资产
+                        还没有认领任何商品
                         <br />
-                        去发现心仪的资产吧
+                        去发现心仪的商品吧
                     </p>
                     <Button className="orders-empty-cta" onClick={() => navigate('/products')}>
-                        探索资产
+                        探索商品
                         <ChevronRight size={16} />
                     </Button>
                 </div>
@@ -305,7 +305,7 @@ function OrderCard({ order, onCancel, onPay, onReceive, to, isCancelling, index 
                 <div className="order-card-info-premium">
                     <h3 className="order-card-title-premium">{firstItem?.productName || '未知商品'}</h3>
                     {multiItemBadge && <span className="order-card-multi-badge">等{order.items.length}件</span>}
-                    <p className="order-card-seller-premium">资产方：{order.sellerUsername}</p>
+                    <p className="order-card-seller-premium">卖家：{order.sellerUsername}</p>
                     <div className="order-card-price-row">
                         <span className="order-card-price-premium">¥{order.totalAmount.toFixed(2)}</span>
                         {firstItem && <span className="order-card-qty">×{firstItem.quantity}</span>}

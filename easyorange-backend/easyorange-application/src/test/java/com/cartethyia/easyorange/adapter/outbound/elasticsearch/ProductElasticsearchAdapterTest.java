@@ -9,8 +9,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
-import com.cartethyia.easyorange.ai.domain.port.AssetRetrievalPort;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
+import com.cartethyia.easyorange.ai.domain.port.ProductRetrievalPort;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -29,18 +29,18 @@ import org.springframework.data.elasticsearch.core.SearchHits;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 在售资产检索适配器测试 —— 与 {@code KnowledgeElasticsearchAdapterTest} 同构，
+ * 在售商品检索适配器测试 —— 与 {@code KnowledgeElasticsearchAdapterTest} 同构，
  * 因为这两条链路刻意保持同一形态（两路独立召回 + RRF 排名融合）。
  */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("在售资产 ES 适配器 -> 测试")
-class AssetElasticsearchAdapterTest {
+@DisplayName("在售商品 ES 适配器 -> 测试")
+class ProductElasticsearchAdapterTest {
 
     @Mock
     private ElasticsearchOperations elasticsearchOperations;
 
-    private AssetRetrievalPort adapter() {
-        return new AssetElasticsearchAdapter(
+    private ProductRetrievalPort adapter() {
+        return new ProductElasticsearchAdapter(
                 elasticsearchOperations, new ObjectMapper(), new SearchLegMetrics(new SimpleMeterRegistry()));
     }
 
@@ -61,10 +61,10 @@ class AssetElasticsearchAdapterTest {
                 .thenReturn(knnLeg)
                 .thenReturn(bm25Leg);
 
-        List<AssetHit> hits = adapter.search("5000 以内笔记本", List.of(1f, 0f), 3);
+        List<ProductHit> hits = adapter.search("5000 以内笔记本", List.of(1f, 0f), 3);
 
         // p-2 两路都命中 → 融合分最高；其后按各路名次（1/61 > 1/62）
-        assertThat(hits).extracting(AssetHit::productId).containsExactly("p-2", "p-1", "p-3");
+        assertThat(hits).extracting(ProductHit::productId).containsExactly("p-2", "p-1", "p-3");
         assertThat(hits.getFirst().score()).isGreaterThan(hits.get(1).score());
         verify(elasticsearchOperations, times(2)).search(any(NativeQuery.class), eq(ProductDocument.class));
     }
@@ -79,7 +79,7 @@ class AssetElasticsearchAdapterTest {
                 .thenReturn(bm25Leg);
 
         assertThat(adapter.search("笔记本", List.of(1f, 0f), 3))
-                .extracting(AssetHit::productId)
+                .extracting(ProductHit::productId)
                 .containsExactly("p-9");
     }
 
@@ -92,7 +92,7 @@ class AssetElasticsearchAdapterTest {
                 .thenReturn(bm25Leg);
 
         assertThat(adapter.search("笔记本", null, 3))
-                .extracting(AssetHit::productId)
+                .extracting(ProductHit::productId)
                 .containsExactly("p-7");
         verify(elasticsearchOperations, times(1)).search(any(NativeQuery.class), eq(ProductDocument.class));
     }
@@ -106,7 +106,7 @@ class AssetElasticsearchAdapterTest {
                 .thenReturn(knnLeg);
 
         assertThat(adapter.search("  ", List.of(1f, 0f), 3))
-                .extracting(AssetHit::productId)
+                .extracting(ProductHit::productId)
                 .containsExactly("p-5");
         verify(elasticsearchOperations, times(1)).search(any(NativeQuery.class), eq(ProductDocument.class));
     }
@@ -167,9 +167,9 @@ class AssetElasticsearchAdapterTest {
         when(elasticsearchOperations.search(any(NativeQuery.class), eq(ProductDocument.class)))
                 .thenReturn(leg);
 
-        List<AssetHit> hits = adapter.search("笔记本", List.of(1f, 0f), 3);
+        List<ProductHit> hits = adapter.search("笔记本", List.of(1f, 0f), 3);
 
-        assertThat(hits).extracting(AssetHit::productId).containsExactly("p-1", "p-2");
+        assertThat(hits).extracting(ProductHit::productId).containsExactly("p-1", "p-2");
         assertThat(hits.get(0).conditionDesc()).as("成色码 2 应解析为中文描述").isEqualTo("几乎全新");
         assertThat(hits.get(1).conditionDesc()).as("码表外的码原样透出").isEqualTo("NOT_A_CODE");
     }
@@ -181,7 +181,7 @@ class AssetElasticsearchAdapterTest {
     private static ProductDocument doc(String id, String conditionCode) {
         return ProductDocument.builder()
                 .id(id)
-                .name("资产-" + id)
+                .name("商品-" + id)
                 .description("描述-" + id)
                 .categoryName("数码")
                 .price(4200.0)
@@ -191,7 +191,7 @@ class AssetElasticsearchAdapterTest {
 
     @SuppressWarnings("unchecked")
     private static SearchHits<ProductDocument> hits(String... ids) {
-        var docs = Arrays.stream(ids).map(AssetElasticsearchAdapterTest::doc).toArray(ProductDocument[]::new);
+        var docs = Arrays.stream(ids).map(ProductElasticsearchAdapterTest::doc).toArray(ProductDocument[]::new);
         return hits(docs);
     }
 

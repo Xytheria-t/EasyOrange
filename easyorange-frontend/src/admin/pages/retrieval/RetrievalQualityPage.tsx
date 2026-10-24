@@ -13,7 +13,7 @@ const PAGE_SIZE = 10;
 
 const LINE_OPTIONS: { value: RetrievalEvalLine; label: string }[] = [
     { value: 'KNOWLEDGE', label: '知识库检索（真实 embedding）' },
-    { value: 'ASSET', label: '找货检索（合成向量语料）' },
+    { value: 'PRODUCT', label: '找货检索（合成向量语料）' },
 ];
 
 export default function RetrievalQualityPage() {

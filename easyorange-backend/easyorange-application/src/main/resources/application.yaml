@@ -38,7 +38,7 @@ spring:
       moderation: false
 
     # MCP server — 公开只读工具面（streamable HTTP，端点 /mcp，工具 4 个）。
-    # 外部 MCP client（Cursor / Claude Desktop）无用户上下文：只暴露在售资产检索/详情、
+    # 外部 MCP client（Cursor / Claude Desktop）无用户上下文：只暴露在售商品检索/详情、
     # 类目、平台规则知识，不含用户态数据与写路径（信任边界见根 AGENTS.md）
     mcp:
       server:
@@ -48,7 +48,7 @@ spring:
         # 属性默认值（streamable）不进 Environment，缺省时传输端点整个不装配（实测 404）
         protocol: streamable
         instructions: >-
-          EasyOrange 二手交易平台的公开只读工具面：在售资产检索与详情、类目浏览、
+          EasyOrange 二手交易平台的公开只读工具面：在售商品检索与详情、类目浏览、
           平台规则知识检索。不含用户态数据与写路径。
         capabilities:
           prompt: false

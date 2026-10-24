@@ -7,8 +7,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.cartethyia.easyorange.ai.domain.model.AssetDetail;
-import com.cartethyia.easyorange.ai.domain.port.AssetDetailPort;
+import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
+import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
 import com.cartethyia.easyorange.product.application.port.query.ProductQueryRepository;
 import com.cartethyia.easyorange.product.application.port.query.ProductQueryRepository.ProductDetailInfo;
 import com.cartethyia.easyorange.product.application.query.readmodel.ProductReadModel;
@@ -27,14 +27,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * 并按买家可见口径脱敏地区；这三件都在观察文本里会进供应商请求，回归时不能悄悄退回去。
  */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("资产详情适配器（AI 详情工具面） -> 测试")
-class AssetDetailAdapterTest {
+@DisplayName("商品详情适配器（AI 详情工具面） -> 测试")
+class ProductDetailAdapterTest {
 
     @Mock
     private ProductQueryRepository productQueryRepository;
 
-    private AssetDetailPort adapter() {
-        return new AssetDetailAdapter(productQueryRepository);
+    private ProductDetailPort adapter() {
+        return new ProductDetailAdapter(productQueryRepository);
     }
 
     @Test
@@ -89,7 +89,7 @@ class AssetDetailAdapterTest {
     }
 
     @Test
-    @DisplayName("查无此资产返回 empty，由调用方转成模型可读的失败观察")
+    @DisplayName("查无此商品返回 empty，由调用方转成模型可读的失败观察")
     void findDetail_notFound() {
         when(productQueryRepository.findProductById("missing")).thenReturn(null);
 
@@ -114,7 +114,7 @@ class AssetDetailAdapterTest {
 
         assertThat(details).hasSize(2);
         assertThat(details)
-                .extracting(AssetDetail::productId, AssetDetail::description, AssetDetail::sellerName)
+                .extracting(ProductDetail::productId, ProductDetail::description, ProductDetail::sellerName)
                 .containsExactly(tuple("p1", "个人自用，无磕碰", "李明"), tuple("p2", "几乎全新", "zhangsan"));
         // 关键回归点：每类查询各一次，与候选数无关
         verify(productQueryRepository).findProductsByIds(List.of("p1", "p2"));

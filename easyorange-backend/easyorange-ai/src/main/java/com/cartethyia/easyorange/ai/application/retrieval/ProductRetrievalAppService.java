@@ -3,8 +3,8 @@ package com.cartethyia.easyorange.ai.application.retrieval;
 import com.cartethyia.easyorange.ai.application.support.ModelCaller;
 import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
-import com.cartethyia.easyorange.ai.domain.port.AssetRetrievalPort;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
+import com.cartethyia.easyorange.ai.domain.port.ProductRetrievalPort;
 import com.cartethyia.easyorange.common.exception.BusinessException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -14,8 +14,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
- * 资产检索 — 对话式找货的检索侧：向量化 → kNN + BM25 两路独立召回 → RRF 融合；与
- * {@code KnowledgeRetrievalAppService} 同形态、不同语料（规则文档换成在售资产）。
+ * 商品检索 — 对话式找货的检索侧：向量化 → kNN + BM25 两路独立召回 → RRF 融合；与
+ * {@code KnowledgeRetrievalAppService} 同形态、不同语料（规则文档换成在售商品）。
  * <p>
  * <b>降级语义按调用方分层</b>：对话侧 {@link #search} 吞异常返空（少一次推荐好过整轮对话降级；抛出去后供应商
  * 抖动与代码缺陷在错误率大盘上分不开）；MCP 侧 {@link #searchStrict} 故障上抛（工具 description 承诺「空 =
@@ -24,32 +24,32 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class AssetRetrievalAppService {
+public class ProductRetrievalAppService {
 
     private final EmbeddingModel embeddingModel;
-    private final ObjectProvider<AssetRetrievalPort> retrievalPort;
+    private final ObjectProvider<ProductRetrievalPort> retrievalPort;
     private final ModelCaller modelCaller;
 
     /** 对话语义：检索失败返回空列表而不抛异常（理由见类注释）。 */
-    public List<AssetHit> search(String query, int topK) {
+    public List<ProductHit> search(String query, int topK) {
         try {
             return searchStrict(query, topK);
         } catch (Exception e) {
-            log.warn("Asset sourcing failed, chat proceeds without recommendations, query={}", query, e);
+            log.warn("Product sourcing failed, chat proceeds without recommendations, query={}", query, e);
             return List.of();
         }
     }
 
     /** MCP 语义：故障上抛经协议转错误结果。参数非法仍返回空列表（client 输入问题不是服务故障）；端口检索
      * 异常原样透出（infra 故障保留原始类型），适配器缺失抛业务码（装配问题给统一话术）。 */
-    public List<AssetHit> searchStrict(String query, int topK) {
+    public List<ProductHit> searchStrict(String query, int topK) {
         if (query == null || query.isBlank() || topK <= 0) {
             return List.of();
         }
         var port = retrievalPort.getIfAvailable();
         if (port == null) {
-            log.warn("Asset sourcing unavailable: ES retrieval adapter not configured");
-            throw BusinessException.of(AiResultCode.AI_UNAVAILABLE, "资产检索服务不可用");
+            log.warn("Product sourcing unavailable: ES retrieval adapter not configured");
+            throw BusinessException.of(AiResultCode.AI_UNAVAILABLE, "商品检索服务不可用");
         }
         return port.search(query, embedOrEmpty(query), topK);
     }

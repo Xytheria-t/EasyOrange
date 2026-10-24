@@ -1,8 +1,8 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
-import com.cartethyia.easyorange.ai.application.retrieval.AssetRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
-import com.cartethyia.easyorange.ai.domain.port.AssetDetailPort;
+import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
+import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
 import com.cartethyia.easyorange.ai.domain.port.UserPreferenceRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -21,12 +21,12 @@ import org.springframework.stereotype.Component;
 public class ChatToolsFactory {
 
     private final KnowledgeRetrievalAppService retrievalService;
-    private final AssetRetrievalAppService assetRetrievalService;
-    private final AssetDetailPort assetDetailPort;
+    private final ProductRetrievalAppService productRetrievalService;
+    private final ProductDetailPort productDetailPort;
     private final UserPreferenceRepository preferenceRepository;
 
     ChatTools create(@Nullable String attributedUserId) {
         return new ChatTools(
-                retrievalService, assetRetrievalService, assetDetailPort, preferenceRepository, attributedUserId);
+                retrievalService, productRetrievalService, productDetailPort, preferenceRepository, attributedUserId);
     }
 }

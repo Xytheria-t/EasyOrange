@@ -164,9 +164,9 @@ eo_ai_call_log ──1:N── eo_ai_feedback (call_log_id，可空)
 
 > **定位**：库存变更的单一事实来源。每次库存变更（初始化 / 下单扣减 / 取消退款恢复 / 人工调整）都在同一事务内落一条流水，`eo_product.stock` 退化为可由流水复现的余额快照。
 >
-> **幂等**：唯一索引 `uk_eo_stock_ledger_biz (change_type, biz_id, product_id)` 承载幂等——同一订单对同一资产的同类变更只允许落账一次，重复投递（MQ 重投 / DLQ 重放）插入 0 行即被跳过，库存不会被二次加减。MySQL 唯一索引不约束 NULL，因此 `biz_id` 留空的 INIT / ADJUST 天然不参与幂等约束（同一资产可多次人工调整）。
+> **幂等**：唯一索引 `uk_eo_stock_ledger_biz (change_type, biz_id, product_id)` 承载幂等——同一订单对同一商品的同类变更只允许落账一次，重复投递（MQ 重投 / DLQ 重放）插入 0 行即被跳过，库存不会被二次加减。MySQL 唯一索引不约束 NULL，因此 `biz_id` 留空的 INIT / ADJUST 天然不参与幂等约束（同一商品可多次人工调整）。
 >
-> **对账**：`StockReconcileScheduler`（product `adapter/outbound/scheduler/`）每日比对 `eo_product.stock` 与每个资产最近一条流水的 `stock_after`，漂移即 ERROR 告警 + `easyorange.stock.reconcile.drift` 指标，**只告警不改写余额**（自动修复会把缺陷从可观测退回静默）。
+> **对账**：`StockReconcileScheduler`（product `adapter/outbound/scheduler/`）每日比对 `eo_product.stock` 与每个商品最近一条流水的 `stock_after`，漂移即 ERROR 告警 + `easyorange.stock.reconcile.drift` 指标，**只告警不改写余额**（自动修复会把缺陷从可观测退回静默）。
 >
 > **落账实现**：`StockLedgerRepositoryImpl` + `mapper/StockLedgerMapper.xml`；幂等插入用 `INSERT IGNORE`（不能用 `ON DUPLICATE KEY UPDATE`：Connector/J 默认 `useAffectedRows=false` 带 CLIENT_FOUND_ROWS，ODKU 命中已存在行时返回「匹配行数 1」，幂等判定会整体失效，详见 `StockLedgerIdempotencyIT`）。
 

@@ -123,7 +123,7 @@ class AdminProductAuditAppServiceTest {
         @Test
         @DisplayName("批量审核中跳过失败项，备注位固定为 null")
         void batchAudit_skipFailedItems() {
-            doThrow(BusinessException.of("资产不存在"))
+            doThrow(BusinessException.of("商品不存在"))
                     .when(adminProductAuditPort)
                     .auditProduct(eq("100"), eq(1), any(), any(), any(), any(), any());
 

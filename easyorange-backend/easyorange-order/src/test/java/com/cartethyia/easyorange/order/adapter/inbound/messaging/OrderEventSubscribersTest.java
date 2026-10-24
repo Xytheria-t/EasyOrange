@@ -119,7 +119,7 @@ class OrderEventSubscribersTest {
         }
 
         @Test
-        @DisplayName("资产明细缺失的事件应显性失败（进重试/DLQ），不静默跳过库存恢复")
+        @DisplayName("商品明细缺失的事件应显性失败（进重试/DLQ），不静默跳过库存恢复")
         void onOrderCancelled_whenItemsMissing_shouldFail() {
             OrderCancelledEvent event = new OrderCancelledEvent("evt-5", ORDER_ID, BUYER_ID, List.of(), "取消原因");
 

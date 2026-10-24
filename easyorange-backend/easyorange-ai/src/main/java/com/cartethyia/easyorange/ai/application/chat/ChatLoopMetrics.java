@@ -28,7 +28,7 @@ public class ChatLoopMetrics extends ToolLoopMetricsSupport implements ToolLoopL
             ChatTools.TOOL_PRODUCT_SEARCH,
             ChatTools.TOOL_PRODUCT_DETAIL,
             ChatTools.TOOL_MARKET_PRICE_STATS,
-            ChatTools.TOOL_COMPARE_ASSETS,
+            ChatTools.TOOL_COMPARE_PRODUCTS,
             ChatTools.TOOL_REMEMBER_PREFERENCE);
 
     public ChatLoopMetrics(MeterRegistry meterRegistry) {

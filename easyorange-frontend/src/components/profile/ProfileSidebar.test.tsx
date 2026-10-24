@@ -145,16 +145,16 @@ describe('ProfileSidebar', () => {
         expect(screen.getByText('42')).toBeInTheDocument();
     });
 
-    it('renders action buttons (提交资产, 我的订单, 退出登录)', () => {
+    it('renders action buttons (提交商品, 我的订单, 退出登录)', () => {
         render(<ProfileSidebar {...defaultProps} />);
-        expect(screen.getByText('提交资产')).toBeInTheDocument();
+        expect(screen.getByText('提交商品')).toBeInTheDocument();
         expect(screen.getByText('我的订单')).toBeInTheDocument();
         expect(screen.getByText('退出登录')).toBeInTheDocument();
     });
 
     it('navigates to /publish on publish button click', () => {
         render(<ProfileSidebar {...defaultProps} />);
-        fireEvent.click(screen.getByText('提交资产'));
+        fireEvent.click(screen.getByText('提交商品'));
         expect(mockNavigate).toHaveBeenCalledWith('/publish');
     });
 

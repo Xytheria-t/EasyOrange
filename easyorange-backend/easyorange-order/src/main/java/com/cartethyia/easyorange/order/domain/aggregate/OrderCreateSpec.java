@@ -15,8 +15,8 @@ import java.util.List;
  *
  * @param orderId  订单 ID（由应用层通过 IdGenerator 生成并包装为 {@link OrderId}）
  * @param buyerId  认领方 ID
- * @param sellerId 资产方 ID
- * @param items    订单资产列表
+ * @param sellerId 卖家 ID
+ * @param items    订单商品列表
  * @param address  收货地址
  * @param phone    联系电话
  * @param remark   备注

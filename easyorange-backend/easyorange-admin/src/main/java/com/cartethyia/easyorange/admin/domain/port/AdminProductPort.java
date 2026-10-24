@@ -24,7 +24,7 @@ public interface AdminProductPort {
     Map<String, List<String>> getProductImages(List<String> productIds);
 
     /**
-     * 批量取卖家与分类档案 — 审核列表要显示资产方、详情要显示分类名，两者都不在商品记录里。
+     * 批量取卖家与分类档案 — 审核列表要显示卖家、详情要显示分类名，两者都不在商品记录里。
      * 与 {@link #getProductImages} 同一手法：按当页 id 摊成一次查询，避免逐条 N+1。
      */
     Map<String, ProductDisplayProfile> getDisplayProfiles(List<String> productIds);

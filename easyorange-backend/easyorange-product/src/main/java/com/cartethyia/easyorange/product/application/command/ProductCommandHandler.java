@@ -44,7 +44,7 @@ public class ProductCommandHandler {
     private final DomainEventPublisher domainEventPublisher;
     private final BusinessMetricsService businessMetricsService;
 
-    // ── 资产增删改查 ──
+    // ── 商品增删改查 ──
 
     public String createProduct(String userId, CreateProductCommand command) {
         var created = Product.create(new ProductCreateSpec(
@@ -62,7 +62,7 @@ public class ProductCommandHandler {
                 command.aiSuggestion()));
 
         var saved = productRepository.save(created.aggregate());
-        // 库存基线落账：与资产创建同事务，给对账任务一个起点
+        // 库存基线落账：与商品创建同事务，给对账任务一个起点
         var stock = saved.getStock().value();
         stockLedgerRepository.record(new StockChange(StockChangeType.INIT, null, saved.getId(), stock, stock));
         // 事件须用落库后的聚合重建：Product.create 阶段尚未分配 ID，直接发布会带 null productId（ES 索引跳过、通知发错对象）
@@ -106,7 +106,7 @@ public class ProductCommandHandler {
     /**
      * 下单扣减库存 — 先以 {@code (DECREASE, orderId, productId)} 抢占流水落账权，再改库存并发布事件。
      * <p>
-     * 抢不到（该订单已扣过这件资产）说明是重复投递，直接返回：库存与事件都不再重复发生。
+     * 抢不到（该订单已扣过这件商品）说明是重复投递，直接返回：库存与事件都不再重复发生。
      * 落账与库存更新同事务，任一失败整体回滚。
      */
     public void decrementStock(String orderId, String productId, int quantity) {
@@ -123,7 +123,7 @@ public class ProductCommandHandler {
     }
 
     /**
-     * 取消 / 退款恢复库存 — 幂等语义同 {@link #decrementStock}：同一订单对同一资产只恢复一次，
+     * 取消 / 退款恢复库存 — 幂等语义同 {@link #decrementStock}：同一订单对同一商品只恢复一次，
      * 恢复数量取下单时扣减的数量（由订单事件携带），不做「无条件 +1」。
      */
     public void restoreStock(String orderId, String productId, int quantity) {

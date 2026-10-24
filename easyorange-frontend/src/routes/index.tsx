@@ -39,7 +39,7 @@ const withSuspense = (Component: React.LazyExoticComponent<React.ComponentType>,
 
 // Route title/description definitions
 const R = {
-    home: { title: '首页', description: 'EasyOrange - C2C 资产流转平台' },
+    home: { title: '首页', description: 'EasyOrange - C2C 商品流转平台' },
     products: { title: '商品', description: '浏览全部商品' },
     productDetail: { title: '商品详情', description: '查看商品详细信息' },
     login: { title: '登录', description: '登录 EasyOrange' },
@@ -49,7 +49,7 @@ const R = {
     chat: { title: '聊天' },
     orders: { title: '我的订单' },
     orderDetail: { title: '订单详情' },
-    publish: { title: '提交资产' },
+    publish: { title: '提交商品' },
     playground: { title: 'AI 找货', description: '多轮 Agent 对话 · SSE 流式 · 知识库引用溯源' },
     notFound: { title: '404' },
     admin: { title: '管理后台', description: 'EasyOrange 管理控制台' },

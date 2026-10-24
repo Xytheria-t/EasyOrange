@@ -11,7 +11,7 @@
 
 项目拆分为 Maven 多模块后，跨模块协作需求很快出现，且随业务增长持续增多：
 
-1. **查询侧同步依赖**：order 需要用户名（`OrderUserNamesPort`）；product 需要资产方信息（早期经 `SellerInfoPort` 跨模块取，后改为自持读模型 `SellerReadModel` + `ProductQueryRepository.findSellersByIds`，该边已删）；message 需要用户档案（`MessageUserProfilePort`）；admin 需要聚合查询商品/订单/用户（`AdminProductPort` 等）；ai 需要商品搜索（`ProductSearchQueryPort`）。
+1. **查询侧同步依赖**：order 需要用户名（`OrderUserNamesPort`）；product 需要卖家信息（早期经 `SellerInfoPort` 跨模块取，后改为自持读模型 `SellerReadModel` + `ProductQueryRepository.findSellersByIds`，该边已删）；message 需要用户档案（`MessageUserProfilePort`）；admin 需要聚合查询商品/订单/用户（`AdminProductPort` 等）；ai 需要商品搜索（`ProductSearchQueryPort`）。
 2. **写操作跨模块副作用**：下单要扣库存（`ProductInventoryPort`）、订单状态变化要发站内信（`MessageNotifierPort`）、支付要回调校验（`CallbackSignatureVerifierPort`）。
 3. **早期风险**：若这些协作直接 import 对方模块的 Mapper / DO / Service 类，模块边界形同虚设——依赖方向不可控、循环依赖必然出现、DDD 分层在模块粒度上失效。
 4. **已有先例教训**：`easyorange-order` 曾直接依赖 product 的 mapper 做库存扣减，导致「订单模块知道商品表的列」；后续重构才收敛。
@@ -38,7 +38,7 @@
 关键实现：
 
 - 隔离模式：[ProductInventoryPort.java](../../easyorange-backend/easyorange-order/src/main/java/com/cartethyia/easyorange/order/domain/port/ProductInventoryPort.java)（order 定义）+ [ProductInventoryAdapter.java](../../easyorange-backend/easyorange-application/src/main/java/com/cartethyia/easyorange/adapter/outbound/product/ProductInventoryAdapter.java)（application 实现）
-- 读侧依赖收敛（2026-09-16）：order 的 `ProductQueryPort` 已删除——订单列表展示改读自持的留痕快照（`eo_order_item.product_snapshot`），资产改名/删除都不影响已下订单，跨模块读只剩 `ProductInventoryPort`；
+- 读侧依赖收敛（2026-09-16）：order 的 `ProductQueryPort` 已删除——订单列表展示改读自持的留痕快照（`eo_order_item.product_snapshot`），商品改名/删除都不影响已下订单，跨模块读只剩 `ProductInventoryPort`；
 - 守卫：[ArchitectureRulesTest.java](../../easyorange-backend/easyorange-application/src/test/java/com/cartethyia/easyorange/architecture/ArchitectureRulesTest.java)（规则 4/5：业务模块仅经 `domain.port.*` / `domain.valueobject.*` 通信 + 端口必有适配器）
 
 核心驱动力：

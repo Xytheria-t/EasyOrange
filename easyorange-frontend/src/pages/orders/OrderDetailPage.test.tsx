@@ -40,7 +40,7 @@ function createMockOrderDetail(overrides: Partial<OrderDetail> = {}): OrderDetai
         buyerId: 'buyer1',
         buyerUsername: '认领方小明',
         sellerId: 'seller1',
-        sellerUsername: '资产方张三',
+        sellerUsername: '卖家张三',
         items: [
             {
                 itemId: 'item1',
@@ -120,11 +120,11 @@ describe('OrderDetailPage', () => {
     });
 
     it('shows buyer and seller usernames', () => {
-        const order = createMockOrderDetail({ buyerUsername: '认领方王五', sellerUsername: '资产方赵六' });
+        const order = createMockOrderDetail({ buyerUsername: '认领方王五', sellerUsername: '卖家赵六' });
         mockUseOrderDetail.mockReturnValue({ data: order, isLoading: false, isError: false });
         renderPage();
         expect(screen.getByText('认领方王五')).toBeInTheDocument();
-        expect(screen.getByText('资产方赵六')).toBeInTheDocument();
+        expect(screen.getByText('卖家赵六')).toBeInTheDocument();
     });
 
     it('shows remark when present', () => {

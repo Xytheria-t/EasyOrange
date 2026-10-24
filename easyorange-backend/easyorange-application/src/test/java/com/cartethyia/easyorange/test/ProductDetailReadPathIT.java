@@ -3,8 +3,8 @@ package com.cartethyia.easyorange.test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.baomidou.mybatisplus.extension.toolkit.ChainWrappers;
-import com.cartethyia.easyorange.ai.domain.model.AssetDetail;
-import com.cartethyia.easyorange.ai.domain.port.AssetDetailPort;
+import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
+import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
 import com.cartethyia.easyorange.common.util.MaskUtils;
 import com.cartethyia.easyorange.product.adapter.outbound.persistence.product.ProductDO;
 import com.cartethyia.easyorange.product.adapter.outbound.persistence.product.ProductDetailMapper;
@@ -29,10 +29,10 @@ import org.springframework.test.context.ActiveProfiles;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("it")
-class AssetDetailReadPathIT {
+class ProductDetailReadPathIT {
 
     @Autowired
-    private AssetDetailPort assetDetailPort;
+    private ProductDetailPort productDetailPort;
 
     @Autowired
     private ProductMapper productMapper;
@@ -53,7 +53,7 @@ class AssetDetailReadPathIT {
                 .one();
         assertThat(row).as("dev 库应有带成色 / 地区的在售种子商品").isNotNull();
 
-        AssetDetail detail = assetDetailPort.findDetail(row.getId()).orElseThrow();
+        ProductDetail detail = productDetailPort.findDetail(row.getId()).orElseThrow();
 
         assertThat(detail.title()).isEqualTo(row.getName());
         assertThat(detail.conditionDesc()).isEqualTo(row.getConditionLevel().getDesc());
@@ -64,9 +64,9 @@ class AssetDetailReadPathIT {
     }
 
     @Test
-    @DisplayName("查无此资产返回 empty：调用方据此合成模型可读的失败观察")
+    @DisplayName("查无此商品返回 empty：调用方据此合成模型可读的失败观察")
     void findDetail_unknownId() {
-        assertThat(assetDetailPort.findDetail("it-missing-" + UUID.randomUUID()))
+        assertThat(productDetailPort.findDetail("it-missing-" + UUID.randomUUID()))
                 .isEmpty();
     }
 

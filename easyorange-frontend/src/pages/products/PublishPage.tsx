@@ -74,7 +74,7 @@ function PublishPage() {
         analyzeImages,
         clearResult: clearAutoListing,
     } = useAutoListing();
-    // 拍照识别的建议原文：随商品一起提交，供管理端按字段统计「AI 建议 vs 资产方最终值」的采纳率
+    // 拍照识别的建议原文：随商品一起提交，供管理端按字段统计「AI 建议 vs 卖家最终值」的采纳率
     const [aiSuggestion, setAiSuggestion] = useState<AutoListingResult | null>(null);
     const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
     const [isDragging, setIsDragging] = useState(false);
@@ -238,7 +238,7 @@ function PublishPage() {
     );
 
     const sections = [
-        { id: 'images', label: '资产图片', icon: ImageIcon },
+        { id: 'images', label: '商品图片', icon: ImageIcon },
         { id: 'basic', label: '基本信息', icon: Tag },
         { id: 'detail', label: '详细信息', icon: FileText },
         { id: 'price-section', label: '价格库存', icon: DollarSign },
@@ -263,10 +263,10 @@ function PublishPage() {
                     <div className="publish-header-v2">
                         <div className="header-badge">
                             <Sparkles size={14} />
-                            <span>提交您的资产</span>
+                            <span>提交您的商品</span>
                         </div>
                         <h1 className="page-title-v2">
-                            <span className="gradient-text">提交资产</span>
+                            <span className="gradient-text">提交商品</span>
                         </h1>
                         <p className="page-subtitle-v2">填写信息，让 AI 帮你智能托管发布</p>
                     </div>
@@ -321,7 +321,7 @@ function PublishPage() {
                                     <ImageIcon size={20} />
                                 </div>
                                 <div className="section-title-group">
-                                    <h2 className="section-title-v2">资产图片</h2>
+                                    <h2 className="section-title-v2">商品图片</h2>
                                     <span className="section-hint-v2">最多9张，首张为封面</span>
                                 </div>
                                 <span className="required-badge">必填</span>
@@ -380,7 +380,7 @@ function PublishPage() {
                                             >
                                                 <img
                                                     src={url}
-                                                    alt={`资产图片 ${index + 1}`}
+                                                    alt={`商品图片 ${index + 1}`}
                                                     width="120"
                                                     height="120"
                                                     loading="lazy"
@@ -465,14 +465,14 @@ function PublishPage() {
                                 </div>
                                 <div className="section-title-group">
                                     <h2 className="section-title-v2">基本信息</h2>
-                                    <span className="section-hint-v2">填写资产的核心信息</span>
+                                    <span className="section-hint-v2">填写商品的核心信息</span>
                                 </div>
                             </div>
 
                             <div className="form-fields-v2">
                                 <div className="field-group-v2">
                                     <Label className="field-label-v2" htmlFor="name">
-                                        资产名称
+                                        商品名称
                                         <span className="required-mark">*</span>
                                     </Label>
                                     <div
@@ -481,7 +481,7 @@ function PublishPage() {
                                         <Input
                                             id="name"
                                             type="text"
-                                            placeholder="给资产起个吸引人的名字"
+                                            placeholder="给商品起个吸引人的名字"
                                             maxLength={200}
                                             className="field-input-v2"
                                             {...register('name')}
@@ -499,7 +499,7 @@ function PublishPage() {
                                 <div className="field-row-v2">
                                     <div className="field-group-v2">
                                         <Label className="field-label-v2" htmlFor="categoryId">
-                                            资产类别
+                                            商品类别
                                             <span className="required-mark">*</span>
                                         </Label>
                                         <div
@@ -617,13 +617,13 @@ function PublishPage() {
                             <div className="form-fields-v2">
                                 <div className="field-group-v2">
                                     <Label className="field-label-v2" htmlFor="description">
-                                        资产描述
+                                        商品描述
                                     </Label>
                                     <div className="textarea-wrapper-v2">
                                         <Textarea
                                             id="description"
                                             rows={5}
-                                            placeholder="详细描述资产的品牌、型号、规格、使用情况等信息，让认领方更了解您的资产..."
+                                            placeholder="详细描述商品的品牌、型号、规格、使用情况等信息，让认领方更了解您的商品..."
                                             maxLength={2000}
                                             className="field-textarea-v2"
                                             {...register('description')}
@@ -771,7 +771,7 @@ function PublishPage() {
                         {/* Info Banner */}
                         <div className="info-banner-v2">
                             <Info size={18} />
-                            <p>发布前请确保资产信息真实有效，定价合理。禁止发布违规资产。</p>
+                            <p>发布前请确保商品信息真实有效，定价合理。禁止发布违规商品。</p>
                         </div>
 
                         {/* Error Message */}

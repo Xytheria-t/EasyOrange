@@ -15,12 +15,12 @@ class ChatSourceTest {
     @Test
     @DisplayName("序列化下发小写 type，与前端字面量对齐")
     void serializesLowercaseType() throws Exception {
-        var source = new ChatSource(ChatSource.Type.ASSET, "product-1", "iPhone 15");
+        var source = new ChatSource(ChatSource.Type.PRODUCT, "product-1", "iPhone 15");
 
         String json = mapper.writeValueAsString(source);
 
-        assertThat(json).contains("\"type\":\"asset\"");
-        assertThat(mapper.readTree(json).get("type").asText()).isEqualTo("asset");
+        assertThat(json).contains("\"type\":\"product\"");
+        assertThat(mapper.readTree(json).get("type").asText()).isEqualTo("product");
     }
 
     @Test
@@ -34,9 +34,9 @@ class ChatSourceTest {
     @Test
     @DisplayName("反序列化接受小写 code")
     void deserializesLowercaseCode() throws Exception {
-        var source = mapper.readValue("{\"type\":\"asset\",\"id\":\"p1\"}", ChatSource.class);
+        var source = mapper.readValue("{\"type\":\"product\",\"id\":\"p1\"}", ChatSource.class);
 
-        assertThat(source.type()).isEqualTo(ChatSource.Type.ASSET);
+        assertThat(source.type()).isEqualTo(ChatSource.Type.PRODUCT);
     }
 
     @Test

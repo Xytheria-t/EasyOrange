@@ -130,7 +130,7 @@ public class AutoListingAppService {
                 metrics);
         ToolLoopKernel.Result result = loopKernel.run(spec);
         return new ListingLoopResult(
-                tools.knowledgeHits(), tools.assetHits(), result.outcome(), result.rounds(), result.toolPath());
+                tools.knowledgeHits(), tools.productHits(), result.outcome(), result.rounds(), result.toolPath());
     }
 
     /** 视觉预识别 — 循环前的一次多模态调用，产出决策轮线索；识别不出即显式失败，不给半张表。 */
@@ -148,8 +148,8 @@ public class AutoListingAppService {
 
     /** 生成上架表单 — 带原图调视觉模型；行情统计缺失时由生成器按 prompt 硬约束把 price 置 null。 */
     private AutoListingResult generateListing(String generatorPrompt, ListingLoopResult loop, List<String> dataUrls) {
-        String userText =
-                ListingPromptAssembler.generatorUserText(loop.knowledgeHits(), loop.assetHits(), availableCategories());
+        String userText = ListingPromptAssembler.generatorUserText(
+                loop.knowledgeHits(), loop.productHits(), availableCategories());
         // clues 只服务决策轮，不进生成消息：生成器 prompt 的上下文只有 <observations> 与 <category_options>，
         // 画面信息由随请求的原图承担
         Optional<AutoListingResult> listing = modelCaller.callJsonWithImages(

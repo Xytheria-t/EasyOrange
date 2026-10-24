@@ -8,7 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("PriceStats (召回资产价格统计) -> 测试")
+@DisplayName("PriceStats (召回商品价格统计) -> 测试")
 class PriceStatsTest {
 
     @Test
@@ -88,7 +88,7 @@ class PriceStatsTest {
         assertThat(stats.observation()).isEqualTo("当前 1 件在售，均价 ¥100，均为 ¥100");
     }
 
-    private static AssetHit hit(String id, String price) {
-        return new AssetHit(id, id + " 标题", price == null ? null : new BigDecimal(price), null, null, 1.0);
+    private static ProductHit hit(String id, String price) {
+        return new ProductHit(id, id + " 标题", price == null ? null : new BigDecimal(price), null, null, 1.0);
     }
 }

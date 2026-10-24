@@ -46,7 +46,7 @@ class ProductSearchQueryHandlerTest {
         testProduct = new ProductReadModel(
                 "1",
                 "10",
-                "资产方",
+                "卖家",
                 null,
                 "2",
                 "分类",

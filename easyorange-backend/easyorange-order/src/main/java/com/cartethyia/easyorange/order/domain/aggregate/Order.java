@@ -43,7 +43,7 @@ import lombok.experimental.Accessors;
  *       ↓                ↓         ↓
  *   CANCELLED        CANCELLED   REFUNDED
  * </pre>
- * 不变量：资产非空且总金额 > 0；认领方不得认领自己的资产；用户取消仅限待付款（已付款走 {@link #forceCancel}）；
+ * 不变量：商品非空且总金额 > 0；认领方不得认领自己的商品；用户取消仅限待付款（已付款走 {@link #forceCancel}）；
  * 取消/退款须附原因。
  */
 @Getter
@@ -107,11 +107,11 @@ public class Order {
 
     // ── 工厂方法 ──
 
-    /** 认领方等于资产方、资产为空或金额为零时抛 {@code IllegalArgumentException}（聚合根三条创建不变量）。 */
+    /** 认领方等于卖家、商品为空或金额为零时抛 {@code IllegalArgumentException}（聚合根三条创建不变量）。 */
     public static Transition<Order, OrderCreatedEvent> createOrder(OrderCreateSpec spec) {
         BizRequire.requireTrue(
-                !Objects.equals(spec.buyerId().value(), spec.sellerId().value()), "不能认领自己的资产");
-        BizRequire.notEmpty(spec.items(), "订单资产不能为空");
+                !Objects.equals(spec.buyerId().value(), spec.sellerId().value()), "不能认领自己的商品");
+        BizRequire.notEmpty(spec.items(), "订单商品不能为空");
 
         BigDecimal total =
                 spec.items().stream().map(item -> item.subtotal().value()).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -279,7 +279,7 @@ public class Order {
         return items.stream().map(i -> i.productId().value()).toList();
     }
 
-    /** 资产明细（ID + 数量）— 库存恢复必须按实际数量回补，事件只带 ID 会迫使消费端按 1 猜。 */
+    /** 商品明细（ID + 数量）— 库存恢复必须按实际数量回补，事件只带 ID 会迫使消费端按 1 猜。 */
     private List<OrderItemRef> extractItems() {
         return items.stream()
                 .map(i -> new OrderItemRef(i.productId().value(), i.quantity()))

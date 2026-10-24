@@ -122,7 +122,7 @@ const samplePageData: PageResult<AdminOrder> = {
             buyerId: '1',
             buyerName: '认领方A',
             sellerId: '2',
-            sellerName: '资产方B',
+            sellerName: '卖家B',
             items: [
                 {
                     itemId: '1',
@@ -147,7 +147,7 @@ const samplePageData: PageResult<AdminOrder> = {
             buyerId: '3',
             buyerName: '认领方C',
             sellerId: '4',
-            sellerName: '资产方D',
+            sellerName: '卖家D',
             items: [
                 {
                     itemId: '2',
@@ -288,7 +288,7 @@ describe('OrderManagePage', () => {
                 buyerId: '1',
                 buyerName: `认领方${i}`,
                 sellerId: '2',
-                sellerName: `资产方${i}`,
+                sellerName: `卖家${i}`,
                 items: [
                     {
                         itemId: String(i + 1),

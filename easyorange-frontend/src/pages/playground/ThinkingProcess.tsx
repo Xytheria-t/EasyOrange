@@ -25,11 +25,11 @@ import './ThinkingProcess.css';
  */
 const STEP_META: Record<string, { label: string; layer: string }> = {
     knowledge_search: { label: '查规则', layer: '检索' },
-    product_search: { label: '找资产', layer: '检索' },
+    product_search: { label: '找商品', layer: '检索' },
     product_detail: { label: '看详情', layer: '检索' },
     list_categories: { label: '查类目', layer: '检索' },
     market_price_stats: { label: '看行情', layer: '计算' },
-    compare_assets: { label: '比候选', layer: '计算' },
+    compare_products: { label: '比候选', layer: '计算' },
     remember_preference: { label: '记偏好', layer: '写入' },
     finish: { label: '生成回答', layer: '收敛' },
 };
@@ -66,7 +66,7 @@ function StepIcon({ tool }: { tool: string }) {
             return <List size={11} aria-hidden="true" />;
         case 'market_price_stats':
             return <TrendingUp size={11} aria-hidden="true" />;
-        case 'compare_assets':
+        case 'compare_products':
             return <GitCompare size={11} aria-hidden="true" />;
         case 'remember_preference':
             return <Bookmark size={11} aria-hidden="true" />;

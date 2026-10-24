@@ -1,14 +1,14 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
-import com.cartethyia.easyorange.ai.application.retrieval.AssetRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
+import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.support.FailureText;
 import com.cartethyia.easyorange.ai.application.support.RetrievalToolOutputs;
-import com.cartethyia.easyorange.ai.domain.model.AssetComparison;
-import com.cartethyia.easyorange.ai.domain.model.AssetDetail;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
-import com.cartethyia.easyorange.ai.domain.port.AssetDetailPort;
+import com.cartethyia.easyorange.ai.domain.model.ProductComparison;
+import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
+import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
 import com.cartethyia.easyorange.ai.domain.port.UserPreferenceRepository;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,7 +33,7 @@ import org.springframework.ai.tool.annotation.ToolParam;
  * 不出实例。
  * <p>
  * 约定：thought 是每个工具的必填参数（原生 tool calling 没有独立的「决策理由」通道，只由编排器取出落 trace / SSE）；
- * 抛异常 = 该步失败，「查无此资产」这类有效结果必须返回观察文本；finish 只有 schema 没有执行；remember_preference
+ * 抛异常 = 该步失败，「查无此商品」这类有效结果必须返回观察文本；finish 只有 schema 没有执行；remember_preference
  * 是唯一写路径（按 userId + key 幂等 upsert），独立成一步是为了让降级路径下偏好不再静默丢失。
  */
 @SuppressWarnings("unused") // thought 只进工具 schema，方法体不消费（见类注释）
@@ -50,7 +50,7 @@ public class ChatTools {
 
     public static final String TOOL_MARKET_PRICE_STATS = "market_price_stats";
 
-    public static final String TOOL_COMPARE_ASSETS = "compare_assets";
+    public static final String TOOL_COMPARE_PRODUCTS = "compare_products";
 
     public static final String TOOL_REMEMBER_PREFERENCE = "remember_preference";
 
@@ -63,7 +63,7 @@ public class ChatTools {
             TOOL_PRODUCT_SEARCH,
             TOOL_PRODUCT_DETAIL,
             TOOL_MARKET_PRICE_STATS,
-            TOOL_COMPARE_ASSETS,
+            TOOL_COMPARE_PRODUCTS,
             TOOL_REMEMBER_PREFERENCE,
             TOOL_FINISH);
 
@@ -86,15 +86,15 @@ public class ChatTools {
      * 下方快照方法，可变引用不出实例。 */
     private final List<KnowledgeHit> knowledgeHits = new ArrayList<>();
 
-    private final List<AssetHit> assetHits = new ArrayList<>();
+    private final List<ProductHit> productHits = new ArrayList<>();
 
-    private final List<AssetDetail> details = new ArrayList<>();
+    private final List<ProductDetail> details = new ArrayList<>();
 
     // ── 协作方与归属用户 ──
 
     private final KnowledgeRetrievalAppService retrievalService;
-    private final AssetRetrievalAppService assetRetrievalService;
-    private final AssetDetailPort assetDetailPort;
+    private final ProductRetrievalAppService productRetrievalService;
+    private final ProductDetailPort productDetailPort;
     private final UserPreferenceRepository preferenceRepository;
     /** 偏好归属用户；机器主体（评估跑批）为 null（长期记忆不落库）。 */
     @Nullable
@@ -106,11 +106,11 @@ public class ChatTools {
         return List.copyOf(knowledgeHits);
     }
 
-    List<AssetHit> assetHits() {
-        return List.copyOf(assetHits);
+    List<ProductHit> productHits() {
+        return List.copyOf(productHits);
     }
 
-    List<AssetDetail> details() {
+    List<ProductDetail> details() {
         return List.copyOf(details);
     }
 
@@ -130,35 +130,35 @@ public class ChatTools {
         return turn.observation();
     }
 
-    /** 找在售资产，命中追加进资产累加器；观察文本由 {@link RetrievalToolOutputs} 生成（含「本轮无新增」判据）。 */
+    /** 找在售商品，命中追加进商品累加器；观察文本由 {@link RetrievalToolOutputs} 生成（含「本轮无新增」判据）。 */
     @Tool(
             name = TOOL_PRODUCT_SEARCH,
-            description = "检索在售资产（找货 / 比价）",
+            description = "检索在售商品（找货 / 比价）",
             resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
     public String searchProducts(
             @ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought,
             @ToolParam(description = "改写后的找货关键词，3-10 字，保留品类与硬约束（预算 / 成色）") String query) {
-        List<AssetHit> found = assetRetrievalService.search(query, RetrievalToolOutputs.TOP_K);
-        var turn = RetrievalToolOutputs.assetTurn(assetHits, found);
-        assetHits.addAll(turn.fresh());
+        List<ProductHit> found = productRetrievalService.search(query, RetrievalToolOutputs.TOP_K);
+        var turn = RetrievalToolOutputs.productTurn(productHits, found);
+        productHits.addAll(turn.fresh());
         return turn.observation();
     }
 
-    /** 查单件资产详情；「查无此资产」返回观察文本而非抛异常 —— 那是有效结果，让模型换目标继续。 */
+    /** 查单件商品详情；「查无此商品」返回观察文本而非抛异常 —— 那是有效结果，让模型换目标继续。 */
     @Tool(
             name = TOOL_PRODUCT_DETAIL,
-            description = "查看某件在售资产的详情（描述 / 成色 / 位置 / 卖家）",
+            description = "查看某件在售商品的详情（描述 / 成色 / 位置 / 卖家）",
             resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
     public String fetchProductDetail(
             @ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought,
-            @ToolParam(description = "资产 ID，必须取自此前 product_search 观察中方括号里的资产 ID") String productId) {
+            @ToolParam(description = "商品 ID，必须取自此前 product_search 观察中方括号里的商品 ID") String productId) {
         if (isBlank(productId)) {
-            throw new IllegalArgumentException("缺少 productId，无法查询资产详情");
+            throw new IllegalArgumentException("缺少 productId，无法查询商品详情");
         }
-        Optional<AssetDetail> found = findDetail(productId.trim());
+        Optional<ProductDetail> found = findDetail(productId.trim());
         if (found.isEmpty()) {
-            // 「查无此资产」是有效结果而非故障：返回观察文本让模型换目标，不打断对话
-            return "未找到该资产（可能不存在或已下架）";
+            // 「查无此商品」是有效结果而非故障：返回观察文本让模型换目标，不打断对话
+            return "未找到该商品（可能不存在或已下架）";
         }
         recordDetail(found.get());
         return formatDetailObservation(found.get());
@@ -167,24 +167,24 @@ public class ChatTools {
     // ── 计算类工具：零模型调用，消费累加器里的召回物 ──
 
     // 顺序约束写进 schema 描述而不只写 system prompt：模型是在选工具时读它的，等生成回答时才发现约束已经晚一轮
-    /** 对资产累加器里的召回物算行情（件数 / 均价 / 区间），零模型调用；累加器为空即统计到空集。 */
+    /** 对商品累加器里的召回物算行情（件数 / 均价 / 区间），零模型调用；累加器为空即统计到空集。 */
     @Tool(
             name = TOOL_MARKET_PRICE_STATS,
-            description = "对已召回的资产算行情（在售件数 / 均价 / 价格区间），用于判断某件值不值得买；零模型计算。"
+            description = "对已召回的商品算行情（在售件数 / 均价 / 价格区间），用于判断某件值不值得买；零模型计算。"
                     + "必须在 product_search 之后的轮次调用（同一轮里它会排在 product_search 前面而统计到空集）",
             resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
     public String summarizeMarketPrice(@ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought) {
-        return RetrievalToolOutputs.priceStatsObservation(assetHits);
+        return RetrievalToolOutputs.priceStatsObservation(productHits);
     }
 
     /** 逐维比对 2-4 件候选：一次批量取详情，查不到的 ID 在观察里点出而不算失败，超 4 件截断。 */
     @Tool(
-            name = TOOL_COMPARE_ASSETS,
+            name = TOOL_COMPARE_PRODUCTS,
             description = "对 2-4 件候选做逐维确定性比对（价格 / 成色 / 地区 / 在售状态），一次替代多次 product_detail",
             resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
-    public String compareAssets(
+    public String compareProducts(
             @ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought,
-            @ToolParam(description = "要对比的资产 ID 列表，2-4 个，必须取自此前 product_search 观察中方括号里的资产 ID")
+            @ToolParam(description = "要对比的商品 ID 列表，2-4 个，必须取自此前 product_search 观察中方括号里的商品 ID")
                     List<String> productIds) {
         List<String> requested = productIds == null
                 ? List.of()
@@ -193,21 +193,21 @@ public class ChatTools {
                         .map(String::strip)
                         .distinct()
                         .toList();
-        if (requested.size() < AssetComparison.MIN_CANDIDATES) {
-            return "至少需要 2 个资产 ID 才能对比，请从 product_search 的观察里取候选 ID";
+        if (requested.size() < ProductComparison.MIN_CANDIDATES) {
+            return "至少需要 2 个商品 ID 才能对比，请从 product_search 的观察里取候选 ID";
         }
-        List<String> targets = requested.size() > AssetComparison.MAX_CANDIDATES
-                ? requested.subList(0, AssetComparison.MAX_CANDIDATES)
+        List<String> targets = requested.size() > ProductComparison.MAX_CANDIDATES
+                ? requested.subList(0, ProductComparison.MAX_CANDIDATES)
                 : requested;
-        List<AssetDetail> found = new ArrayList<>();
+        List<ProductDetail> found = new ArrayList<>();
         List<String> missing = new ArrayList<>();
         // 走批量端口：一次 3 条查询取回全部候选，与数量无关（逐个 findDetail 会放大成 3N）
-        Map<String, AssetDetail> byId = new HashMap<>();
-        for (AssetDetail detail : findDetails(targets)) {
+        Map<String, ProductDetail> byId = new HashMap<>();
+        for (ProductDetail detail : findDetails(targets)) {
             byId.put(detail.productId(), detail);
         }
         for (String id : targets) {
-            AssetDetail detail = byId.get(id);
+            ProductDetail detail = byId.get(id);
             if (detail != null) {
                 found.add(detail);
                 recordDetail(detail);
@@ -217,9 +217,9 @@ public class ChatTools {
         }
         // 部分 ID 查不到不是失败：把查不到的点出来，模型据此换 ID 重试或按剩余候选下结论
         String missingNote = missing.isEmpty() ? "" : "；未找到：%s".formatted(String.join("、", missing));
-        return AssetComparison.of(found)
+        return ProductComparison.of(found)
                 .map(comparison -> comparison.observation() + missingNote)
-                .orElse("可用于对比的资产不足 2 件（可能不存在或已下架）" + missingNote);
+                .orElse("可用于对比的商品不足 2 件（可能不存在或已下架）" + missingNote);
     }
 
     // ── 写入类工具：唯一写路径 ──
@@ -253,7 +253,7 @@ public class ChatTools {
         try {
             preferenceRepository.record(userId, key, value);
         } catch (Exception e) {
-            // DB 故障是真实故障（区别于「查无此资产」那类有效结果），按抛异常 = 该步失败上报
+            // DB 故障是真实故障（区别于「查无此商品」那类有效结果），按抛异常 = 该步失败上报
             throw new IllegalStateException("偏好记录失败: " + FailureText.of(e), e);
         }
         return "已记录偏好：%s = %s".formatted(key, value);
@@ -276,12 +276,12 @@ public class ChatTools {
         knowledgeHits.addAll(RetrievalToolOutputs.freshKnowledge(knowledgeHits, found));
     }
 
-    private Optional<AssetDetail> findDetail(String productId) {
-        return queryDetailOrFail(() -> assetDetailPort.findDetail(productId));
+    private Optional<ProductDetail> findDetail(String productId) {
+        return queryDetailOrFail(() -> productDetailPort.findDetail(productId));
     }
 
-    private List<AssetDetail> findDetails(List<String> productIds) {
-        return queryDetailOrFail(() -> assetDetailPort.findDetails(productIds));
+    private List<ProductDetail> findDetails(List<String> productIds) {
+        return queryDetailOrFail(() -> productDetailPort.findDetails(productIds));
     }
 
     /** 详情端口调用的统一失败口径：端口异常（DB 故障）包成 {@code IllegalStateException} 上报为该步失败（empty 是正常结果）。 */
@@ -289,12 +289,12 @@ public class ChatTools {
         try {
             return query.get();
         } catch (Exception e) {
-            throw new IllegalStateException("资产详情查询失败: " + FailureText.of(e), e);
+            throw new IllegalStateException("商品详情查询失败: " + FailureText.of(e), e);
         }
     }
 
-    /** 详情累加器判重 — 与 hits 同口径（保留首次出现）：重复详情会让生成侧 {@code <asset_details>} 块重复同一资产。 */
-    private void recordDetail(AssetDetail detail) {
+    /** 详情累加器判重 — 与 hits 同口径（保留首次出现）：重复详情会让生成侧 {@code <product_details>} 块重复同一商品。 */
+    private void recordDetail(ProductDetail detail) {
         boolean alreadyRecorded =
                 details.stream().anyMatch(existing -> Objects.equals(existing.productId(), detail.productId()));
         if (!alreadyRecorded) {
@@ -302,7 +302,7 @@ public class ChatTools {
         }
     }
 
-    private static String formatDetailObservation(AssetDetail detail) {
+    private static String formatDetailObservation(ProductDetail detail) {
         return "描述：%s｜成色：%s｜位置：%s｜卖家：%s｜状态：%s"
                 .formatted(
                         truncate(detail.description()),

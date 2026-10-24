@@ -24,7 +24,7 @@ function NotFoundPage() {
                 </svg>
             ),
             label: '浏览首页',
-            desc: '发现最新上架的资产',
+            desc: '发现最新上架的商品',
             color: 'var(--primary-500)',
             bg: 'rgba(249,115,22,0.10)',
         },

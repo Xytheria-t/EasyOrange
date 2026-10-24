@@ -117,7 +117,7 @@ function createMockProduct(overrides: Partial<Product> = {}): Product {
         location: '北京海淀',
         views: 100,
         sellerId: 'seller1',
-        sellerName: '资产方张三',
+        sellerName: '卖家张三',
         sellerAvatar: null,
         sellerRating: 4.5,
         createTime: '2026-05-01T10:00:00Z',
@@ -203,7 +203,7 @@ describe('ProductDetailPage', () => {
         const categoryElements = screen.getAllByText('电子产品');
         expect(categoryElements.length).toBeGreaterThanOrEqual(1);
         // Seller
-        expect(screen.getByText('资产方张三')).toBeInTheDocument();
+        expect(screen.getByText('卖家张三')).toBeInTheDocument();
     });
 
     it('shows "在售" status badge for ONLINE product', () => {
@@ -285,7 +285,7 @@ describe('ProductDetailPage', () => {
 
         // Owner 没有购买 / 联系自己的入口（编辑商品走发布链路，详情页不再挂编辑按钮）
         expect(screen.queryByText('立即购买')).not.toBeInTheDocument();
-        expect(screen.queryByText('联系资产方')).not.toBeInTheDocument();
+        expect(screen.queryByText('联系卖家')).not.toBeInTheDocument();
     });
 
     it('shows "修改并重新提交" button for owner when product is REJECTED', () => {
@@ -347,8 +347,8 @@ describe('ProductDetailPage', () => {
 
         renderPage();
 
-        // Buyer sees "联系资产方" section
-        const contactBtns = screen.getAllByText('联系资产方');
+        // Buyer sees "联系卖家" section
+        const contactBtns = screen.getAllByText('联系卖家');
         expect(contactBtns.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -365,12 +365,12 @@ describe('ProductDetailPage', () => {
         renderPage();
 
         const user = userEvent.setup();
-        // Click the primary "联系资产方" action button
-        const contactBtn = screen.getByRole('button', { name: '联系资产方' });
+        // Click the primary "联系卖家" action button
+        const contactBtn = screen.getByRole('button', { name: '联系卖家' });
         await user.click(contactBtn);
         // 首次联系卖家时会话列表里还没有这一行，昵称随导航状态带过去
         expect(mockNavigate).toHaveBeenCalledWith('/messages/seller1', {
-            state: { counterpartName: '资产方张三' },
+            state: { counterpartName: '卖家张三' },
         });
     });
 

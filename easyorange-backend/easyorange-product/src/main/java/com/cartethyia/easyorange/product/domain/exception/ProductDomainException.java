@@ -8,9 +8,9 @@ import com.cartethyia.easyorange.product.domain.enums.ProductStatus;
 import com.cartethyia.easyorange.product.domain.valueobject.StockQuantity;
 
 /**
- * 资产域业务异常 — 模块唯一领域异常类，只由具名工厂构造（不新增叶子类、无裸 {@code of} 出口）。
+ * 商品域业务异常 — 模块唯一领域异常类，只由具名工厂构造（不新增叶子类、无裸 {@code of} 出口）。
  * <p>
- * 资产与分类共用这一个根类：分类是资产域的概念（商品挂在分类上），若为它单开
+ * 商品与分类共用这一个根类：分类是商品域的概念（商品挂在分类上），若为它单开
  * {@code CategoryDomainException} 就成了「第二套异常层级」，catch 本类会漏掉它
  * （ArchUnit 规则 11 就是拦这个）。语义靠 {@code ProductResultCode} 按码值段区分。
  * <p>
@@ -28,27 +28,27 @@ public class ProductDomainException extends BaseBusinessException {
         return ProductResultCode.PRODUCT_ERROR.getCode();
     }
 
-    // ── 资产 ──
+    // ── 商品 ──
 
-    /** 资产不存在（B2001）— 消息带 id 便于定位。 */
+    /** 商品不存在（B2001）— 消息带 id 便于定位。 */
     public static ProductDomainException notFound(ProductId id) {
         return new ProductDomainException(
-                ProductResultCode.PRODUCT_NOT_FOUND, "资产不存在: id=" + (id != null ? id.value() : "null"));
+                ProductResultCode.PRODUCT_NOT_FOUND, "商品不存在: id=" + (id != null ? id.value() : "null"));
     }
 
-    /** 资产不存在（B2001）— id 未经值对象包装时的重载。 */
+    /** 商品不存在（B2001）— id 未经值对象包装时的重载。 */
     public static ProductDomainException notFound(String id) {
-        return new ProductDomainException(ProductResultCode.PRODUCT_NOT_FOUND, "资产不存在: id=" + id);
+        return new ProductDomainException(ProductResultCode.PRODUCT_NOT_FOUND, "商品不存在: id=" + id);
     }
 
-    /** 非资产所有者（B2005）— 文案由调用场景补充，附 productId 便于定位。 */
+    /** 非商品所有者（B2005）— 文案由调用场景补充，附 productId 便于定位。 */
     public static ProductDomainException notOwner(ProductId productId, String message) {
         return new ProductDomainException(
                 ProductResultCode.PRODUCT_NOT_OWNER,
                 message + " (productId=" + (productId != null ? productId.value() : "null") + ")");
     }
 
-    /** 资产状态不合法（B2009）— 携带当前状态辅助定位状态机误用。 */
+    /** 商品状态不合法（B2009）— 携带当前状态辅助定位状态机误用。 */
     public static ProductDomainException invalidStatus(
             String message, ProductId productId, ProductStatus currentStatus) {
         return new ProductDomainException(
@@ -57,7 +57,7 @@ public class ProductDomainException extends BaseBusinessException {
                         + (currentStatus != null ? currentStatus : "null") + ")");
     }
 
-    /** 资产库存不足（B2003）— 携带当前库存辅助判断超卖边界。 */
+    /** 商品库存不足（B2003）— 携带当前库存辅助判断超卖边界。 */
     public static ProductDomainException insufficientStock(
             String message, ProductId productId, StockQuantity currentStock) {
         return new ProductDomainException(

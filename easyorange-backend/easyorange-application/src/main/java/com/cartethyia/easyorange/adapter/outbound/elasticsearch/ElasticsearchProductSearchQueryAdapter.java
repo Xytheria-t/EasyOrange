@@ -44,7 +44,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 商品检索（ES 适配器）— 实现 {@link ProductSearchQueryPort}，与 {@link AssetElasticsearchAdapter} /
+ * 商品检索（ES 适配器）— 实现 {@link ProductSearchQueryPort}，与 {@link ProductElasticsearchAdapter} /
  * {@link KnowledgeElasticsearchAdapter} 刻意对称：kNN（{@code nameEmbedding}）与 BM25
  * （{@code multi_match name^3/description}）两路独立召回，再用 {@link RrfFusion} 按排名融合。
  * 同一请求里「knn + query」不行：ES 会把两路分数合成一个分值、余弦相似度与 BM25 量纲不可比，只有排名能融（ADR-0012）。

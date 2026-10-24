@@ -139,7 +139,7 @@ class AdminProductControllerTest {
                 .andExpect(jsonPath("$.data.productId").value("1"))
                 .andExpect(jsonPath("$.data.name").value("DetailProduct"))
                 .andExpect(jsonPath("$.data.description").value("A detailed product"))
-                // 卖家与分类档案曾声明在 DTO 里却从不下发：审核列表「资产方」整列、详情「分类」「资产方」两格恒空
+                // 卖家与分类档案曾声明在 DTO 里却从不下发：审核列表「卖家」整列、详情「分类」「卖家」两格恒空
                 .andExpect(jsonPath("$.data.sellerName").value("卖家昵称"))
                 .andExpect(jsonPath("$.data.categoryName").value("电子数码"));
     }

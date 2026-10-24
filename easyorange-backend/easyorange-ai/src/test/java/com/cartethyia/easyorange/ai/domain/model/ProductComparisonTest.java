@@ -2,35 +2,35 @@ package com.cartethyia.easyorange.ai.domain.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.cartethyia.easyorange.ai.domain.model.AssetComparison.Dimension;
+import com.cartethyia.easyorange.ai.domain.model.ProductComparison.Dimension;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("AssetComparison (资产逐维比对) -> 测试")
-class AssetComparisonTest {
+@DisplayName("ProductComparison (商品逐维比对) -> 测试")
+class ProductComparisonTest {
 
     @Test
     @DisplayName("少于 2 件可比较的候选返回 empty")
     void of_fewerThanTwoCandidates() {
-        assertThat(AssetComparison.of(null)).isEmpty();
-        assertThat(AssetComparison.of(List.of())).isEmpty();
-        assertThat(AssetComparison.of(List.of(asset("p1", "3400", null, null, "ONLINE"))))
+        assertThat(ProductComparison.of(null)).isEmpty();
+        assertThat(ProductComparison.of(List.of())).isEmpty();
+        assertThat(ProductComparison.of(List.of(product("p1", "3400", null, null, "ONLINE"))))
                 .isEmpty();
         // null 元素先被剔除，剔除后不足 2 件仍走同一判据
-        assertThat(AssetComparison.of(Arrays.asList(asset("p1", "3400", null, null, "ONLINE"), null)))
+        assertThat(ProductComparison.of(Arrays.asList(product("p1", "3400", null, null, "ONLINE"), null)))
                 .isEmpty();
     }
 
     @Test
     @DisplayName("价格维：胜出方是最低价，note 带金额")
     void of_pricePicksCheapest() {
-        var comparison = AssetComparison.of(List.of(
-                        asset("p1", "4200", null, null, "ONLINE"),
-                        asset("p2", "3400", null, null, "ONLINE"),
-                        asset("p3", "5000", null, null, "ONLINE")))
+        var comparison = ProductComparison.of(List.of(
+                        product("p1", "4200", null, null, "ONLINE"),
+                        product("p2", "3400", null, null, "ONLINE"),
+                        product("p3", "5000", null, null, "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions()).extracting(Dimension::name).containsExactly("价格");
@@ -42,10 +42,10 @@ class AssetComparisonTest {
     @Test
     @DisplayName("价格维：面议（price=null）不当最低价胜出，只在 note 里点明")
     void of_negotiablePriceNeverWins() {
-        var comparison = AssetComparison.of(List.of(
-                        asset("p1", null, null, null, "ONLINE"),
-                        asset("p2", "3400", null, null, "ONLINE"),
-                        asset("p3", "5000", null, null, "ONLINE")))
+        var comparison = ProductComparison.of(List.of(
+                        product("p1", null, null, null, "ONLINE"),
+                        product("p2", "3400", null, null, "ONLINE"),
+                        product("p3", "5000", null, null, "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions().getFirst().winnerProductId()).isEqualTo("p2");
@@ -55,8 +55,8 @@ class AssetComparisonTest {
     @Test
     @DisplayName("价格维：只有一件报价时不判定（单件不构成「更便宜」）")
     void of_singlePricedCandidateSkipsPrice() {
-        var comparison = AssetComparison.of(
-                        List.of(asset("p1", null, null, null, "ONLINE"), asset("p2", "3400", null, null, "ONLINE")))
+        var comparison = ProductComparison.of(
+                        List.of(product("p1", null, null, null, "ONLINE"), product("p2", "3400", null, null, "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions()).isEmpty();
@@ -66,8 +66,8 @@ class AssetComparisonTest {
     @Test
     @DisplayName("价格维：有效价格全等时该维不进结果")
     void of_equalPricesSkipPrice() {
-        var comparison = AssetComparison.of(
-                        List.of(asset("p1", "3400", null, null, "ONLINE"), asset("p2", "3400", null, null, "ONLINE")))
+        var comparison = ProductComparison.of(List.of(
+                        product("p1", "3400", null, null, "ONLINE"), product("p2", "3400", null, null, "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions()).isEmpty();
@@ -76,8 +76,8 @@ class AssetComparisonTest {
     @Test
     @DisplayName("成色维：胜出方是档位最新的一件")
     void of_conditionPicksNewest() {
-        var comparison = AssetComparison.of(
-                        List.of(asset("p1", null, "轻微使用痕迹", null, "ONLINE"), asset("p2", null, "全新", null, "ONLINE")))
+        var comparison = ProductComparison.of(List.of(
+                        product("p1", null, "轻微使用痕迹", null, "ONLINE"), product("p2", null, "全新", null, "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions()).extracting(Dimension::name).containsExactly("成色");
@@ -88,10 +88,10 @@ class AssetComparisonTest {
     @Test
     @DisplayName("成色维：档位并列最优时无胜出方")
     void of_conditionTieHasNoWinner() {
-        var comparison = AssetComparison.of(List.of(
-                        asset("p1", null, "全新", null, "ONLINE"),
-                        asset("p2", null, "全新", null, "ONLINE"),
-                        asset("p3", null, "明显使用痕迹", null, "ONLINE")))
+        var comparison = ProductComparison.of(List.of(
+                        product("p1", null, "全新", null, "ONLINE"),
+                        product("p2", null, "全新", null, "ONLINE"),
+                        product("p3", null, "明显使用痕迹", null, "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions().getFirst().winnerProductId()).isNull();
@@ -101,8 +101,8 @@ class AssetComparisonTest {
     @Test
     @DisplayName("成色维：码表外的自由文本不猜档位，可判定不足 2 件则该维不进结果")
     void of_conditionFreeTextOutOfTableNotGuessed() {
-        var comparison = AssetComparison.of(List.of(
-                        asset("p1", null, "九五新，无磕碰", null, "ONLINE"), asset("p2", null, "几乎全新", null, "ONLINE")))
+        var comparison = ProductComparison.of(List.of(
+                        product("p1", null, "九五新，无磕碰", null, "ONLINE"), product("p2", null, "几乎全新", null, "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions()).isEmpty();
@@ -111,10 +111,10 @@ class AssetComparisonTest {
     @Test
     @DisplayName("成色维：不可判定的候选退出比较，但要在 note 里点明")
     void of_conditionUnjudgedCandidateMentioned() {
-        var comparison = AssetComparison.of(List.of(
-                        asset("p1", null, "九五新，无磕碰", null, "ONLINE"),
-                        asset("p2", null, "全新", null, "ONLINE"),
-                        asset("p3", null, "轻微使用痕迹", null, "ONLINE")))
+        var comparison = ProductComparison.of(List.of(
+                        product("p1", null, "九五新，无磕碰", null, "ONLINE"),
+                        product("p2", null, "全新", null, "ONLINE"),
+                        product("p3", null, "轻微使用痕迹", null, "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions().getFirst().winnerProductId()).isEqualTo("p2");
@@ -124,8 +124,8 @@ class AssetComparisonTest {
     @Test
     @DisplayName("地区维：地区不同时只列事实，无胜出方")
     void of_locationDiffersHasNoWinner() {
-        var comparison = AssetComparison.of(
-                        List.of(asset("p1", null, null, "杭州", "ONLINE"), asset("p2", null, null, "深圳", "ONLINE")))
+        var comparison = ProductComparison.of(
+                        List.of(product("p1", null, null, "杭州", "ONLINE"), product("p2", null, null, "深圳", "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions().getFirst().name()).isEqualTo("地区");
@@ -136,13 +136,13 @@ class AssetComparisonTest {
     @Test
     @DisplayName("地区维：地区相同（或都未标注）时该维不进结果")
     void of_sameLocationSkipsDimension() {
-        assertThat(AssetComparison.of(List.of(
-                                asset("p1", null, null, "杭州", "ONLINE"), asset("p2", null, null, "杭州", "ONLINE")))
+        assertThat(ProductComparison.of(List.of(
+                                product("p1", null, null, "杭州", "ONLINE"), product("p2", null, null, "杭州", "ONLINE")))
                         .orElseThrow()
                         .dimensions())
                 .isEmpty();
-        assertThat(AssetComparison.of(List.of(
-                                asset("p1", null, null, null, "ONLINE"), asset("p2", null, null, " ", "ONLINE")))
+        assertThat(ProductComparison.of(List.of(
+                                product("p1", null, null, null, "ONLINE"), product("p2", null, null, " ", "ONLINE")))
                         .orElseThrow()
                         .dimensions())
                 .isEmpty();
@@ -151,8 +151,8 @@ class AssetComparisonTest {
     @Test
     @DisplayName("在售状态维：非在售必须显式点出，胜出方是唯一仍在售的那件")
     void of_statusFlagsNonOnSale() {
-        var comparison = AssetComparison.of(
-                        List.of(asset("p1", null, null, null, "ONLINE"), asset("p2", null, null, null, "SOLD")))
+        var comparison = ProductComparison.of(
+                        List.of(product("p1", null, null, null, "ONLINE"), product("p2", null, null, null, "SOLD")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions().getFirst().name()).isEqualTo("在售状态");
@@ -163,8 +163,8 @@ class AssetComparisonTest {
     @Test
     @DisplayName("在售状态维：全部非在售时无胜出方，仍然点出来")
     void of_statusAllNonOnSale() {
-        var comparison = AssetComparison.of(
-                        List.of(asset("p1", null, null, null, "SOLD"), asset("p2", null, null, null, "OFFLINE")))
+        var comparison = ProductComparison.of(
+                        List.of(product("p1", null, null, null, "SOLD"), product("p2", null, null, null, "OFFLINE")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions().getFirst().winnerProductId()).isNull();
@@ -174,8 +174,8 @@ class AssetComparisonTest {
     @Test
     @DisplayName("在售状态维：码表外的状态取值按未知处理，不臆断成「非在售」")
     void of_statusOutOfCodeTableNotJudged() {
-        var comparison = AssetComparison.of(
-                        List.of(asset("p1", null, null, null, "ONLINE"), asset("p2", null, null, null, "上架")))
+        var comparison = ProductComparison.of(
+                        List.of(product("p1", null, null, null, "ONLINE"), product("p2", null, null, null, "上架")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions()).isEmpty();
@@ -184,9 +184,9 @@ class AssetComparisonTest {
     @Test
     @DisplayName("全部字段为 null 时无维度进结果，观察文本仍可用")
     void of_allNullableFieldsNull() {
-        var comparison = AssetComparison.of(List.of(
-                        new AssetDetail("p1", "标题一", null, null, null, null, null, null, null),
-                        new AssetDetail("p2", "标题二", null, null, null, null, null, null, null)))
+        var comparison = ProductComparison.of(List.of(
+                        new ProductDetail("p1", "标题一", null, null, null, null, null, null, null),
+                        new ProductDetail("p2", "标题二", null, null, null, null, null, null, null)))
                 .orElseThrow();
 
         assertThat(comparison.dimensions()).isEmpty();
@@ -196,10 +196,10 @@ class AssetComparisonTest {
     @Test
     @DisplayName("维度顺序固定，观察文本是可进 prompt 的纯文本")
     void of_dimensionOrderAndPlainTextObservation() {
-        var comparison = AssetComparison.of(List.of(
-                        asset("p1", "4200", "轻微使用痕迹", "杭州", "ONLINE"),
-                        asset("p2", "3400", "全新", "深圳", "ONLINE"),
-                        asset("p3", "5000", "明显使用痕迹", "深圳", "SOLD")))
+        var comparison = ProductComparison.of(List.of(
+                        product("p1", "4200", "轻微使用痕迹", "杭州", "ONLINE"),
+                        product("p2", "3400", "全新", "深圳", "ONLINE"),
+                        product("p3", "5000", "明显使用痕迹", "深圳", "SOLD")))
                 .orElseThrow();
 
         assertThat(comparison.dimensions()).extracting(Dimension::name).containsExactly("价格", "成色", "地区", "在售状态");
@@ -212,21 +212,22 @@ class AssetComparisonTest {
     @Test
     @DisplayName("超过 MAX_CANDIDATES 不截断也不抛异常——截断是调用方的责任")
     void of_moreThanMaxCandidatesPassesThrough() {
-        var comparison = AssetComparison.of(List.of(
-                        asset("p1", "3400", null, null, "ONLINE"),
-                        asset("p2", "3500", null, null, "ONLINE"),
-                        asset("p3", "3600", null, null, "ONLINE"),
-                        asset("p4", "3700", null, null, "ONLINE"),
-                        asset("p5", "3800", null, null, "ONLINE")))
+        var comparison = ProductComparison.of(List.of(
+                        product("p1", "3400", null, null, "ONLINE"),
+                        product("p2", "3500", null, null, "ONLINE"),
+                        product("p3", "3600", null, null, "ONLINE"),
+                        product("p4", "3700", null, null, "ONLINE"),
+                        product("p5", "3800", null, null, "ONLINE")))
                 .orElseThrow();
 
         assertThat(comparison.observation()).startsWith("对比 5 件：");
         assertThat(comparison.dimensions().getFirst().winnerProductId()).isEqualTo("p1");
     }
 
-    /** 只填本用例关心的字段，其余留 null —— AssetDetail 的价格 / 成色 / 地区 / 状态都可能是空值。 */
-    private static AssetDetail asset(String id, String price, String conditionDesc, String location, String status) {
-        return new AssetDetail(
+    /** 只填本用例关心的字段，其余留 null —— ProductDetail 的价格 / 成色 / 地区 / 状态都可能是空值。 */
+    private static ProductDetail product(
+            String id, String price, String conditionDesc, String location, String status) {
+        return new ProductDetail(
                 id,
                 id + " 标题",
                 null,

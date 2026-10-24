@@ -61,7 +61,7 @@ public class ChatAppService {
     /** 会话串行锁键前缀 —— 锁粒度 = 会话，后到请求排队到前一轮完整落盘之后。 */
     private static final String SESSION_LOCK_PREFIX = "eo:chat:session-lock:";
 
-    /** 引用来源下发条数上限 — product_detail 的观察物不单列：它查的就是 product_search 已召回的资产，重复下发挤掉新召回。 */
+    /** 引用来源下发条数上限 — product_detail 的观察物不单列：它查的就是 product_search 已召回的商品，重复下发挤掉新召回。 */
     private static final int SOURCE_LIMIT = 3;
 
     private static final int CACHE_REPLAY_CHUNK_CHARS = 8;
@@ -319,7 +319,7 @@ public class ChatAppService {
                     request.question(), request.sessionId(), userId, history, prefs, handler, allowedTools));
 
             List<ChatSource> sources =
-                    ChatSource.merge(loopResult.knowledgeHits(), loopResult.assetHits(), SOURCE_LIMIT);
+                    ChatSource.merge(loopResult.knowledgeHits(), loopResult.productHits(), SOURCE_LIMIT);
             if (handler != null && !sources.isEmpty()) {
                 handler.onSources(sources);
             }

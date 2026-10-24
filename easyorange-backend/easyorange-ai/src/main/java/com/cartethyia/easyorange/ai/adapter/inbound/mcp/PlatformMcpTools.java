@@ -1,12 +1,12 @@
 package com.cartethyia.easyorange.ai.adapter.inbound.mcp;
 
-import com.cartethyia.easyorange.ai.application.retrieval.AssetRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
+import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
 import com.cartethyia.easyorange.ai.domain.model.CategorySummary;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
-import com.cartethyia.easyorange.ai.domain.port.AssetDetailPort;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.port.CategoryTreePort;
+import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 /**
  * MCP 公开只读工具面 — 外部 client（Cursor / Claude Desktop 等）经 streamable HTTP（端点 {@code /mcp}）调用，
  * 与对话工具面（{@code ChatTools}）两级独立暴露：外部 client 无用户上下文，只挂公开只读 4 工具
- * （资产检索/详情、类目、平台规则），不暴露订单、个人信息与任何写路径。
+ * （商品检索/详情、类目、平台规则），不暴露订单、个人信息与任何写路径。
  * <p>
  * <b>故障一律上抛</b>（经 MCP 协议转错误结果交 client）：空结果被工具 description 承诺为「无匹配」，故障伪装成空
  * 会让外部模型误判没货而盲目换词重试 —— 吞异常降级只属于对话侧。调用计 {@code easyorange.mcp.tool{name}} 指标，
@@ -56,21 +56,21 @@ public class PlatformMcpTools {
         }
     }
 
-    private final AssetRetrievalAppService assetRetrievalService;
-    private final AssetDetailPort assetDetailPort;
+    private final ProductRetrievalAppService productRetrievalService;
+    private final ProductDetailPort productDetailPort;
     private final KnowledgeRetrievalAppService knowledgeRetrievalService;
     private final CategoryTreePort categoryListPort;
 
     private final Map<McpToolTag, Counter> callCounters;
 
     public PlatformMcpTools(
-            AssetRetrievalAppService assetRetrievalService,
-            AssetDetailPort assetDetailPort,
+            ProductRetrievalAppService productRetrievalService,
+            ProductDetailPort productDetailPort,
             KnowledgeRetrievalAppService knowledgeRetrievalService,
             CategoryTreePort categoryListPort,
             MeterRegistry meterRegistry) {
-        this.assetRetrievalService = assetRetrievalService;
-        this.assetDetailPort = assetDetailPort;
+        this.productRetrievalService = productRetrievalService;
+        this.productDetailPort = productDetailPort;
         this.knowledgeRetrievalService = knowledgeRetrievalService;
         this.categoryListPort = categoryListPort;
         this.callCounters = new EnumMap<>(McpToolTag.class);
@@ -82,31 +82,31 @@ public class PlatformMcpTools {
     @McpTool(
             name = TOOL_SEARCH_PRODUCTS,
             description =
-                    "按关键词检索 EasyOrange 平台在售二手资产。支持自然语言描述（如「九成新的显卡」），" + "返回资产 ID、标题、价格、类目与成色。结果为空说明无在售匹配，可换更宽泛的关键词重试。")
-    public List<AssetHit> searchProducts(
+                    "按关键词检索 EasyOrange 平台在售二手商品。支持自然语言描述（如「九成新的显卡」），" + "返回商品 ID、标题、价格、类目与成色。结果为空说明无在售匹配，可换更宽泛的关键词重试。")
+    public List<ProductHit> searchProducts(
             @McpToolParam(description = "检索关键词，支持中文自然语言") String query,
             @McpToolParam(description = "返回数量上限，默认 5，最大 20", required = false) @Nullable Integer topK) {
         recordCall(McpToolTag.SEARCH_PRODUCTS);
-        return assetRetrievalService.searchStrict(query, clampTopK(topK, MAX_PRODUCT_TOP_K));
+        return productRetrievalService.searchStrict(query, clampTopK(topK, MAX_PRODUCT_TOP_K));
     }
 
     @McpTool(
             name = TOOL_GET_PRODUCT_DETAIL,
-            description = "按资产 ID 查询在售资产详情（描述、成色、所在地、卖家、在售状态）。" + "found=false 表示资产不存在或已下架。")
-    public AssetDetailResult getProductDetail(@McpToolParam(description = "资产 ID（36 位 UUID）") String productId) {
+            description = "按商品 ID 查询在售商品详情（描述、成色、所在地、卖家、在售状态）。" + "found=false 表示商品不存在或已下架。")
+    public ProductDetailResult getProductDetail(@McpToolParam(description = "商品 ID（36 位 UUID）") String productId) {
         recordCall(McpToolTag.GET_PRODUCT_DETAIL);
         if (productId == null || productId.isBlank()) {
-            return new AssetDetailResult(false, null);
+            return new ProductDetailResult(false, null);
         }
-        return assetDetailPort
+        return productDetailPort
                 .findDetail(productId.trim())
-                .map(detail -> new AssetDetailResult(true, detail))
-                .orElseGet(() -> new AssetDetailResult(false, null));
+                .map(detail -> new ProductDetailResult(true, detail))
+                .orElseGet(() -> new ProductDetailResult(false, null));
     }
 
     @McpTool(
             name = TOOL_LIST_CATEGORIES,
-            description = "浏览平台资产类目。不传 parentId 返回一级类目列表（含各类目在售资产数）；" + "传 parentId 返回其直接子类目。")
+            description = "浏览平台商品类目。不传 parentId 返回一级类目列表（含各类目在售商品数）；" + "传 parentId 返回其直接子类目。")
     public List<CategorySummary> listCategories(
             @McpToolParam(description = "父类目 ID；省略时返回一级类目", required = false) @Nullable String parentId) {
         recordCall(McpToolTag.LIST_CATEGORIES);

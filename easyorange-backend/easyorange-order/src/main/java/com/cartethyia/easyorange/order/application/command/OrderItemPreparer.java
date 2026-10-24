@@ -18,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * 订单项准备组件 — 负责资产数据准备、校验、构建订单项。
+ * 订单项准备组件 — 负责商品数据准备、校验、构建订单项。
  * <p>
  * 作为 {@code OrderCommandHandler} 创建流水线的支持组件，非独立服务。
  */
@@ -34,21 +34,21 @@ public class OrderItemPreparer {
      *
      * @param items 订单项请求列表
      * @return 准备结果
-     * @throws OrderDomainException 如果资产不存在、已下架或库存不足
+     * @throws OrderDomainException 如果商品不存在、已下架或库存不足
      */
     public PreparationResult prepareOrderItems(List<CreateOrderCommand.CreateOrderItem> items) {
-        // 一次批量读齐资产快照（实时状态 + 展示信息）并校验，构建只消费校验后的快照
+        // 一次批量读齐商品快照（实时状态 + 展示信息）并校验，构建只消费校验后的快照
         ValidatedSnapshots validated = loadAndValidateSnapshots(items);
 
         return new PreparationResult(validated.sellerId(), buildOrderItems(items, validated.snapshots()));
     }
 
     /**
-     * 批量加载资产快照，校验（存在、在线、库存、同一资产方）并返回资产方 ID 与校验后的快照。
-     * 买家不可认领自己的资产由 {@code Order.createOrder} 的领域不变量统一把关。
+     * 批量加载商品快照，校验（存在、在线、库存、同一卖家）并返回卖家 ID 与校验后的快照。
+     * 买家不可认领自己的商品由 {@code Order.createOrder} 的领域不变量统一把关。
      */
     private ValidatedSnapshots loadAndValidateSnapshots(List<CreateOrderCommand.CreateOrderItem> items) {
-        // 按 id 去重后一次批量读齐（去重避免同一资产出现两次时 toMap 重复键冲突）
+        // 按 id 去重后一次批量读齐（去重避免同一商品出现两次时 toMap 重复键冲突）
         List<String> productIds = items.stream()
                 .map(CreateOrderCommand.CreateOrderItem::productId)
                 .distinct()
@@ -62,15 +62,15 @@ public class OrderItemPreparer {
         for (CreateOrderCommand.CreateOrderItem item : items) {
             ProductInventoryPort.ProductSnapshot snapshot = snapshotMap.get(item.productId());
             if (snapshot == null) {
-                throw OrderDomainException.of("资产不存在: " + item.productId());
+                throw OrderDomainException.of("商品不存在: " + item.productId());
             }
-            BizRequire.requireTrue(snapshot.isOnline(), "资产已下架: " + item.productId());
-            BizRequire.requireTrue(snapshot.hasStock(), "资产库存不足: " + item.productId());
+            BizRequire.requireTrue(snapshot.isOnline(), "商品已下架: " + item.productId());
+            BizRequire.requireTrue(snapshot.hasStock(), "商品库存不足: " + item.productId());
 
             if (sellerId == null) {
                 sellerId = snapshot.sellerId();
             } else {
-                BizRequire.requireTrue(Objects.equals(snapshot.sellerId(), sellerId), "订单中的资产必须来自同一资产方");
+                BizRequire.requireTrue(Objects.equals(snapshot.sellerId(), sellerId), "订单中的商品必须来自同一卖家");
             }
         }
         return new ValidatedSnapshots(UserId.of(sellerId), snapshotMap);
@@ -105,7 +105,7 @@ public class OrderItemPreparer {
     }
 
     /**
-     * 构建商品快照（订单留痕：下单时的价格与展示信息，之后资产改名改价也不影响已下的订单）
+     * 构建商品快照（订单留痕：下单时的价格与展示信息，之后商品改名改价也不影响已下的订单）
      */
     private static OrderItemSnapshot toOrderItemSnapshot(ProductInventoryPort.ProductSnapshot source, Money price) {
         return OrderItemSnapshot.builder()

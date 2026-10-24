@@ -7,8 +7,8 @@ import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch._types.query_dsl.TextQueryType;
 import com.cartethyia.easyorange.adapter.outbound.elasticsearch.ProductDocument;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
-import com.cartethyia.easyorange.ai.domain.port.AssetRetrievalPort;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
+import com.cartethyia.easyorange.ai.domain.port.ProductRetrievalPort;
 import com.cartethyia.easyorange.ai.domain.port.RetrievalMetricPort;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,8 +26,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * asset 找货链路检索评测 + 三腿消融（kNN-only / BM25-only / RRF 融合）——AssetRetrieval 此前零检索质量评测，
- * 工程指标「混合检索价值证据待补口径」就地销账，eo_retrieval_metric 的 asset- 前缀用例即 ADR-0012 回看数据源。
+ * product 找货链路检索评测 + 三腿消融（kNN-only / BM25-only / RRF 融合）——ProductRetrieval 此前零检索质量评测，
+ * 工程指标「混合检索价值证据待补口径」就地销账，eo_retrieval_metric 的 product- 前缀用例即 ADR-0012 回看数据源。
  * 零真实 key：语料直写 ES products 索引，nameEmbedding 按主题人工构造 one-hot（1024 维与 mapping 锁死一致），
  * gold 与查询共用同主题向量 → kNN 召回确定性可预测；共享 dev 索引以 MARKER 隔离，finally 按 ID 清理。
  * <p>口径分层（引用数字不得混写）：本 IT 证明「融合机制有效 + kNN 路本身可用」；真实语义空间的 kNN 增益
@@ -35,7 +35,7 @@ import org.springframework.test.context.ActiveProfiles;
  */
 @Slf4j
 @ActiveProfiles({"it", "it-es"})
-class AssetRetrievalEvalIT extends AbstractIntegrationTest {
+class ProductRetrievalEvalIT extends AbstractIntegrationTest {
 
     /** 独占标记词：全部语料标题前缀，计数敏感断言只认它（真实词会撞共享索引里的存量商品）。 */
     private static final String MARKER = "ITAREV7";
@@ -49,14 +49,14 @@ class AssetRetrievalEvalIT extends AbstractIntegrationTest {
 
     private static final int EMBEDDING_DIMS = 1024;
 
-    /** kNN 预过滤体，与 {@code AssetElasticsearchAdapter} 同形（过滤必须挂 knn.filter，理由见其类注释）。 */
+    /** kNN 预过滤体，与 {@code ProductElasticsearchAdapter} 同形（过滤必须挂 knn.filter，理由见其类注释）。 */
     private static final String ONLINE_ONLY_FILTER = "{\"bool\":{\"filter\":[{\"term\":{\"status\":\"ONLINE\"}}]}}";
 
     @Autowired
     private ElasticsearchOperations elasticsearchOperations;
 
     @Autowired
-    private AssetRetrievalPort assetRetrievalPort;
+    private ProductRetrievalPort productRetrievalPort;
 
     @Autowired
     private RetrievalMetricPort metricPort;
@@ -69,7 +69,7 @@ class AssetRetrievalEvalIT extends AbstractIntegrationTest {
     private record EvalCase(String caseId, String query, int queryTopicDim, String goldId, boolean bm25MustMiss) {}
 
     @Test
-    @DisplayName("asset 检索评测：hit@5/MRR 落库 + kNN/BM25/RRF 三腿消融对照")
+    @DisplayName("product 检索评测：hit@5/MRR 落库 + kNN/BM25/RRF 三腿消融对照")
     void retrievalEvalWithThreeLegAblation() {
         var docs = corpus();
         try {
@@ -89,9 +89,9 @@ class AssetRetrievalEvalIT extends AbstractIntegrationTest {
                 List<Float> vector = topicVector(c.queryTopicDim());
                 knnRrs.add(reciprocalRank(c.goldId(), knnLegIds(vector)));
                 bm25Rrs.add(reciprocalRank(c.goldId(), bm25LegIds(c.query())));
-                List<AssetHit> fused = assetRetrievalPort.search(c.query(), vector, TOP_K);
+                List<ProductHit> fused = productRetrievalPort.search(c.query(), vector, TOP_K);
                 fusedRrs.add(reciprocalRank(
-                        c.goldId(), fused.stream().map(AssetHit::productId).toList()));
+                        c.goldId(), fused.stream().map(ProductHit::productId).toList()));
                 // 逐条落库只记融合腿（生产路径）：eo_retrieval_metric 按 run_id 聚合出趋势，单腿属消融日志
                 metricPort.record(runId, c.caseId(), c.query(), c.goldId(), fusedRrs.getLast() > 0, fusedRrs.getLast());
             }
@@ -134,7 +134,7 @@ class AssetRetrievalEvalIT extends AbstractIntegrationTest {
 
     private void logAblationTable(List<EvalCase> cases, List<Double> knn, List<Double> bm25, List<Double> fused) {
         var table = new StringBuilder(
-                "%n[asset-retrieval-ablation] 三腿消融对照（%d 用例 × topK=%d，合成向量语料）%n".formatted(cases.size(), TOP_K));
+                "%n[product-retrieval-ablation] 三腿消融对照（%d 用例 × topK=%d，合成向量语料）%n".formatted(cases.size(), TOP_K));
         table.append("  leg        | hit@5 | MRR%n".formatted());
         table.append("  kNN-only   | %.2f  | %.4f%n".formatted(hitRate(knn), mrr(knn)));
         table.append("  BM25-only  | %.2f  | %.4f%n".formatted(hitRate(bm25), mrr(bm25)));
@@ -154,14 +154,14 @@ class AssetRetrievalEvalIT extends AbstractIntegrationTest {
      */
     private static List<EvalCase> cases() {
         return List.of(
-                new EvalCase("asset-bm25-miss-battery", "电池耐用 特别省电", 100, "it-asset-01", true),
-                new EvalCase("asset-bm25-miss-camera", "夜晚拍娃清楚", 120, "it-asset-03", true),
-                new EvalCase("asset-bm25-miss-keyboard", "打游戏敲字舒服的装备", 140, "it-asset-05", true),
-                new EvalCase("asset-lexical-earbuds", "QuarkPods 曜石黑", 160, "it-asset-07", false),
-                new EvalCase("asset-lexical-tablet", "SlatePad 银川蓝", 170, "it-asset-08", false),
-                new EvalCase("asset-lexical-band", "AeroBand 石墨灰", 200, "it-asset-11", false),
-                new EvalCase("asset-mixed-astrocare-blue", "AstroCare 蓝色 手表", 190, "it-asset-09", false),
-                new EvalCase("asset-mixed-astrocare-black", "AstroCare 黑色 手表", 180, "it-asset-10", false));
+                new EvalCase("product-bm25-miss-battery", "电池耐用 特别省电", 100, "it-product-01", true),
+                new EvalCase("product-bm25-miss-camera", "夜晚拍娃清楚", 120, "it-product-03", true),
+                new EvalCase("product-bm25-miss-keyboard", "打游戏敲字舒服的装备", 140, "it-product-05", true),
+                new EvalCase("product-lexical-earbuds", "QuarkPods 曜石黑", 160, "it-product-07", false),
+                new EvalCase("product-lexical-tablet", "SlatePad 银川蓝", 170, "it-product-08", false),
+                new EvalCase("product-lexical-band", "AeroBand 石墨灰", 200, "it-product-11", false),
+                new EvalCase("product-mixed-astrocare-blue", "AstroCare 蓝色 手表", 190, "it-product-09", false),
+                new EvalCase("product-mixed-astrocare-black", "AstroCare 黑色 手表", 180, "it-product-10", false));
     }
 
     /**
@@ -170,20 +170,20 @@ class AssetRetrievalEvalIT extends AbstractIntegrationTest {
      */
     private static List<CorpusDoc> corpus() {
         return List.of(
-                new CorpusDoc("it-asset-01", MARKER + " 拂晓典藏 直板备用机", "夜航黑 单卡超长待机", 100),
-                new CorpusDoc("it-asset-02", MARKER + " 省电霸主 塞满三块电池", "电池容量大 超长续航", 110),
-                new CorpusDoc("it-asset-03", MARKER + " 全画幅夜视微单机身", "星空摄影 高感光度", 120),
-                new CorpusDoc("it-asset-04", MARKER + " 拍娃神器 支架套装", "夜晚补光 三脚架", 130),
-                new CorpusDoc("it-asset-05", MARKER + " 机械键轴 客制化键盘", "热插拔 灯效", 140),
-                new CorpusDoc("it-asset-06", MARKER + " 打游戏装备 人体工学键帽", "敲字舒服 长时间码字", 150),
-                new CorpusDoc("it-asset-07", MARKER + " QuarkPods 降噪耳机 曜石黑", "主动降噪 头戴式", 160),
-                new CorpusDoc("it-asset-08", MARKER + " SlatePad 平板 银川蓝", "大屏网课 手写笔", 170),
-                new CorpusDoc("it-asset-09", MARKER + " AstroCare 儿童手表 蓝色", "防水 定位", 180),
-                new CorpusDoc("it-asset-10", MARKER + " AstroCare 老人手表 黑色", "心率 跌倒提醒", 190),
-                new CorpusDoc("it-asset-11", MARKER + " AeroBand 手环 石墨灰", "睡眠监测 心率带", 200));
+                new CorpusDoc("it-product-01", MARKER + " 拂晓典藏 直板备用机", "夜航黑 单卡超长待机", 100),
+                new CorpusDoc("it-product-02", MARKER + " 省电霸主 塞满三块电池", "电池容量大 超长续航", 110),
+                new CorpusDoc("it-product-03", MARKER + " 全画幅夜视微单机身", "星空摄影 高感光度", 120),
+                new CorpusDoc("it-product-04", MARKER + " 拍娃神器 支架套装", "夜晚补光 三脚架", 130),
+                new CorpusDoc("it-product-05", MARKER + " 机械键轴 客制化键盘", "热插拔 灯效", 140),
+                new CorpusDoc("it-product-06", MARKER + " 打游戏装备 人体工学键帽", "敲字舒服 长时间码字", 150),
+                new CorpusDoc("it-product-07", MARKER + " QuarkPods 降噪耳机 曜石黑", "主动降噪 头戴式", 160),
+                new CorpusDoc("it-product-08", MARKER + " SlatePad 平板 银川蓝", "大屏网课 手写笔", 170),
+                new CorpusDoc("it-product-09", MARKER + " AstroCare 儿童手表 蓝色", "防水 定位", 180),
+                new CorpusDoc("it-product-10", MARKER + " AstroCare 老人手表 黑色", "心率 跌倒提醒", 190),
+                new CorpusDoc("it-product-11", MARKER + " AeroBand 手环 石墨灰", "睡眠监测 心率带", 200));
     }
 
-    // ── 消融单腿：查询构造与 AssetElasticsearchAdapter 逐参对称（candidateK=topK×2、num_candidates=100、
+    // ── 消融单腿：查询构造与 ProductElasticsearchAdapter 逐参对称（candidateK=topK×2、num_candidates=100、
     // status=ONLINE 预过滤），改动任一侧都要同步另一侧，否则消融对照失去「同except单腿」的口径 ──
 
     private List<String> knnLegIds(List<Float> vector) {

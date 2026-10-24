@@ -1,9 +1,9 @@
 package com.cartethyia.easyorange.ai.application.listing;
 
 import com.cartethyia.easyorange.ai.application.support.UntrustedText;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -49,7 +49,7 @@ final class ListingPromptAssembler {
 
     /** 最终生成的 user 消息 — 观察块 + 分类块；行情与 market_price_stats 观察同源同值，空集写「无行情统计」对齐 price 置 null 的约束。 */
     static String generatorUserText(
-            List<KnowledgeHit> knowledgeHits, List<AssetHit> assetHits, List<String> categories) {
+            List<KnowledgeHit> knowledgeHits, List<ProductHit> productHits, List<String> categories) {
         return """
                 <observations>
                 平台规则结论：
@@ -64,11 +64,11 @@ final class ListingPromptAssembler {
                 </category_options>
                 """.formatted(
                         UntrustedText.stripTags(KnowledgeHit.format(knowledgeHits)),
-                        UntrustedText.stripTags(priceStatsText(assetHits)),
+                        UntrustedText.stripTags(priceStatsText(productHits)),
                         UntrustedText.stripTags(String.join("、", categories)));
     }
 
-    private static String priceStatsText(List<AssetHit> assetHits) {
-        return PriceStats.of(assetHits).map(PriceStats::observation).orElse("(无行情统计)");
+    private static String priceStatsText(List<ProductHit> productHits) {
+        return PriceStats.of(productHits).map(PriceStats::observation).orElse("(无行情统计)");
     }
 }

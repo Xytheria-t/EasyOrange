@@ -66,11 +66,11 @@ describe('PlaygroundPage (AI 找货)', () => {
     // 后端加工具必须同步 ThinkingProcess 的 STEP_META，否则该步渲染成裸工具名 —— 本用例就是这条同步的断言。
     const BACKEND_TOOLS: Record<string, { label: string; layer: string }> = {
         knowledge_search: { label: '查规则', layer: '检索' },
-        product_search: { label: '找资产', layer: '检索' },
+        product_search: { label: '找商品', layer: '检索' },
         product_detail: { label: '看详情', layer: '检索' },
         list_categories: { label: '查类目', layer: '检索' },
         market_price_stats: { label: '看行情', layer: '计算' },
-        compare_assets: { label: '比候选', layer: '计算' },
+        compare_products: { label: '比候选', layer: '计算' },
         remember_preference: { label: '记偏好', layer: '写入' },
         finish: { label: '生成回答', layer: '收敛' },
     };
@@ -351,7 +351,7 @@ describe('PlaygroundPage (AI 找货)', () => {
         expect(screen.getByRole('button', { name: '发送' })).toBeInTheDocument();
     });
 
-    it('资产来源 -> 渲染可点进商品页的真实商品卡（紧凑变体）', async () => {
+    it('商品来源 -> 渲染可点进商品页的真实商品卡（紧凑变体）', async () => {
         // AI 侧的召回物只有 id / 标题，商品卡要的真实字段走公开 batch 接口补全
         server.use(
             http.post('/api/products/batch', () =>
@@ -382,7 +382,7 @@ describe('PlaygroundPage (AI 找货)', () => {
         fireEvent.change(screen.getByLabelText('问题输入'), { target: { value: '3000 以内的手机' } });
         fireEvent.click(screen.getByRole('button', { name: '发送' }));
         emit([
-            { type: 'sources', data: [{ type: 'asset', id: 'p-1', title: '二手 iPhone 13' }] },
+            { type: 'sources', data: [{ type: 'product', id: 'p-1', title: '二手 iPhone 13' }] },
             { type: 'done', data: '为你找到这台' },
         ]);
 

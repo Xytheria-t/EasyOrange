@@ -11,8 +11,8 @@ import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.ai.application.support.ModelCaller;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
-import com.cartethyia.easyorange.ai.domain.port.AssetRetrievalPort;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
+import com.cartethyia.easyorange.ai.domain.port.ProductRetrievalPort;
 import com.cartethyia.easyorange.common.exception.BaseBusinessException;
 import java.math.BigDecimal;
 import java.util.List;
@@ -27,27 +27,27 @@ import org.springframework.beans.factory.ObjectProvider;
  * MCP 侧 {@code searchStrict} 故障上抛 —— 工具 description 承诺空结果 = 无匹配，伪装成空会让外部模型
  * 误判没货而换词重试。向量化失败两侧同语义：退化 BM25 单路，部分降级 ≠ 不可用。
  */
-@DisplayName("AssetRetrievalAppService -> 降级语义分层测试")
-class AssetRetrievalAppServiceTest {
+@DisplayName("ProductRetrievalAppService -> 降级语义分层测试")
+class ProductRetrievalAppServiceTest {
 
     private static final String QUERY = "5000 以内的笔记本";
-    private static final AssetHit HIT =
-            new AssetHit("p-1", "MacBook Air M1", new BigDecimal("4800"), "电脑", "九五新", 0.87);
+    private static final ProductHit HIT =
+            new ProductHit("p-1", "MacBook Air M1", new BigDecimal("4800"), "电脑", "九五新", 0.87);
 
     private EmbeddingModel embeddingModel;
-    private ObjectProvider<AssetRetrievalPort> retrievalPortProvider;
-    private AssetRetrievalPort port;
+    private ObjectProvider<ProductRetrievalPort> retrievalPortProvider;
+    private ProductRetrievalPort port;
     private ModelCaller modelCaller;
-    private AssetRetrievalAppService service;
+    private ProductRetrievalAppService service;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
         embeddingModel = mock(EmbeddingModel.class);
         retrievalPortProvider = mock(ObjectProvider.class);
-        port = mock(AssetRetrievalPort.class);
+        port = mock(ProductRetrievalPort.class);
         modelCaller = mock(ModelCaller.class);
-        service = new AssetRetrievalAppService(embeddingModel, retrievalPortProvider, modelCaller);
+        service = new ProductRetrievalAppService(embeddingModel, retrievalPortProvider, modelCaller);
     }
 
     @Test
@@ -105,7 +105,7 @@ class AssetRetrievalAppServiceTest {
     void searchStrict_portMissing_throwsBusinessException() {
         assertThatThrownBy(() -> service.searchStrict(QUERY, 5))
                 .isInstanceOf(BaseBusinessException.class)
-                .hasMessageContaining("资产检索服务不可用");
+                .hasMessageContaining("商品检索服务不可用");
 
         verifyNoInteractions(modelCaller);
     }

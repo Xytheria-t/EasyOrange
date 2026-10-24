@@ -19,7 +19,7 @@ import com.cartethyia.easyorange.product.domain.valueobject.TradeLocation;
  * 纯 VO 字段，domain 层零框架依赖。
  *
  * @param aiSuggestion AI 建议快照（拍照识别给出）。只写不改，不参与定价与状态流转 ——
- *                     它的唯一用途是让「AI 建议 vs 资产方最终值」这条质量数字可被按字段查询
+ *                     它的唯一用途是让「AI 建议 vs 卖家最终值」这条质量数字可被按字段查询
  */
 public record ProductCreateSpec(
         SellerId sellerId,

@@ -113,7 +113,7 @@ describe('HeroSection', () => {
 
     it('renders search input', () => {
         render(<HeroSection />);
-        const searchInput = screen.getByPlaceholderText('搜索你想要的资产...');
+        const searchInput = screen.getByPlaceholderText('搜索你想要的商品...');
         expect(searchInput).toBeInTheDocument();
     });
 
@@ -146,7 +146,7 @@ describe('HeroSection', () => {
 
     it('navigates to search on form submit', () => {
         render(<HeroSection />);
-        const input = screen.getByPlaceholderText('搜索你想要的资产...');
+        const input = screen.getByPlaceholderText('搜索你想要的商品...');
         fireEvent.change(input, { target: { value: 'macbook' } });
         fireEvent.submit(screen.getByRole('button', { name: '搜索' }).closest('form') as HTMLFormElement);
         expect(mockNavigate).toHaveBeenCalledWith('/products?keyword=macbook');
@@ -168,7 +168,7 @@ describe('HeroSection', () => {
     it('renders platform stats with data-count attributes', () => {
         render(<HeroSection />);
         expect(screen.getByText('活跃用户')).toBeInTheDocument();
-        expect(screen.getByText('在管资产')).toBeInTheDocument();
+        expect(screen.getByText('在管商品')).toBeInTheDocument();
         expect(screen.getByText('AI 成交')).toBeInTheDocument();
     });
 

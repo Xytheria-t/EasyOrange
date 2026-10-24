@@ -1,10 +1,10 @@
 package com.cartethyia.easyorange.ai.application.listing;
 
-import com.cartethyia.easyorange.ai.application.retrieval.AssetRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
+import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.support.RetrievalToolOutputs;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,20 +43,20 @@ public class ListingTools {
             TOOL_KNOWLEDGE_SEARCH, TOOL_PRODUCT_SEARCH, TOOL_MARKET_PRICE_STATS, TOOL_LIST_CATEGORIES, TOOL_FINISH);
 
     private final KnowledgeRetrievalAppService retrievalService;
-    private final AssetRetrievalAppService assetRetrievalService;
+    private final ProductRetrievalAppService productRetrievalService;
     private final CategoryCatalogPort categoryCatalogPort;
 
     /** 各轮召回物累加器 — 实例独占；读取走只读快照方法，不交出可变引用。 */
     private final List<KnowledgeHit> knowledgeHits = new ArrayList<>();
 
-    private final List<AssetHit> assetHits = new ArrayList<>();
+    private final List<ProductHit> productHits = new ArrayList<>();
 
     List<KnowledgeHit> knowledgeHits() {
         return List.copyOf(knowledgeHits);
     }
 
-    List<AssetHit> assetHits() {
-        return List.copyOf(assetHits);
+    List<ProductHit> productHits() {
+        return List.copyOf(productHits);
     }
 
     @Tool(
@@ -74,26 +74,26 @@ public class ListingTools {
 
     @Tool(
             name = TOOL_PRODUCT_SEARCH,
-            description = "按品类 / 品名召回在售资产，作为定价的同类参照",
+            description = "按品类 / 品名召回在售商品，作为定价的同类参照",
             resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
     public String searchProducts(
             @ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought,
             @ToolParam(description = "检索关键词，3-10 字，保留品类与型号") String query) {
-        List<AssetHit> found = assetRetrievalService.search(query, RetrievalToolOutputs.TOP_K);
-        var turn = RetrievalToolOutputs.assetTurn(assetHits, found);
-        assetHits.addAll(turn.fresh());
+        List<ProductHit> found = productRetrievalService.search(query, RetrievalToolOutputs.TOP_K);
+        var turn = RetrievalToolOutputs.productTurn(productHits, found);
+        productHits.addAll(turn.fresh());
         return turn.observation();
     }
 
     // 顺序约束写进 schema 描述而不只写 system prompt：模型选工具时读的就是它，生成阶段才发现约束已晚一轮
-    /** 对资产累加器里的召回物算行情，零模型调用；累加器为空即统计到空集。 */
+    /** 对商品累加器里的召回物算行情，零模型调用；累加器为空即统计到空集。 */
     @Tool(
             name = TOOL_MARKET_PRICE_STATS,
-            description = "对已召回的在售资产算行情（在售件数 / 均价 / 价格区间），作为建议售价的依据。"
+            description = "对已召回的在售商品算行情（在售件数 / 均价 / 价格区间），作为建议售价的依据。"
                     + "必须在 product_search 之后的轮次调用（同一轮里它会排在 product_search 前面而统计到空集）",
             resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
     public String summarizeMarketPrice(@ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought) {
-        return RetrievalToolOutputs.priceStatsObservation(assetHits);
+        return RetrievalToolOutputs.priceStatsObservation(productHits);
     }
 
     /** 取平台可用分类清单原样回给模型；平台没配分类时给空集提示。 */

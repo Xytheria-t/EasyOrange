@@ -47,7 +47,7 @@ class OrderPaymentGatewayAdapterTest {
                 .thenReturn("1001");
 
         String paymentId = adapter.createPayment(
-                new CreatePaymentRequest("2001", new BigDecimal("100.00"), "WECHAT", "ATTACH", "资产描述", "3001"));
+                new CreatePaymentRequest("2001", new BigDecimal("100.00"), "WECHAT", "ATTACH", "商品描述", "3001"));
 
         assertThat(paymentId).isEqualTo("1001");
         verify(paymentCommandHandler)

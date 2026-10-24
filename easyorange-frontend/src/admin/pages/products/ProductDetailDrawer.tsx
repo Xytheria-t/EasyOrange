@@ -321,7 +321,7 @@ function ProductAuditPanel({
                                             value: CONDITION_LABEL_MAP[product.conditionLevel ?? 0] ?? '未知',
                                         },
                                         { label: '分类', value: product.categoryName },
-                                        { label: '资产方', value: product.sellerName },
+                                        { label: '卖家', value: product.sellerName },
                                         { label: '发布时间', value: formatDate(product.createTime ?? '') },
                                     ].map(item => (
                                         <div key={item.label} className="admin-info-cell">
@@ -594,7 +594,7 @@ function ProductAuditPanel({
                 onCancel={() => setState(prev => ({ ...prev, showRejectModal: false }))}
                 content={
                     <div className="flex flex-col gap-3">
-                        <p className="admin-modal-note">确定要驳回该资产吗？驳回后资产方可修改并重新提交。</p>
+                        <p className="admin-modal-note">确定要驳回该商品吗？驳回后卖家可修改并重新提交。</p>
                         <div className="flex flex-wrap gap-[0.35rem]">
                             {REJECT_TAGS.map(tag => (
                                 <Button
@@ -617,7 +617,7 @@ function ProductAuditPanel({
                             </label>
                             <Textarea
                                 id="reject-reason"
-                                placeholder="说明不通过的原因，资产方会看到这段文字"
+                                placeholder="说明不通过的原因，卖家会看到这段文字"
                                 value={rejectReason}
                                 onChange={e => setState(prev => ({ ...prev, rejectReason: e.target.value }))}
                                 rows={3}

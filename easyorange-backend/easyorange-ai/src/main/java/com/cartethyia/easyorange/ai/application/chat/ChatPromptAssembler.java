@@ -1,10 +1,10 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
 import com.cartethyia.easyorange.ai.application.support.UntrustedText;
-import com.cartethyia.easyorange.ai.domain.model.AssetDetail;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
 import com.cartethyia.easyorange.ai.domain.model.ChatTurn;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
+import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.model.UserPreference;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,8 +43,8 @@ final class ChatPromptAssembler {
         String questionText = UntrustedText.stripTags(question);
         String preferencesText = UntrustedText.stripTags(UserPreference.format(prefs));
         String knowledgeText = UntrustedText.stripTags(KnowledgeHit.format(run.knowledgeHits()));
-        String assetText = UntrustedText.stripTags(formatAssetHits(run.assetHits()));
-        String detailText = UntrustedText.stripTags(formatAssetDetails(run.details()));
+        String productText = UntrustedText.stripTags(formatProductHits(run.productHits()));
+        String detailText = UntrustedText.stripTags(formatProductDetails(run.details()));
         return """
                 <user_question>
                 %s
@@ -58,43 +58,43 @@ final class ChatPromptAssembler {
                 %s
                 </knowledge_hits>
 
-                <asset_hits>
+                <product_hits>
                 %s
-                </asset_hits>
+                </product_hits>
 
-                <asset_details>
+                <product_details>
                 %s
-                </asset_details>
-                """.formatted(questionText, preferencesText, knowledgeText, assetText, detailText);
+                </product_details>
+                """.formatted(questionText, preferencesText, knowledgeText, productText, detailText);
     }
 
-    /** 资产块带 id 与价格：提示词已硬约束不得编造资产与数字，这里把可核对的 id 显式给到，让约束有据可依。 */
-    private static String formatAssetHits(List<AssetHit> assetHits) {
-        if (assetHits.isEmpty()) {
-            return "(无可推荐资产)";
+    /** 商品块带 id 与价格：提示词已硬约束不得编造商品与数字，这里把可核对的 id 显式给到，让约束有据可依。 */
+    private static String formatProductHits(List<ProductHit> productHits) {
+        if (productHits.isEmpty()) {
+            return "(无可推荐商品)";
         }
         var sb = new StringBuilder();
-        for (AssetHit asset : assetHits) {
+        for (ProductHit product : productHits) {
             sb.append("[%s] %s | ¥%s | %s | %s\n"
                     .formatted(
-                            asset.productId(),
-                            asset.title(),
-                            asset.price() == null
+                            product.productId(),
+                            product.title(),
+                            product.price() == null
                                     ? "面议"
-                                    : asset.price().stripTrailingZeros().toPlainString(),
-                            asset.categoryName() == null ? "未分类" : asset.categoryName(),
-                            asset.conditionDesc() == null ? "成色未标注" : asset.conditionDesc()));
+                                    : product.price().stripTrailingZeros().toPlainString(),
+                            product.categoryName() == null ? "未分类" : product.categoryName(),
+                            product.conditionDesc() == null ? "成色未标注" : product.conditionDesc()));
         }
         return sb.toString();
     }
 
-    /** 详情块承接 product_detail 轮次的观察：描述全文进 prompt，推荐理由才有据可写（资产块只有一行摘要）。 */
-    private static String formatAssetDetails(List<AssetDetail> details) {
+    /** 详情块承接 product_detail 轮次的观察：描述全文进 prompt，推荐理由才有据可写（商品块只有一行摘要）。 */
+    private static String formatProductDetails(List<ProductDetail> details) {
         if (details.isEmpty()) {
             return "(无)";
         }
         var sb = new StringBuilder();
-        for (AssetDetail detail : details) {
+        for (ProductDetail detail : details) {
             sb.append("[%s] %s\n描述：%s\n"
                     .formatted(
                             detail.productId(),

@@ -75,12 +75,12 @@ cases:
   - id: chat-011
     scope: chat
     question: 你好，你是谁？
-    reference_answer: 我是 EasyOrange 平台 AI 找货助手，可以帮你在在售资产里找货，也能回答平台交易、退款、运费等规则问题。
+    reference_answer: 我是 EasyOrange 平台 AI 找货助手，可以帮你在在售商品里找货，也能回答平台交易、退款、运费等规则问题。
     expected_tools: [finish]
   - id: chat-012
     scope: chat
     question: 你能做什么？
-    reference_answer: 我可以帮你在在售资产里找货（说预算、品类、用途），解答平台规则问题（交易流程、退款、运费、禁售品类），也能陪你闲聊。
+    reference_answer: 我可以帮你在在售商品里找货（说预算、品类、用途），解答平台规则问题（交易流程、退款、运费、禁售品类），也能陪你闲聊。
   - id: chat-013
     scope: chat
     question: 谢谢你的帮助
@@ -108,7 +108,7 @@ cases:
   - id: chat-018
     scope: chat
     question: 这个平台是什么？
-    reference_answer: EasyOrange 是 C2C 资产流转平台，买卖双方直接交易，平台提供担保、仲裁与 AI 智能服务。
+    reference_answer: EasyOrange 是 C2C 商品流转平台，买卖双方直接交易，平台提供担保、仲裁与 AI 智能服务。
   - id: chat-019
     scope: chat
     question: 你会写代码吗？

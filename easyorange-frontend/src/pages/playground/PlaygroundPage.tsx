@@ -59,7 +59,7 @@ const WELCOME_MESSAGE: ChatMessage = {
     id: 'welcome',
     role: 'assistant',
     content:
-        '你好，我是 EasyOrange AI 找货助手。找货直接说预算、品类和用途，我在在售资产里帮你挑；交易、退款、运费、禁售品类这些规则也能问，每次回答会标注来源。',
+        '你好，我是 EasyOrange AI 找货助手。找货直接说预算、品类和用途，我在在售商品里帮你挑；交易、退款、运费、禁售品类这些规则也能问，每次回答会标注来源。',
     sources: [],
     steps: [],
     status: 'done',
@@ -82,20 +82,20 @@ function isAbortError(e: unknown): boolean {
 }
 
 /**
- * 引用来源 — 资产渲染成真商品卡，规则渲染成胶囊。
+ * 引用来源 — 商品渲染成真商品卡，规则渲染成胶囊。
  *
- * 此前所有来源都渲染成「来源 · 标题」的灰色胶囊：在售资产被标成「知识库来源」，
+ * 此前所有来源都渲染成「来源 · 标题」的灰色胶囊：在售商品被标成「知识库来源」，
  * 标错了语义，还点不动 —— Agent 找出了货，用户却拿不到货，「对话式找货」断在最后一步。
- * 现在按 type 分流：资产走公开的 /products/batch 补全真实商品（图片、价格、卖家、
+ * 现在按 type 分流：商品走公开的 /products/batch 补全真实商品（图片、价格、卖家、
  * 地点都是真的），规则仍是不可点的引文胶囊。
  */
 function SourceList({ sources }: { sources: ChatSource[] }) {
     const rules = sources.filter(source => source.type === 'knowledge');
-    const assetIds = useMemo(
-        () => sources.filter(source => source.type === 'asset').map(source => source.id),
+    const productIds = useMemo(
+        () => sources.filter(source => source.type === 'product').map(source => source.id),
         [sources]
     );
-    const { data: products, isPending } = useProductsByIds(assetIds);
+    const { data: products, isPending } = useProductsByIds(productIds);
 
     return (
         <div className="playground-msg__sources-wrap">
@@ -111,10 +111,10 @@ function SourceList({ sources }: { sources: ChatSource[] }) {
                     ))}
                 </ul>
             )}
-            {assetIds.length > 0 && (
-                <section className="playground-msg__assets" aria-label="推荐商品">
+            {productIds.length > 0 && (
+                <section className="playground-msg__products" aria-label="推荐商品">
                     {isPending && (
-                        <p className="playground-msg__assets-hint">
+                        <p className="playground-msg__products-hint">
                             <Loader2 size={12} aria-hidden="true" />
                             正在加载商品…
                         </p>

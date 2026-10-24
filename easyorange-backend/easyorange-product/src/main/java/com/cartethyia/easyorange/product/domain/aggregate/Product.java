@@ -35,10 +35,6 @@ import java.util.Optional;
 import lombok.Builder;
 import lombok.Getter;
 
-/**
- * 商品聚合（表 {@code eo_product}）— 代码与 API 统一称 Product；业务文案与前端称「资产」（C2C 资产流转），
- * AI 模块的 Asset 也是它，三者同一实体。新增标识符按代码侧用 Product，不要再引入第三个词。
- */
 @Getter
 @Builder(toBuilder = true)
 public class Product {
@@ -54,7 +50,7 @@ public class Product {
      * AI 建议快照（拍照识别给出，未识别则为 null）。
      * <p>
      * 刻意做成聚合里的只读附加信息：不参与任何状态流转与定价校验，只随商品落库，
-     * 让「AI 建议的各字段 vs 资产方最终值」这条质量数字可被按字段查询 ——
+     * 让「AI 建议的各字段 vs 卖家最终值」这条质量数字可被按字段查询 ——
      * 也是全项目唯一不依赖 LLM 评 LLM 的指标。
      */
     private final AiSuggestion aiSuggestion;
@@ -79,10 +75,10 @@ public class Product {
     // ── 静态工厂 ──
 
     public static Transition<Product, ProductCreatedEvent> create(ProductCreateSpec spec) {
-        BizRequire.notNull(spec.title(), "资产名称不能为空");
-        BizRequire.notNull(spec.price(), "资产价格不能为空");
-        BizRequire.requireTrue(spec.price().isGreaterThan(Money.ZERO), "资产价格必须大于0");
-        BizRequire.requireTrue(spec.images() != null && !spec.images().isEmpty(), "资产图片不能为空");
+        BizRequire.notNull(spec.title(), "商品名称不能为空");
+        BizRequire.notNull(spec.price(), "商品价格不能为空");
+        BizRequire.requireTrue(spec.price().isGreaterThan(Money.ZERO), "商品价格必须大于0");
+        BizRequire.requireTrue(spec.images() != null && !spec.images().isEmpty(), "商品图片不能为空");
 
         Product p = Product.builder()
                 .sellerId(spec.sellerId())
@@ -112,7 +108,7 @@ public class Product {
     // 所有转换的合法性统一由 transitionTo(target) 通过 ProductStatus 状态机表裁决。
 
     public Transition<Product, ProductSubmittedForReviewEvent> submitForReview(String userId) {
-        requireOwner(userId, "只能提交自己的资产审核");
+        requireOwner(userId, "只能提交自己的商品审核");
         return new Transition<>(
                 transitionTo(ProductStatus.PENDING_REVIEW),
                 new ProductSubmittedForReviewEvent(
@@ -159,7 +155,7 @@ public class Product {
     }
 
     public Transition<Product, ProductPutOnlineEvent> putOnline(String userId) {
-        requireOwner(userId, "只能上架自己的资产");
+        requireOwner(userId, "只能上架自己的商品");
         return putOnline();
     }
 
@@ -170,7 +166,7 @@ public class Product {
     }
 
     public Transition<Product, ProductTakeOfflineEvent> takeOffline(String userId) {
-        requireOwner(userId, "只能下架自己的资产");
+        requireOwner(userId, "只能下架自己的商品");
         return takeOffline();
     }
 
@@ -194,12 +190,12 @@ public class Product {
 
     /** 上架不变量：无论审核通过（approve）还是管理员直接上架（putOnline），进入 ONLINE 前必须通过同一组校验。 */
     private void validateOnline() {
-        BizRequire.requireTrue(isComplete(), "资产信息不完整，无法上架");
-        BizRequire.requireTrue(hasValidPrice(), "资产价格无效，无法上架");
-        BizRequire.requireTrue(hasStock(), "资产库存不足，无法上架");
+        BizRequire.requireTrue(isComplete(), "商品信息不完整，无法上架");
+        BizRequire.requireTrue(hasValidPrice(), "商品价格无效，无法上架");
+        BizRequire.requireTrue(hasStock(), "商品库存不足，无法上架");
     }
 
-    /** 归属守卫 — 各写路径先过这里再谈状态转换，非资产方一律 notOwner。 */
+    /** 归属守卫 — 各写路径先过这里再谈状态转换，非卖家一律 notOwner。 */
     private void requireOwner(String userId, String action) {
         if (!this.sellerId.equals(SellerId.of(userId))) {
             throw ProductDomainException.notOwner(id, action);
@@ -209,7 +205,7 @@ public class Product {
     // ── 变更 ──
 
     public Transition<Product, ProductUpdatedEvent> update(String userId, ProductUpdateSpec spec) {
-        requireOwner(userId, "只能修改自己的资产");
+        requireOwner(userId, "只能修改自己的商品");
         var builder = toBuilder();
         if (spec.categoryId() != null) builder.categoryId(spec.categoryId());
         if (spec.title() != null && !spec.title().value().isBlank()) builder.title(spec.title());
@@ -230,7 +226,7 @@ public class Product {
     }
 
     public Transition<Product, ProductDeletedEvent> delete(String userId) {
-        requireOwner(userId, "无权删除此资产");
+        requireOwner(userId, "无权删除此商品");
         if (!status.canDelete()) {
             throw ProductDomainException.invalidStatus("不允许删除", id, status);
         }
@@ -254,7 +250,7 @@ public class Product {
         // 一次判定：`hasStock()` 只看 >0，扣 2 件库存为 1 会在 StockQuantity 里撞 BizRequire 抛通用 BusinessException。
         // 统一按「本次扣减后仍非负」判定，保证所有超卖路径同码同上下文。
         if (stock == null || stock.value() < quantity) {
-            throw ProductDomainException.insufficientStock("资产库存不足", id, stock);
+            throw ProductDomainException.insufficientStock("商品库存不足", id, stock);
         }
         return new Transition<>(
                 toBuilder()

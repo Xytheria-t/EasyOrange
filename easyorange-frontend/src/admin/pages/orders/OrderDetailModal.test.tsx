@@ -19,7 +19,7 @@ const sampleOrderDetail: AdminOrderDetail = {
     orderId: '1',
     orderNo: 'ORD20260516001',
     buyer: { userId: '1', nickname: '认领方A', avatar: null, phone: '13800138000' },
-    seller: { userId: '2', nickname: '资产方B', avatar: null, phone: '13900139000' },
+    seller: { userId: '2', nickname: '卖家B', avatar: null, phone: '13900139000' },
     items: [
         {
             itemId: '1',
@@ -101,7 +101,7 @@ describe('OrderDetailModal', () => {
 
         // Buyer and seller
         expect(screen.getByText('认领方A')).toBeInTheDocument();
-        expect(screen.getByText('资产方B')).toBeInTheDocument();
+        expect(screen.getByText('卖家B')).toBeInTheDocument();
 
         // Payment status
         expect(screen.getByText('未支付')).toBeInTheDocument();

@@ -94,7 +94,7 @@ describe('PublishPage', () => {
     it('renders page title and subtitle', () => {
         renderPage();
 
-        expect(screen.getByText('提交资产')).toBeInTheDocument();
+        expect(screen.getByText('提交商品')).toBeInTheDocument();
         expect(screen.getByText('填写信息，让 AI 帮你智能托管发布')).toBeInTheDocument();
     });
 
@@ -118,7 +118,7 @@ describe('PublishPage', () => {
     it('renders form inputs', () => {
         renderPage();
 
-        expect(screen.getByPlaceholderText('给资产起个吸引人的名字')).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('给商品起个吸引人的名字')).toBeInTheDocument();
         expect(screen.getAllByPlaceholderText('0.00').length).toBe(2);
         expect(screen.getByPlaceholderText('如：清水河校区南门')).toBeInTheDocument();
         expect(screen.getByPlaceholderText('微信号 / QQ号')).toBeInTheDocument();
@@ -138,9 +138,9 @@ describe('PublishPage', () => {
         const publishBtn = screen.getByText('立即发布');
         await user.click(publishBtn);
 
-        expect(screen.getByText('请输入资产名称')).toBeInTheDocument();
+        expect(screen.getByText('请输入商品名称')).toBeInTheDocument();
         expect(screen.getByText('请输入价格')).toBeInTheDocument();
-        expect(screen.getByText('请选择资产类别')).toBeInTheDocument();
+        expect(screen.getByText('请选择商品类别')).toBeInTheDocument();
         expect(screen.getByText('请选择新旧程度')).toBeInTheDocument();
         expect(screen.getByText('请至少上传一张图片')).toBeInTheDocument();
     });
@@ -152,22 +152,22 @@ describe('PublishPage', () => {
         const publishBtn = screen.getByText('立即发布');
         await user.click(publishBtn);
 
-        expect(screen.getByText('请输入资产名称')).toBeInTheDocument();
+        expect(screen.getByText('请输入商品名称')).toBeInTheDocument();
 
-        const nameInput = screen.getByPlaceholderText('给资产起个吸引人的名字');
-        await user.type(nameInput, '测试资产');
+        const nameInput = screen.getByPlaceholderText('给商品起个吸引人的名字');
+        await user.type(nameInput, '测试商品');
 
         await waitFor(() => {
-            expect(screen.queryByText('请输入资产名称')).not.toBeInTheDocument();
+            expect(screen.queryByText('请输入商品名称')).not.toBeInTheDocument();
         });
     });
 
     it('shows character count for name field', async () => {
         renderPage();
 
-        const nameInput = screen.getByPlaceholderText('给资产起个吸引人的名字');
+        const nameInput = screen.getByPlaceholderText('给商品起个吸引人的名字');
         const user = userEvent.setup();
-        await user.type(nameInput, '测试资产');
+        await user.type(nameInput, '测试商品');
 
         expect(screen.getByText('4/200')).toBeInTheDocument();
     });
@@ -214,9 +214,9 @@ describe('PublishPage', () => {
         await uploadImage();
 
         const user = userEvent.setup();
-        await user.type(screen.getByPlaceholderText('给资产起个吸引人的名字'), '测试资产');
+        await user.type(screen.getByPlaceholderText('给商品起个吸引人的名字'), '测试商品');
         await user.type(screen.getAllByPlaceholderText('0.00')[0], '100');
-        await user.click(screen.getByRole('combobox', { name: /资产类别/ }));
+        await user.click(screen.getByRole('combobox', { name: /商品类别/ }));
         await user.click(screen.getByRole('option', { name: '电子产品' }));
         await user.click(screen.getByRole('combobox', { name: /新旧程度/ }));
         await user.click(screen.getByRole('option', { name: '几乎全新' }));
@@ -242,9 +242,9 @@ describe('PublishPage', () => {
         await uploadImage();
 
         const user = userEvent.setup();
-        await user.type(screen.getByPlaceholderText('给资产起个吸引人的名字'), '测试资产');
+        await user.type(screen.getByPlaceholderText('给商品起个吸引人的名字'), '测试商品');
         await user.type(screen.getAllByPlaceholderText('0.00')[0], '100');
-        await user.click(screen.getByRole('combobox', { name: /资产类别/ }));
+        await user.click(screen.getByRole('combobox', { name: /商品类别/ }));
         await user.click(screen.getByRole('option', { name: '电子产品' }));
         await user.click(screen.getByRole('combobox', { name: /新旧程度/ }));
         await user.click(screen.getByRole('option', { name: '几乎全新' }));

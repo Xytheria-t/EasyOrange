@@ -252,13 +252,13 @@
  * 商品卡容器 —— 单列。compact 卡是横排摘要（72px 缩略图 + 单行标题），
  * 并排会把它压成竖条；单列读起来就是一张召回清单。
  */
-.playground-msg__assets {
+.playground-msg__products {
     display: grid;
     grid-template-columns: 1fr;
     gap: 0.5rem;
 }
 
-.playground-msg__assets-hint {
+.playground-msg__products-hint {
     display: inline-flex;
     align-items: center;
     gap: 0.3125rem;
@@ -267,7 +267,7 @@
     font-size: 0.75rem;
 }
 
-.playground-msg__assets-hint > svg {
+.playground-msg__products-hint > svg {
     animation: playgroundSpin 0.9s linear infinite;
 }
 
@@ -693,7 +693,7 @@
     .playground__shell,
     .playground-msg,
     .playground-typing__dot,
-    .playground-msg__assets-hint > svg {
+    .playground-msg__products-hint > svg {
         animation: none;
     }
 

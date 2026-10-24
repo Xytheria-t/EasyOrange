@@ -1,8 +1,8 @@
 package com.cartethyia.easyorange.ai.application.listing;
 
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopOutcome;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import java.util.List;
 
 /**
@@ -12,7 +12,7 @@ import java.util.List;
  */
 public record ListingLoopResult(
         List<KnowledgeHit> knowledgeHits,
-        List<AssetHit> assetHits,
+        List<ProductHit> productHits,
         ToolLoopOutcome outcome,
         int rounds,
         List<String> toolPath) {}

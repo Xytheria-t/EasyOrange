@@ -1,8 +1,8 @@
 package com.cartethyia.easyorange.ai.application.support;
 
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import java.lang.reflect.Type;
 import java.util.List;
 import java.util.Set;
@@ -15,7 +15,7 @@ import org.springframework.ai.tool.execution.ToolCallResultConverter;
  * 检索类工具的输出构造（静态工具类，不是数据载体）— 观察文本、判重与冗余收敛；chat 与 listing 两条工具面的
  * 单一来源：判据漂移一处生效（或一处暴露），观察文案两链路逐字一致（STEP 文案与评测断言都引用它们）。
  * <p>
- * 判重口径：保留本轮新增的召回物 —— 判据取 docId（资产按 productId），缺失时退回标题（兜底只为 LIKE 降级路径
+ * 判重口径：保留本轮新增的召回物 —— 判据取 docId（商品按 productId），缺失时退回标题（兜底只为 LIKE 降级路径
  * 不因 null 误判成「全新增」）。收敛判据见 {@link #isRedundant}：完全没召回到不算冗余，那是空结果不是重复。
  */
 public final class RetrievalToolOutputs {
@@ -47,11 +47,11 @@ public final class RetrievalToolOutputs {
         return found.stream().filter(hit -> seen.add(knowledgeHitId(hit))).collect(Collectors.toList());
     }
 
-    /** 只留本轮新命中的资产（累加器里已有的滤掉）。 */
-    public static List<AssetHit> freshAssets(List<AssetHit> accumulated, List<AssetHit> found) {
+    /** 只留本轮新命中的商品（累加器里已有的滤掉）。 */
+    public static List<ProductHit> freshProducts(List<ProductHit> accumulated, List<ProductHit> found) {
         Set<String> seen =
-                accumulated.stream().map(RetrievalToolOutputs::assetHitId).collect(Collectors.toSet());
-        return found.stream().filter(asset -> seen.add(assetHitId(asset))).collect(Collectors.toList());
+                accumulated.stream().map(RetrievalToolOutputs::productHitId).collect(Collectors.toSet());
+        return found.stream().filter(product -> seen.add(productHitId(product))).collect(Collectors.toList());
     }
 
     /** 一次检索的工具产物 — fresh 追加进累加器、observation 回给模型；fresh 在判冗余前算好，两步共用一次判定。 */
@@ -66,12 +66,12 @@ public final class RetrievalToolOutputs {
         return new SearchTurn<>(fresh, observation);
     }
 
-    /** 资产检索一轮的产物：新增项 + 回给模型的观察（整体重复时换成「无新增」文案）。 */
-    public static SearchTurn<AssetHit> assetTurn(List<AssetHit> accumulated, List<AssetHit> found) {
-        List<AssetHit> fresh = freshAssets(accumulated, found);
+    /** 商品检索一轮的产物：新增项 + 回给模型的观察（整体重复时换成「无新增」文案）。 */
+    public static SearchTurn<ProductHit> productTurn(List<ProductHit> accumulated, List<ProductHit> found) {
+        List<ProductHit> fresh = freshProducts(accumulated, found);
         String observation = isRedundant(found.size() - fresh.size(), found.size())
                 ? NO_NEW_HIT_OBSERVATION
-                : assetObservation(found);
+                : productObservation(found);
         return new SearchTurn<>(fresh, observation);
     }
 
@@ -87,37 +87,37 @@ public final class RetrievalToolOutputs {
         return "命中 %d 条：%s".formatted(found.size(), titles);
     }
 
-    /** 资产命中的观察文本：条数 + 前几件的 [id] 标题 价格；价格缺失显示「面议」。 */
-    public static String assetObservation(List<AssetHit> found) {
+    /** 商品命中的观察文本：条数 + 前几件的 [id] 标题 价格；价格缺失显示「面议」。 */
+    public static String productObservation(List<ProductHit> found) {
         if (found.isEmpty()) {
-            return "在售资产未召回，可换更宽泛的关键词重试或直接 finish";
+            return "在售商品未召回，可换更宽泛的关键词重试或直接 finish";
         }
         String items = found.stream()
                 .limit(OBSERVATION_SUMMARY_LIMIT)
-                .map(asset -> "[%s] %s ¥%s"
+                .map(product -> "[%s] %s ¥%s"
                         .formatted(
-                                asset.productId(),
-                                asset.title(),
-                                asset.price() == null
+                                product.productId(),
+                                product.title(),
+                                product.price() == null
                                         ? "面议"
-                                        : asset.price().stripTrailingZeros().toPlainString()))
+                                        : product.price().stripTrailingZeros().toPlainString()))
                 .collect(Collectors.joining("；"));
         return "召回 %d 件：%s".formatted(found.size(), items);
     }
 
     /** 行情观察 — 零模型计算，空集提示指向 product_search（两条链路该工具同名同义）。 */
-    public static String priceStatsObservation(List<AssetHit> hits) {
+    public static String priceStatsObservation(List<ProductHit> hits) {
         return PriceStats.of(hits)
                 .map(PriceStats::observation)
-                .orElse("暂无可统计的在售资产（尚未召回，或召回项均无有效价格），先调用 product_search 召回候选");
+                .orElse("暂无可统计的在售商品（尚未召回，或召回项均无有效价格），先调用 product_search 召回候选");
     }
 
     private static String knowledgeHitId(KnowledgeHit hit) {
         return isBlank(hit.docId()) ? String.valueOf(hit.title()) : hit.docId();
     }
 
-    private static String assetHitId(AssetHit asset) {
-        return isBlank(asset.productId()) ? String.valueOf(asset.title()) : asset.productId();
+    private static String productHitId(ProductHit product) {
+        return isBlank(product.productId()) ? String.valueOf(product.title()) : product.productId();
     }
 
     private static boolean isBlank(@Nullable String value) {

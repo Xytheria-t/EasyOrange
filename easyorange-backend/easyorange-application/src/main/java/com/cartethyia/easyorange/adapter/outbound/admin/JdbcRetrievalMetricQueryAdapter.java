@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  * {@code JdbcListingAdoptionAdapter} 同一层。
  * <p>
  * <b>评测线在 SQL 里按 case_id 前缀过滤而不是查出来再判</b>：两条线（retr-* 真实 embedding /
- * asset-* 合成向量）共用一张表，聚合前不分开就会把两种语料空间的命中率算成一个数。
+ * product-* 合成向量）共用一张表，聚合前不分开就会把两种语料空间的命中率算成一个数。
  * <p>
  * 批次排序用 {@code created_at DESC} 而非 run_id（UUID v7 无字典序含义，按 ID 排等于随机序）。
  */

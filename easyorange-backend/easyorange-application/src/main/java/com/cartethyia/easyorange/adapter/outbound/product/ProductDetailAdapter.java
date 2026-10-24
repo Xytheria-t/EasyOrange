@@ -1,7 +1,7 @@
 package com.cartethyia.easyorange.adapter.outbound.product;
 
-import com.cartethyia.easyorange.ai.domain.model.AssetDetail;
-import com.cartethyia.easyorange.ai.domain.port.AssetDetailPort;
+import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
+import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
 import com.cartethyia.easyorange.common.util.MaskUtils;
 import com.cartethyia.easyorange.product.application.port.query.ProductQueryRepository;
 import com.cartethyia.easyorange.product.application.query.readmodel.ProductReadModel;
@@ -16,8 +16,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * 资产详情适配器 — 实现 ai 模块定义的 {@link AssetDetailPort}：工具调用循环 product_detail
- * 工具按 ID 查在售资产详情。经 product 模块查询仓储读 {@link ProductReadModel}
+ * 商品详情适配器 — 实现 ai 模块定义的 {@link ProductDetailPort}：工具调用循环 product_detail
+ * 工具按 ID 查在售商品详情。经 product 模块查询仓储读 {@link ProductReadModel}
  * （端口由消费方定义，本模块翻译实现）。
  * <p>
  * 读模型只带 {@code eo_product} 单表字段，所以描述（副表）与卖家名（用户表）在这里**按件补**——
@@ -26,23 +26,23 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
-public class AssetDetailAdapter implements AssetDetailPort {
+public class ProductDetailAdapter implements ProductDetailPort {
 
     private final ProductQueryRepository productQueryRepository;
 
     @Override
-    public Optional<AssetDetail> findDetail(String productId) {
+    public Optional<ProductDetail> findDetail(String productId) {
         return Optional.ofNullable(productQueryRepository.findProductById(productId))
                 .map(this::toDetail);
     }
 
     /**
-     * 批量查详情 — compare_assets 一次对比多件候选，逐个 findDetail 会放大成 3N 次查询
+     * 批量查详情 — compare_products 一次对比多件候选，逐个 findDetail 会放大成 3N 次查询
      * （每件再分查描述与卖家）。这里先把入参一次性取回商品，描述与卖家各走一次批量，
      * 固定 3 次查询，与候选数量无关。
      */
     @Override
-    public List<AssetDetail> findDetails(List<String> productIds) {
+    public List<ProductDetail> findDetails(List<String> productIds) {
         if (productIds == null || productIds.isEmpty()) {
             return List.of();
         }
@@ -73,8 +73,8 @@ public class AssetDetailAdapter implements AssetDetailPort {
                 .toList();
     }
 
-    private AssetDetail toDetail(ProductReadModel model) {
-        return new AssetDetail(
+    private ProductDetail toDetail(ProductReadModel model) {
+        return new ProductDetail(
                 model.id(),
                 model.title(),
                 findDescription(model.id()),
@@ -86,9 +86,9 @@ public class AssetDetailAdapter implements AssetDetailPort {
                 model.status());
     }
 
-    private AssetDetail toDetail(
+    private ProductDetail toDetail(
             ProductReadModel model, Map<String, String> descriptions, Map<String, String> sellerNames) {
-        return new AssetDetail(
+        return new ProductDetail(
                 model.id(),
                 model.title(),
                 descriptions.get(model.id()),

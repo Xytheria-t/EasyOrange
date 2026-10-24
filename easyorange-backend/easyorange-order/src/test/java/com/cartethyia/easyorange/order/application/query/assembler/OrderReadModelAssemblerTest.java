@@ -80,7 +80,7 @@ class OrderReadModelAssemblerTest {
     }
 
     private static Map<String, String> usernames() {
-        return Map.of(BUYER_ID, "认领方小明", SELLER_ID, "资产方张三");
+        return Map.of(BUYER_ID, "认领方小明", SELLER_ID, "卖家张三");
     }
 
     @Nested
@@ -97,7 +97,7 @@ class OrderReadModelAssemblerTest {
             assertThat(vo.getBuyerId()).isEqualTo(BUYER_ID);
             assertThat(vo.getBuyerUsername()).isEqualTo("认领方小明");
             assertThat(vo.getSellerId()).isEqualTo(SELLER_ID);
-            assertThat(vo.getSellerUsername()).isEqualTo("资产方张三");
+            assertThat(vo.getSellerUsername()).isEqualTo("卖家张三");
             assertThat(vo.getTotalAmount()).isEqualByComparingTo(AMOUNT);
             assertThat(vo.getSingleItem()).isTrue();
             assertThat(vo.getStatus()).isEqualTo(STATUS);

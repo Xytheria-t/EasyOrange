@@ -10,13 +10,13 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 资产逐维比对 — compare_assets 工具的观察物：对 2~4 件候选做确定性比对，一次替代最多 4 次 product_detail。
+ * 商品逐维比对 — compare_products 工具的观察物：对 2~4 件候选做确定性比对，一次替代最多 4 次 product_detail。
  * 每维统一准入：<b>至少两件可判定，且判定值不全同</b>才进结果，否则该维静默缺席——缺席只表示「给不出结论」，
  * 不表示候选相同（面议件不能当最低价胜出、自由文本成色不猜档位、码表外状态按未知）。
  * 码表是 product 模块的语言（{@code ConditionLevel} 的 desc / {@code ProductStatus} 的 code）；domain 层
  * 不能跨模块引用（ArchUnit Rule 1 白名单只放 JDK 与领域内部包），故按字面同步——改那边码表要同步改这里的常量。
  */
-public final class AssetComparison {
+public final class ProductComparison {
 
     /** 少于 2 件无法比较。 */
     public static final int MIN_CANDIDATES = 2;
@@ -38,14 +38,14 @@ public final class AssetComparison {
     private final List<Dimension> dimensions;
     private final String observation;
 
-    private AssetComparison(List<Dimension> dimensions, String observation) {
+    private ProductComparison(List<Dimension> dimensions, String observation) {
         this.dimensions = dimensions;
         this.observation = observation;
     }
 
     /** 不足 MIN_CANDIDATES 件时返回 empty，由调用方转成模型可读的失败观察。 */
-    public static Optional<AssetComparison> of(List<AssetDetail> details) {
-        List<AssetDetail> candidates = details == null
+    public static Optional<ProductComparison> of(List<ProductDetail> details) {
+        List<ProductDetail> candidates = details == null
                 ? List.of()
                 : details.stream().filter(Objects::nonNull).toList();
         if (candidates.size() < MIN_CANDIDATES) {
@@ -56,7 +56,7 @@ public final class AssetComparison {
         conditionDimension(candidates).ifPresent(dimensions::add);
         locationDimension(candidates).ifPresent(dimensions::add);
         statusDimension(candidates).ifPresent(dimensions::add);
-        return Optional.of(new AssetComparison(List.copyOf(dimensions), observation(candidates, dimensions)));
+        return Optional.of(new ProductComparison(List.copyOf(dimensions), observation(candidates, dimensions)));
     }
 
     /** 逐维差异（价格 / 成色 / 地区 / 在售状态），每维标出胜出方。 */
@@ -69,12 +69,12 @@ public final class AssetComparison {
         return observation;
     }
 
-    /** 单维结论：维度名、胜出资产 ID（无胜出方时为 null）、一句话依据。 */
+    /** 单维结论：维度名、胜出商品 ID（无胜出方时为 null）、一句话依据。 */
     public record Dimension(String name, String winnerProductId, String note) {}
 
     /** 胜出方 = 最低价；非正价是脏数据静默剔除，只有一件有效价时不判定——单件不构成「更便宜」。 */
-    private static Optional<Dimension> priceDimension(List<AssetDetail> candidates) {
-        List<AssetDetail> priced = candidates.stream()
+    private static Optional<Dimension> priceDimension(List<ProductDetail> candidates) {
+        List<ProductDetail> priced = candidates.stream()
                 .filter(candidate ->
                         candidate.price() != null && candidate.price().signum() > 0)
                 .toList();
@@ -82,10 +82,10 @@ public final class AssetComparison {
             return Optional.empty();
         }
         BigDecimal lowest = priced.stream()
-                .map(AssetDetail::price)
+                .map(ProductDetail::price)
                 .min(BigDecimal::compareTo)
                 .orElseThrow();
-        List<AssetDetail> cheapest = priced.stream()
+        List<ProductDetail> cheapest = priced.stream()
                 .filter(candidate -> candidate.price().compareTo(lowest) == 0)
                 .toList();
         if (cheapest.size() == priced.size()) {
@@ -99,10 +99,10 @@ public final class AssetComparison {
     }
 
     /** 胜出方 = 档位最新的一件；读不出档位的候选退出该维比较，只在 note 里点明。 */
-    private static Optional<Dimension> conditionDimension(List<AssetDetail> candidates) {
-        List<AssetDetail> graded = new ArrayList<>();
-        List<AssetDetail> unjudged = new ArrayList<>();
-        for (AssetDetail candidate : candidates) {
+    private static Optional<Dimension> conditionDimension(List<ProductDetail> candidates) {
+        List<ProductDetail> graded = new ArrayList<>();
+        List<ProductDetail> unjudged = new ArrayList<>();
+        for (ProductDetail candidate : candidates) {
             if (gradeOf(candidate.conditionDesc()) > 0) {
                 graded.add(candidate);
             } else {
@@ -116,7 +116,7 @@ public final class AssetComparison {
                 .mapToInt(candidate -> gradeOf(candidate.conditionDesc()))
                 .min()
                 .orElseThrow();
-        List<AssetDetail> bests = graded.stream()
+        List<ProductDetail> bests = graded.stream()
                 .filter(candidate -> gradeOf(candidate.conditionDesc()) == best)
                 .toList();
         if (bests.size() == graded.size()) {
@@ -131,10 +131,10 @@ public final class AssetComparison {
     }
 
     /** 没有客观优劣，胜出方恒为 null，只在候选分散在不同地区时列出事实。 */
-    private static Optional<Dimension> locationDimension(List<AssetDetail> candidates) {
-        List<AssetDetail> located = new ArrayList<>();
-        List<AssetDetail> unjudged = new ArrayList<>();
-        for (AssetDetail candidate : candidates) {
+    private static Optional<Dimension> locationDimension(List<ProductDetail> candidates) {
+        List<ProductDetail> located = new ArrayList<>();
+        List<ProductDetail> unjudged = new ArrayList<>();
+        for (ProductDetail candidate : candidates) {
             if (normalized(candidate.location()) == null) {
                 unjudged.add(candidate);
             } else {
@@ -159,11 +159,11 @@ public final class AssetComparison {
      * 非在售必须显式点出（决定还推不推荐得出口）；胜出方 = 唯一仍在售的那件（其余都判非在售才有意义），
      * 码表外取值按未知、不下「非在售」结论。
      */
-    private static Optional<Dimension> statusDimension(List<AssetDetail> candidates) {
-        List<AssetDetail> onSale = new ArrayList<>();
-        List<AssetDetail> offSale = new ArrayList<>();
-        List<AssetDetail> unjudged = new ArrayList<>();
-        for (AssetDetail candidate : candidates) {
+    private static Optional<Dimension> statusDimension(List<ProductDetail> candidates) {
+        List<ProductDetail> onSale = new ArrayList<>();
+        List<ProductDetail> offSale = new ArrayList<>();
+        List<ProductDetail> unjudged = new ArrayList<>();
+        for (ProductDetail candidate : candidates) {
             String code = normalized(candidate.status());
             if (code == null || !STATUS_CODES.contains(code)) {
                 unjudged.add(candidate);
@@ -187,20 +187,20 @@ public final class AssetComparison {
     }
 
     /** 面议件不参与比价，但必须点出来——否则模型会把「没出现在最低价里」读成「不比最低价便宜」。 */
-    private static String negotiableSuffix(List<AssetDetail> candidates) {
-        List<AssetDetail> negotiable = candidates.stream()
+    private static String negotiableSuffix(List<ProductDetail> candidates) {
+        List<ProductDetail> negotiable = candidates.stream()
                 .filter(candidate -> candidate.price() == null)
                 .toList();
         return negotiable.isEmpty() ? "" : "，%s 面议未参与比价".formatted(ids(negotiable));
     }
 
     /** 该维读不出值的候选要点明——否则模型会把「没被提到」当成「比过且不占优」。 */
-    private static String unjudgedSuffix(List<AssetDetail> unjudged, String dimension) {
+    private static String unjudgedSuffix(List<ProductDetail> unjudged, String dimension) {
         return unjudged.isEmpty() ? "" : "，%s %s不可判定".formatted(ids(unjudged), dimension);
     }
 
-    private static String ids(List<AssetDetail> candidates) {
-        return candidates.stream().map(AssetDetail::productId).collect(Collectors.joining("、"));
+    private static String ids(List<ProductDetail> candidates) {
+        return candidates.stream().map(ProductDetail::productId).collect(Collectors.joining("、"));
     }
 
     /** 档位，值越小越新；0 = 读不出（该件退出成色比较，不硬编档位）。 */
@@ -223,7 +223,7 @@ public final class AssetComparison {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static String observation(List<AssetDetail> candidates, List<Dimension> dimensions) {
+    private static String observation(List<ProductDetail> candidates, List<Dimension> dimensions) {
         String header = "对比 %d 件：%s".formatted(candidates.size(), ids(candidates));
         if (dimensions.isEmpty()) {
             String allDimensions =

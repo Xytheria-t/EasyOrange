@@ -20,11 +20,11 @@ import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopOutcome;
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
-import com.cartethyia.easyorange.ai.domain.model.AssetDetail;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
 import com.cartethyia.easyorange.ai.domain.model.ChatSource;
 import com.cartethyia.easyorange.ai.domain.model.ChatTurn;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
+import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepView;
 import com.cartethyia.easyorange.ai.domain.model.ToolLoopOutcomeView;
 import com.cartethyia.easyorange.ai.domain.port.ChatSessionPort;
@@ -181,15 +181,15 @@ class ChatAppServiceTest {
     }
 
     @Test
-    @DisplayName("找货类问题 -> 循环产出资产命中 -> 引用来源为资产，资产块进 prompt")
+    @DisplayName("找货类问题 -> 循环产出商品命中 -> 引用来源为商品，商品块进 prompt")
     @SuppressWarnings("unchecked")
-    void answer_withAssetRetrieval() {
+    void answer_withProductRetrieval() {
         when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
         when(semanticCache.lookUp(any(), any(), anyString(), anyList(), any())).thenReturn(Optional.empty());
         when(toolCallLoop.run(any()))
                 .thenReturn(new Result(
                         List.of(),
-                        List.of(new AssetHit("p-1", "MacBook Air M1", BigDecimal.valueOf(4200), "数码", "九五新", 0.83)),
+                        List.of(new ProductHit("p-1", "MacBook Air M1", BigDecimal.valueOf(4200), "数码", "九五新", 0.83)),
                         List.of(),
                         ToolLoopOutcome.FINISHED,
                         2,
@@ -198,25 +198,25 @@ class ChatAppServiceTest {
 
         ChatAnswer answer = chatService.answer(new ChatRequest("想找 5000 以内的笔记本", "sess-1", false), AUTH_USER.userId());
 
-        assertThat(answer.sources()).containsExactly(new ChatSource(ChatSource.Type.ASSET, "p-1", "MacBook Air M1"));
+        assertThat(answer.sources()).containsExactly(new ChatSource(ChatSource.Type.PRODUCT, "p-1", "MacBook Air M1"));
 
-        // 循环召回的在售资产必须真的进 prompt（块内形状见 ChatPromptAssemblerTest）
+        // 循环召回的在售商品必须真的进 prompt（块内形状见 ChatPromptAssemblerTest）
         ArgumentCaptor<List<Message>> captor = ArgumentCaptor.forClass(List.class);
         verify(modelCaller).callText(any(), any(), captor.capture());
-        assertThat(captor.getValue().getLast().getText()).contains("<asset_hits>", "[p-1]");
+        assertThat(captor.getValue().getLast().getText()).contains("<product_hits>", "[p-1]");
     }
 
     @Test
-    @DisplayName("product_detail 轮次的详情 -> <asset_details> 块进 prompt（推荐理由有描述可依）")
+    @DisplayName("product_detail 轮次的详情 -> <product_details> 块进 prompt（推荐理由有描述可依）")
     @SuppressWarnings("unchecked")
-    void answer_injectsAssetDetails() {
+    void answer_injectsProductDetails() {
         when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
         when(semanticCache.lookUp(any(), any(), anyString(), anyList(), any())).thenReturn(Optional.empty());
         when(toolCallLoop.run(any()))
                 .thenReturn(new Result(
                         List.of(),
-                        List.of(new AssetHit("p-1", "MacBook Air M1", BigDecimal.valueOf(4200), "数码", "九五新", 0.83)),
-                        List.of(new AssetDetail(
+                        List.of(new ProductHit("p-1", "MacBook Air M1", BigDecimal.valueOf(4200), "数码", "九五新", 0.83)),
+                        List.of(new ProductDetail(
                                 "p-1",
                                 "MacBook Air M1",
                                 "M1 芯片，95 新无磕碰，电池循环 32 次",
@@ -236,18 +236,18 @@ class ChatAppServiceTest {
         // product_detail 轮次的观察要真的进 prompt（块内形状见 ChatPromptAssemblerTest）
         ArgumentCaptor<List<Message>> captor = ArgumentCaptor.forClass(List.class);
         verify(modelCaller).callText(any(), any(), captor.capture());
-        assertThat(captor.getValue().getLast().getText()).contains("<asset_details>", "[p-1]");
+        assertThat(captor.getValue().getLast().getText()).contains("<product_details>", "[p-1]");
     }
 
     @Test
-    @DisplayName("多来源合并 -> 资产优先，同名的知识与资产各占一条（按标题去重会误删其一）")
+    @DisplayName("多来源合并 -> 商品优先，同名的知识与商品各占一条（按标题去重会误删其一）")
     void answer_mergesSourcesFromLoopResult() {
         when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
         when(semanticCache.lookUp(any(), any(), anyString(), anyList(), any())).thenReturn(Optional.empty());
         when(toolCallLoop.run(any()))
                 .thenReturn(new Result(
                         List.of(new KnowledgeHit("kb-0007", "交易规则", "平台担保交易…", 0.9)),
-                        List.of(new AssetHit("p-1", "交易规则", null, null, null, 0.5)),
+                        List.of(new ProductHit("p-1", "交易规则", null, null, null, 0.5)),
                         List.of(),
                         ToolLoopOutcome.FINISHED,
                         3,
@@ -257,25 +257,25 @@ class ChatAppServiceTest {
         ChatAnswer answer =
                 chatService.answer(new ChatRequest("5000 的笔记本有吗？平台怎么保障交易？", "sess-1", false), AUTH_USER.userId());
 
-        // 资产排在前面：找货是主链路，不该被同名的规则来源挤掉
+        // 商品排在前面：找货是主链路，不该被同名的规则来源挤掉
         assertThat(answer.sources())
                 .containsExactly(
-                        new ChatSource(ChatSource.Type.ASSET, "p-1", "交易规则"),
+                        new ChatSource(ChatSource.Type.PRODUCT, "p-1", "交易规则"),
                         new ChatSource(ChatSource.Type.KNOWLEDGE, "kb-0007", "交易规则"));
     }
 
     @Test
-    @DisplayName("来源截断到 3 条，资产优先占位（规则来源挤不掉主链路候选）")
-    void answer_limitsSourcesWithAssetsFirst() {
+    @DisplayName("来源截断到 3 条，商品优先占位（规则来源挤不掉主链路候选）")
+    void answer_limitsSourcesWithProductsFirst() {
         when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
         when(semanticCache.lookUp(any(), any(), anyString(), anyList(), any())).thenReturn(Optional.empty());
         when(toolCallLoop.run(any()))
                 .thenReturn(new Result(
                         List.of(new KnowledgeHit("kb-1", "规则一", "…", 0.9), new KnowledgeHit("kb-2", "规则二", "…", 0.8)),
                         List.of(
-                                new AssetHit("p-1", "资产一", null, null, null, 0.7),
-                                new AssetHit("p-2", "资产二", null, null, null, 0.6),
-                                new AssetHit("p-3", "资产三", null, null, null, 0.5)),
+                                new ProductHit("p-1", "商品一", null, null, null, 0.7),
+                                new ProductHit("p-2", "商品二", null, null, null, 0.6),
+                                new ProductHit("p-3", "商品三", null, null, null, 0.5)),
                         List.of(),
                         ToolLoopOutcome.FINISHED,
                         4,

@@ -19,7 +19,7 @@ public record CreateOrderRequest(
         String remark) {
 
     public record OrderItemRequest(
-            @NotBlank(message = "资产 ID 不能为空") String productId,
+            @NotBlank(message = "商品 ID 不能为空") String productId,
 
             @NotNull(message = "数量不能为空") @Min(value = 1, message = "数量至少为 1")
             Integer quantity) {}

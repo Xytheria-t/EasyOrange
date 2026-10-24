@@ -111,7 +111,7 @@ class AdminOrderAppServiceTest {
             when(adminUserPort.getUserSummaries(anyList()))
                     .thenReturn(Map.of(
                             BUYER_ID, new UserSummary(BUYER_ID, "buyer", "认领方", null, null),
-                            SELLER_ID, new UserSummary(SELLER_ID, "seller", "资产方", null, null)));
+                            SELLER_ID, new UserSummary(SELLER_ID, "seller", "卖家", null, null)));
             when(adminOrderPort.getOrderItems(anyList()))
                     .thenReturn(Map.of(
                             ORDER_ID, List.of(new OrderItemInfo(ORDER_ID, PRODUCT_ID, 1, new BigDecimal("99.99")))));
@@ -155,7 +155,7 @@ class AdminOrderAppServiceTest {
             when(adminUserPort.getUserSummary(BUYER_ID))
                     .thenReturn(new UserSummary(BUYER_ID, "buyer", "认领方", null, null));
             when(adminUserPort.getUserSummary(SELLER_ID))
-                    .thenReturn(new UserSummary(SELLER_ID, "seller", "资产方", null, null));
+                    .thenReturn(new UserSummary(SELLER_ID, "seller", "卖家", null, null));
             when(adminOrderPort.getProducts(anyList()))
                     .thenReturn(Map.of(PRODUCT_ID, new ProductInfo(PRODUCT_ID, "测试商品", new BigDecimal("99.99"))));
 

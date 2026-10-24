@@ -67,7 +67,7 @@ class ProductTest {
     }
 
     @Test
-    @DisplayName("库存不足时应抛出资产域异常")
+    @DisplayName("库存不足时应抛出商品域异常")
     void decrementStock_whenNoStock_shouldThrow() {
         var p = Product.create(ProductTestFixture.aProduct().stock(0).build()).aggregate();
 
@@ -170,7 +170,7 @@ class ProductTest {
     }
 
     @Test
-    @DisplayName("非所有者更新商品应抛出资产域异常")
+    @DisplayName("非所有者更新商品应抛出商品域异常")
     void update_notOwner_shouldThrow() {
         var p = ProductTestFixture.defaultProduct();
 
@@ -178,7 +178,7 @@ class ProductTest {
                         "999",
                         updateWith(CategoryId.of("99"), ProductTitle.of("新名称"), Money.of(new BigDecimal("200")))))
                 .isInstanceOf(ProductDomainException.class)
-                .hasMessageContaining("只能修改自己的资产");
+                .hasMessageContaining("只能修改自己的商品");
     }
 
     // ==================== submitForReview ====================
@@ -195,13 +195,13 @@ class ProductTest {
     }
 
     @Test
-    @DisplayName("非资产方不能提交审核")
+    @DisplayName("非卖家不能提交审核")
     void submitForReview_notOwner_shouldThrow() {
         var p = ProductTestFixture.defaultProduct();
 
         assertThatThrownBy(() -> p.submitForReview("999"))
                 .isInstanceOf(ProductDomainException.class)
-                .hasMessageContaining("只能提交自己的资产审核");
+                .hasMessageContaining("只能提交自己的商品审核");
     }
 
     @Test
@@ -346,13 +346,13 @@ class ProductTest {
     }
 
     @Test
-    @DisplayName("非资产方不能下架商品")
+    @DisplayName("非卖家不能下架商品")
     void takeOffline_notOwner_shouldThrow() {
         var p = ProductTestFixture.onlineProduct();
 
         assertThatThrownBy(() -> p.takeOffline("999"))
                 .isInstanceOf(ProductDomainException.class)
-                .hasMessageContaining("只能下架自己的资产");
+                .hasMessageContaining("只能下架自己的商品");
     }
 
     // ==================== delete ====================
@@ -368,13 +368,13 @@ class ProductTest {
     }
 
     @Test
-    @DisplayName("非资产方不能删除商品")
+    @DisplayName("非卖家不能删除商品")
     void delete_notOwner_shouldThrow() {
         var p = ProductTestFixture.defaultProduct();
 
         assertThatThrownBy(() -> p.delete("999"))
                 .isInstanceOf(ProductDomainException.class)
-                .hasMessageContaining("无权删除此资产");
+                .hasMessageContaining("无权删除此商品");
     }
 
     @Test

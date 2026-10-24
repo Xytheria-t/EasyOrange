@@ -11,8 +11,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
-import com.cartethyia.easyorange.ai.application.retrieval.AssetRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
+import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.support.ModelRouter;
 import com.cartethyia.easyorange.ai.application.support.TokenBudgetGuard;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolCallDecider;
@@ -114,7 +114,7 @@ class AutoListingAppServiceTest {
                 new ToolLoopKernel(mock(ToolCallStepTracePort.class), stubIdGenerator()),
                 new ListingToolsFactory(
                         mock(KnowledgeRetrievalAppService.class),
-                        mock(AssetRetrievalAppService.class),
+                        mock(ProductRetrievalAppService.class),
                         categoryCatalogPort),
                 new ToolCallDecider(TestModelCaller.create(modelRouter), new ObjectMapper()),
                 new TokenBudgetGuard(mock(TokenBudgetStorePort.class), PropertyBindings.bind(AiProperties.class)),

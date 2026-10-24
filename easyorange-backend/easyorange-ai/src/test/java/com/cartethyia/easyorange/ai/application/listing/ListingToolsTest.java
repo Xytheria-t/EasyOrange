@@ -7,10 +7,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.ai.application.chat.ChatTools;
-import com.cartethyia.easyorange.ai.application.retrieval.AssetRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
-import com.cartethyia.easyorange.ai.domain.model.AssetHit;
+import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
+import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
 import java.math.BigDecimal;
 import java.util.List;
@@ -27,14 +27,14 @@ import org.junit.jupiter.api.Test;
 class ListingToolsTest {
 
     private final KnowledgeRetrievalAppService retrievalService = mock(KnowledgeRetrievalAppService.class);
-    private final AssetRetrievalAppService assetRetrievalService = mock(AssetRetrievalAppService.class);
+    private final ProductRetrievalAppService productRetrievalService = mock(ProductRetrievalAppService.class);
     private final CategoryCatalogPort categoryCatalogPort = mock(CategoryCatalogPort.class);
 
     private ListingTools tools;
 
     @BeforeEach
     void setUp() {
-        tools = new ListingTools(retrievalService, assetRetrievalService, categoryCatalogPort);
+        tools = new ListingTools(retrievalService, productRetrievalService, categoryCatalogPort);
     }
 
     @Test
@@ -74,24 +74,24 @@ class ListingToolsTest {
     @Test
     @DisplayName("product_search 召回带价格观察，重复召回不重复计入累加器")
     void productSearch_accumulatesWithDedup() {
-        AssetHit hit = new AssetHit("p-1", "索尼 A7M3", BigDecimal.valueOf(8000), "相机", "九五新", 0.9);
-        when(assetRetrievalService.search(anyString(), anyInt())).thenReturn(List.of(hit));
+        ProductHit hit = new ProductHit("p-1", "索尼 A7M3", BigDecimal.valueOf(8000), "相机", "九五新", 0.9);
+        when(productRetrievalService.search(anyString(), anyInt())).thenReturn(List.of(hit));
 
         assertThat(tools.searchProducts("召回同类", "索尼 A7M3")).contains("召回 1 件").contains("¥8000");
         // 同一件再召回：观察收敛成「无新增」（与买家侧同一判据），累加器不重复计入
         assertThat(tools.searchProducts("再召回", "A7M3 二手")).contains("无新增信息");
-        assertThat(tools.assetHits()).hasSize(1);
+        assertThat(tools.productHits()).hasSize(1);
     }
 
     @Test
     @DisplayName("market_price_stats：召回前统计提示空集，召回后出行情")
     void marketPriceStats_requiresRecallFirst() {
-        assertThat(tools.summarizeMarketPrice("看行情")).contains("暂无可统计的在售资产");
+        assertThat(tools.summarizeMarketPrice("看行情")).contains("暂无可统计的在售商品");
 
-        when(assetRetrievalService.search(anyString(), anyInt()))
+        when(productRetrievalService.search(anyString(), anyInt()))
                 .thenReturn(List.of(
-                        new AssetHit("p-1", "索尼 A7M3", BigDecimal.valueOf(8000), "相机", "九五新", 0.9),
-                        new AssetHit("p-2", "索尼 A7M3 套机", BigDecimal.valueOf(9000), "相机", "九五新", 0.8)));
+                        new ProductHit("p-1", "索尼 A7M3", BigDecimal.valueOf(8000), "相机", "九五新", 0.9),
+                        new ProductHit("p-2", "索尼 A7M3 套机", BigDecimal.valueOf(9000), "相机", "九五新", 0.8)));
         tools.searchProducts("召回同类", "索尼 A7M3");
 
         assertThat(tools.summarizeMarketPrice("看行情")).isEqualTo("当前 2 件在售，均价 ¥8500，价格区间 ¥8000-¥9000");

@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 库存对账任务 — 比对资产库存余额与最近一条流水的余额快照，发现漂移即告警。
+ * 库存对账任务 — 比对商品库存余额与最近一条流水的余额快照，发现漂移即告警。
  * <p>
  * 流水是库存变更的单一事实来源，正常运行时 {@code eo_product.stock} 必然等于最新流水的
  * {@code stock_after}。不相等只有两种可能：有库存变更绕过了流水落账（新代码路径漏埋点、人工改库），

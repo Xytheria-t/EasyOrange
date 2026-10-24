@@ -1,7 +1,7 @@
 package com.cartethyia.easyorange.admin.domain.port;
 
 /**
- * 分类写侧端口 — 分类是资产域概念，写操作经此端口交给 product 模块的
+ * 分类写侧端口 — 分类是商品域概念，写操作经此端口交给 product 模块的
  * {@code CategoryCommandHandler} 执行，规则（层级 / 环 / 重名 / 删除前置条件）不在 admin 侧实现。
  * <p>
  * 只含 JDK 类型：admin 模块不依赖 product，翻译在 application 模块的适配器里做。

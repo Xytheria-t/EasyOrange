@@ -27,7 +27,7 @@ public class OrderCommandController {
     private final OrderCommandAssembler assembler;
 
     @PostMapping
-    @Operation(summary = "买家下单：按资产分布式锁排队，同事务扣库存并创建支付单")
+    @Operation(summary = "买家下单：按商品分布式锁排队，同事务扣库存并创建支付单")
     public Result<String> createOrder(
             @AuthenticationPrincipal AuthUser user, @Valid @RequestBody CreateOrderRequest request) {
         return Result.success(commandHandler
@@ -60,7 +60,7 @@ public class OrderCommandController {
     }
 
     @PutMapping("/{id}/receive")
-    @Operation(summary = "买家确认收货（SHIPPED → COMPLETED），事件驱动资产标记售出")
+    @Operation(summary = "买家确认收货（SHIPPED → COMPLETED），事件驱动商品标记售出")
     public Result<Void> confirmReceipt(@AuthenticationPrincipal AuthUser user, @PathVariable String id) {
         commandHandler.confirmReceipt(user.userId(), new ConfirmReceiptCommand(id));
         return Result.success();

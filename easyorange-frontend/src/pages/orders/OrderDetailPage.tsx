@@ -32,7 +32,7 @@ const STATUS_HERO_MAP: Record<OrderStatus, { gradient: string; icon: typeof Cloc
     PAID: {
         gradient: 'linear-gradient(135deg, var(--blue-500) 0%, var(--indigo-500) 50%, var(--violet-500) 100%)',
         icon: Package,
-        hint: '资产方正在准备发货，请耐心等待',
+        hint: '卖家正在准备发货，请耐心等待',
     },
     SHIPPED: {
         gradient: 'linear-gradient(135deg, var(--violet-500) 0%, var(--violet-400) 50%, var(--purple-400) 100%)',
@@ -288,7 +288,7 @@ function OrderDetailPage() {
                         </div>
                         <div className="order-detail-info-item">
                             <User size={14} className="order-detail-info-item-icon" />
-                            <span className="order-detail-info-item-label">资产方</span>
+                            <span className="order-detail-info-item-label">卖家</span>
                             <span className="order-detail-info-item-value">{order.sellerUsername}</span>
                         </div>
                         {order.remark && (
