@@ -43,7 +43,7 @@ import lombok.experimental.Accessors;
  *       ↓                ↓         ↓
  *   CANCELLED        CANCELLED   REFUNDED
  * </pre>
- * 不变量：商品非空且总金额 > 0；认领方不得认领自己的商品；用户取消仅限待付款（已付款走 {@link #forceCancel}）；
+ * 不变量：商品非空且总金额 > 0；买家不得购买自己的商品；用户取消仅限待付款（已付款走 {@link #forceCancel}）；
  * 取消/退款须附原因。
  */
 @Getter
@@ -107,10 +107,10 @@ public class Order {
 
     // ── 工厂方法 ──
 
-    /** 认领方等于卖家、商品为空或金额为零时抛 {@code IllegalArgumentException}（聚合根三条创建不变量）。 */
+    /** 买家等于卖家、商品为空或金额为零时抛 {@code IllegalArgumentException}（聚合根三条创建不变量）。 */
     public static Transition<Order, OrderCreatedEvent> createOrder(OrderCreateSpec spec) {
         BizRequire.requireTrue(
-                !Objects.equals(spec.buyerId().value(), spec.sellerId().value()), "不能认领自己的商品");
+                !Objects.equals(spec.buyerId().value(), spec.sellerId().value()), "不能购买自己的商品");
         BizRequire.notEmpty(spec.items(), "订单商品不能为空");
 
         BigDecimal total =

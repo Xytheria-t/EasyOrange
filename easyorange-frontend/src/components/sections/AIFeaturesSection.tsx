@@ -188,7 +188,7 @@ const LANES = [
     },
     {
         side: 'buyer',
-        tag: '认领方',
+        tag: '买家',
         title: '对话式找货',
         desc: '找得到 · 有出处 · 答得诚实',
     },
@@ -265,7 +265,7 @@ function AIFeaturesSection() {
                         <h2 className="ai-features-title">
                             <span className="title-side title-side-seller">卖家省心</span>
                             <span className="title-dot">·</span>
-                            <span className="title-side title-side-buyer">认领方放心</span>
+                            <span className="title-side title-side-buyer">买家放心</span>
                         </h2>
                     </div>
                     <div className="ai-features-subtitle">
@@ -279,7 +279,7 @@ function AIFeaturesSection() {
                         <span className="subtitle-side">
                             <span className="subtitle-dot subtitle-dot-buyer" aria-hidden="true" />
                             <span>
-                                <strong>认领方侧</strong>,对话式找货、溯源答疑
+                                <strong>买家侧</strong>,对话式找货、溯源答疑
                             </span>
                         </span>
                     </div>

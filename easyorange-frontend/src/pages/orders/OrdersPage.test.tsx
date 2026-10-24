@@ -40,7 +40,7 @@ function createMockOrder(overrides: Partial<Order> = {}): Order {
         id: '1',
         orderNo: 'ORD202605011001',
         buyerId: 'buyer1',
-        buyerUsername: '认领方小明',
+        buyerUsername: '买家小明',
         sellerId: 'seller1',
         sellerUsername: '卖家张三',
         items: [

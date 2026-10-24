@@ -117,7 +117,7 @@ class OrderCacheServiceTest {
     }
 
     @Test
-    @DisplayName("清除订单缓存同时清除认领方和卖家缓存")
+    @DisplayName("清除订单缓存同时清除买家和卖家缓存")
     void testEvictOrderCache() {
         String buyerId = "111222";
         String sellerId = "333444";
@@ -131,7 +131,7 @@ class OrderCacheServiceTest {
     }
 
     @Test
-    @DisplayName("清除订单缓存时认领方 ID 为 null")
+    @DisplayName("清除订单缓存时买家 ID 为 null")
     void testEvictOrderCacheWithNullBuyerId() {
         String sellerId = "555666";
         Cursor<Object> cursor = emptyCursor();

@@ -18,7 +18,7 @@ vi.mock('../../hooks', () => ({
 const sampleOrderDetail: AdminOrderDetail = {
     orderId: '1',
     orderNo: 'ORD20260516001',
-    buyer: { userId: '1', nickname: '认领方A', avatar: null, phone: '13800138000' },
+    buyer: { userId: '1', nickname: '买家A', avatar: null, phone: '13800138000' },
     seller: { userId: '2', nickname: '卖家B', avatar: null, phone: '13900139000' },
     items: [
         {
@@ -100,7 +100,7 @@ describe('OrderDetailModal', () => {
         expect(screen.getByText('单价: ¥100.00')).toBeInTheDocument();
 
         // Buyer and seller
-        expect(screen.getByText('认领方A')).toBeInTheDocument();
+        expect(screen.getByText('买家A')).toBeInTheDocument();
         expect(screen.getByText('卖家B')).toBeInTheDocument();
 
         // Payment status
@@ -173,13 +173,13 @@ describe('OrderDetailModal', () => {
         const orderWithCancel: AdminOrderDetail = {
             ...sampleOrderDetail,
             status: 'CANCELLED',
-            cancelReason: '认领方申请取消',
+            cancelReason: '买家申请取消',
         };
         setupMocks({ data: orderWithCancel });
 
         renderWithProviders(<OrderDetailModal open={true} orderId={'1'} onClose={() => {}} />);
 
         expect(screen.getByText('取消原因')).toBeInTheDocument();
-        expect(screen.getByText('认领方申请取消')).toBeInTheDocument();
+        expect(screen.getByText('买家申请取消')).toBeInTheDocument();
     });
 });

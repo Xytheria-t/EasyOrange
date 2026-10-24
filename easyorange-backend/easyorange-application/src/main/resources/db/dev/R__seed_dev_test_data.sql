@@ -599,7 +599,7 @@ INSERT INTO `eo_message` (
 ('MSG18', NULL, '3',  3, '订单创建成功', '你已成功下单「MacBook Air M2 13寸 16+512 深空灰」，请尽快完成支付。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
 ('MSG19', NULL, '1',  3, '收到新订单',   '你的商品「MacBook Air M2 13寸 16+512 深空灰」有新订单，请尽快处理。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
 ('MSG20', NULL, '3',  4, '支付成功',     '订单支付成功，资产方将尽快为你发货。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
-('MSG21', NULL, '1',  4, '认领方已付款', '认领方已付款，请尽快发货。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
+('MSG21', NULL, '1',  4, '买家已付款', '买家已付款，请尽快发货。', 1, NOW() - INTERVAL 55 DAY, '2', NOW() - INTERVAL 55 DAY, NOW()),
 ('MSG22', NULL, '3',  3, '订单已完成',   '你已确认收货，订单完成，交易款已结算给资产方。', 1, NOW() - INTERVAL 53 DAY, '2', NOW() - INTERVAL 53 DAY, NOW()),
 ('MSG23', NULL, '1',  3, '交易完成',     '买家已确认收货，交易款已结算至你的账户。', 1, NOW() - INTERVAL 53 DAY, '2', NOW() - INTERVAL 53 DAY, NOW()),
 -- 订单 3（chenxiao 买 testuser 的 MacBook Pro，已完成）消息链
@@ -611,7 +611,7 @@ INSERT INTO `eo_message` (
 ('MSG28', NULL, '4',  3, '订单创建成功', '你已成功下单「PS5 光驱版 国行主机」，请尽快完成支付。', 1, NOW() - INTERVAL 6 DAY, '13', NOW() - INTERVAL 6 DAY, NOW()),
 ('MSG29', NULL, '7',  3, '收到新订单',   '你的商品「PS5 光驱版 国行主机」有新订单，请尽快处理。', 1, NOW() - INTERVAL 6 DAY, '13', NOW() - INTERVAL 6 DAY, NOW()),
 ('MSG30', NULL, '4',  4, '支付成功',     '订单支付成功，资产方将尽快为你发货。', 1, NOW() - INTERVAL 5 DAY, '13', NOW() - INTERVAL 5 DAY, NOW()),
-('MSG31', NULL, '7',  4, '认领方已付款', '认领方已付款，请尽快发货。', 0, NULL, '13', NOW() - INTERVAL 5 DAY, NOW()),
+('MSG31', NULL, '7',  4, '买家已付款', '买家已付款，请尽快发货。', 0, NULL, '13', NOW() - INTERVAL 5 DAY, NOW()),
 -- 订单 15（sunli 买 testuser 的 AirPods Pro 2，待付款）消息链
 ('MSG32', NULL, '6',  3, '订单创建成功', '你已成功下单「AirPods Pro 2 全新未拆封」，请尽快完成支付，30 分钟未付款订单自动取消。', 0, NULL, '15', NOW() - INTERVAL 1 DAY, NOW()),
 ('MSG33', NULL, '1',  3, '收到新订单',   '你的商品「AirPods Pro 2 全新未拆封」有新订单，请尽快处理。', 0, NULL, '15', NOW() - INTERVAL 1 DAY, NOW()),

@@ -14,7 +14,7 @@ import java.util.List;
  * 纯 VO 字段，domain 层零框架依赖。
  *
  * @param orderId  订单 ID（由应用层通过 IdGenerator 生成并包装为 {@link OrderId}）
- * @param buyerId  认领方 ID
+ * @param buyerId  买家 ID
  * @param sellerId 卖家 ID
  * @param items    订单商品列表
  * @param address  收货地址

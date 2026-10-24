@@ -211,7 +211,7 @@ function OrdersPage() {
                     </div>
                     <h3 className="orders-empty-title">暂无订单</h3>
                     <p className="orders-empty-desc">
-                        还没有认领任何商品
+                        还没有购买任何商品
                         <br />
                         去发现心仪的商品吧
                     </p>

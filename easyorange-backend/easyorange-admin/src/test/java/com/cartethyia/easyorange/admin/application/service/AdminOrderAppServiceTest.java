@@ -110,7 +110,7 @@ class AdminOrderAppServiceTest {
             when(adminOrderPort.queryOrders(CONDITION)).thenReturn(new OrderQueryResult(List.of(order), 1, 1, 20));
             when(adminUserPort.getUserSummaries(anyList()))
                     .thenReturn(Map.of(
-                            BUYER_ID, new UserSummary(BUYER_ID, "buyer", "认领方", null, null),
+                            BUYER_ID, new UserSummary(BUYER_ID, "buyer", "买家", null, null),
                             SELLER_ID, new UserSummary(SELLER_ID, "seller", "卖家", null, null)));
             when(adminOrderPort.getOrderItems(anyList()))
                     .thenReturn(Map.of(
@@ -122,7 +122,7 @@ class AdminOrderAppServiceTest {
 
             assertThat(view.page().total()).isEqualTo(1);
             assertThat(view.page().pageNum()).isEqualTo(1);
-            assertThat(view.users().get(BUYER_ID).nickName()).isEqualTo("认领方");
+            assertThat(view.users().get(BUYER_ID).nickName()).isEqualTo("买家");
             assertThat(view.items().get(ORDER_ID)).hasSize(1);
             assertThat(view.products().get(PRODUCT_ID).name()).isEqualTo("测试商品");
         }
@@ -153,7 +153,7 @@ class AdminOrderAppServiceTest {
         void getOrderDetail_success() {
             when(adminOrderPort.getOrderDetail(ORDER_ID)).thenReturn(createOrderDetail("PENDING_PAYMENT"));
             when(adminUserPort.getUserSummary(BUYER_ID))
-                    .thenReturn(new UserSummary(BUYER_ID, "buyer", "认领方", null, null));
+                    .thenReturn(new UserSummary(BUYER_ID, "buyer", "买家", null, null));
             when(adminUserPort.getUserSummary(SELLER_ID))
                     .thenReturn(new UserSummary(SELLER_ID, "seller", "卖家", null, null));
             when(adminOrderPort.getProducts(anyList()))
@@ -162,7 +162,7 @@ class AdminOrderAppServiceTest {
             OrderDetailView view = orderService.getOrderDetail(ORDER_ID);
 
             assertThat(view.order().id()).isEqualTo(ORDER_ID);
-            assertThat(view.buyer().nickName()).isEqualTo("认领方");
+            assertThat(view.buyer().nickName()).isEqualTo("买家");
             assertThat(view.products()).containsKey(PRODUCT_ID);
         }
 
@@ -220,9 +220,9 @@ class AdminOrderAppServiceTest {
         @Test
         @DisplayName("取消订单委托端口")
         void cancelOrder_delegatesToPort() {
-            orderService.cancelOrder(ORDER_ID, "认领方申请取消");
+            orderService.cancelOrder(ORDER_ID, "买家申请取消");
 
-            verify(adminOrderPort).cancelOrder(ORDER_ID, "认领方申请取消");
+            verify(adminOrderPort).cancelOrder(ORDER_ID, "买家申请取消");
         }
 
         @Test

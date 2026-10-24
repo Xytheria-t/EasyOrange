@@ -63,7 +63,7 @@ export default function OrderManagePage() {
         },
         {
             key: 'buyerName',
-            title: '认领方',
+            title: '买家',
             render: value => <span className="admin-muted">{value as string}</span>,
         },
         {

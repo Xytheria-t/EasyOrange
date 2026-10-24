@@ -283,7 +283,7 @@ function OrderDetailPage() {
                     <div className="order-detail-info-grid">
                         <div className="order-detail-info-item">
                             <User size={14} className="order-detail-info-item-icon" />
-                            <span className="order-detail-info-item-label">认领方</span>
+                            <span className="order-detail-info-item-label">买家</span>
                             <span className="order-detail-info-item-value">{order.buyerUsername}</span>
                         </div>
                         <div className="order-detail-info-item">

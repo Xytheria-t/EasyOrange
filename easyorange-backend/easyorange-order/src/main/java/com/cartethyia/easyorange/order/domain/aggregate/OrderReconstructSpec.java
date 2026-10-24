@@ -22,7 +22,7 @@ import java.util.List;
  *
  * @param id             订单 ID
  * @param orderNo        订单号
- * @param buyerId        认领方 ID
+ * @param buyerId        买家 ID
  * @param sellerId       卖家 ID
  * @param items          订单商品列表（仅纯查询路径可为空；会产生领域事件的写操作必须带行项，否则事件 productIds 为空）
  * @param totalAmount    总金额

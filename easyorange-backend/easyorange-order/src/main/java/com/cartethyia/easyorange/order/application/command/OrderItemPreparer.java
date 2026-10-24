@@ -45,7 +45,7 @@ public class OrderItemPreparer {
 
     /**
      * 批量加载商品快照，校验（存在、在线、库存、同一卖家）并返回卖家 ID 与校验后的快照。
-     * 买家不可认领自己的商品由 {@code Order.createOrder} 的领域不变量统一把关。
+     * 买家不可购买自己的商品由 {@code Order.createOrder} 的领域不变量统一把关。
      */
     private ValidatedSnapshots loadAndValidateSnapshots(List<CreateOrderCommand.CreateOrderItem> items) {
         // 按 id 去重后一次批量读齐（去重避免同一商品出现两次时 toMap 重复键冲突）

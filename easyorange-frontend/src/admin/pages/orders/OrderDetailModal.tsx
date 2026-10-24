@@ -189,7 +189,7 @@ export function OrderDetailModal({ open, orderId, onClose }: OrderDetailModalPro
 
                     {/* Info grid - row 1 */}
                     <div className="admin-field-grid">
-                        <InfoCell label="认领方" value={orderData.buyer?.nickname || '—'} />
+                        <InfoCell label="买家" value={orderData.buyer?.nickname || '—'} />
                         <InfoCell label="卖家" value={orderData.seller?.nickname || '—'} />
                         <InfoCell label="支付状态" value={PAYMENT_STATUS[orderData.paymentStatus] ?? '未知'} />
                         <InfoCell

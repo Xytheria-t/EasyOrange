@@ -120,7 +120,7 @@ const samplePageData: PageResult<AdminOrder> = {
             orderId: '1',
             orderNo: 'ORD20260516001',
             buyerId: '1',
-            buyerName: '认领方A',
+            buyerName: '买家A',
             sellerId: '2',
             sellerName: '卖家B',
             items: [
@@ -145,7 +145,7 @@ const samplePageData: PageResult<AdminOrder> = {
             orderId: '2',
             orderNo: 'ORD20260516002',
             buyerId: '3',
-            buyerName: '认领方C',
+            buyerName: '买家C',
             sellerId: '4',
             sellerName: '卖家D',
             items: [
@@ -286,7 +286,7 @@ describe('OrderManagePage', () => {
                 orderId: String(i + 1),
                 orderNo: `ORD${String(i + 1).padStart(11, '0')}`,
                 buyerId: '1',
-                buyerName: `认领方${i}`,
+                buyerName: `买家${i}`,
                 sellerId: '2',
                 sellerName: `卖家${i}`,
                 items: [

@@ -95,7 +95,7 @@ class OrderCommandHandlerTest {
         }
 
         @Test
-        @DisplayName("非认领方尝试支付时抛出异常")
+        @DisplayName("非买家尝试支付时抛出异常")
         void payOrder_notOwner() {
             PayOrderCommand command = new PayOrderCommand(ORDER_ID);
 

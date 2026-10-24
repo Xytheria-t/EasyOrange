@@ -59,12 +59,12 @@ class OrderTest {
         }
 
         @Test
-        @DisplayName("认领方不能认领自己的商品")
+        @DisplayName("买家不能购买自己的商品")
         void createOrder_buyerEqualsSeller_throws() {
             assertThatThrownBy(() -> Order.createOrder(
                             aCreateSpec().buyerId(BUYER_ID).sellerId(BUYER_ID).build()))
                     .isInstanceOf(BusinessException.class)
-                    .hasMessageContaining("不能认领自己的商品");
+                    .hasMessageContaining("不能购买自己的商品");
         }
 
         @Test

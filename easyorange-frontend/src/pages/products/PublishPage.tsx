@@ -623,7 +623,7 @@ function PublishPage() {
                                         <Textarea
                                             id="description"
                                             rows={5}
-                                            placeholder="详细描述商品的品牌、型号、规格、使用情况等信息，让认领方更了解您的商品..."
+                                            placeholder="详细描述商品的品牌、型号、规格、使用情况等信息，让买家更了解您的商品..."
                                             maxLength={2000}
                                             className="field-textarea-v2"
                                             {...register('description')}
