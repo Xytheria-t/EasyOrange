@@ -134,7 +134,7 @@ public class ChatToolLoop {
                 promptRegistry.require(CHAT_TOOL_PROMPT),
                 firstUserMessage(input),
                 toolCallbacks(tools, input),
-                aiProperties.chat().maxRounds(),
+                aiProperties.toolLoop().maxRounds(),
                 roundDecider(),
                 budgetGuard::exhausted,
                 () -> fallbackSearch(input, tools),

@@ -22,8 +22,8 @@ class AiPropertiesValidationTest {
     @Test
     @DisplayName("嵌套槽位的约束经 @Valid 级联 —— 非法值在绑定期被拦")
     void nestedConstraintsAreEnforced() {
-        assertViolates("chat.max-rounds", "0", "chat.maxRounds");
-        assertViolates("listing.max-rounds", "11", "listing.maxRounds");
+        assertViolates("tool-loop.max-rounds", "0", "toolLoop.maxRounds");
+        assertViolates("tool-loop.max-rounds", "11", "toolLoop.maxRounds");
         assertViolates("semantic-cache.similarity-threshold", "1.5", "semanticCache.similarityThreshold");
         assertViolates("embedding.dimensions", "0", "embedding.dimensions");
     }
@@ -46,7 +46,7 @@ class AiPropertiesValidationTest {
         assertThat(VALIDATOR.validate(PropertyBindings.bind(AiProperties.class)))
                 .isEmpty();
         assertThat(VALIDATOR.validate(
-                        new AiProperties(null, null, null, null, null, null, null, null, null, null, null)))
+                        new AiProperties(null, null, null, null, null, null, null, null, null, null, null, null)))
                 .isEmpty();
     }
 

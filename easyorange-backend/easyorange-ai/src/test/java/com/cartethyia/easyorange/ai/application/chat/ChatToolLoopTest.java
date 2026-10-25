@@ -415,7 +415,7 @@ class ToolCallLoopTest {
     @Test
     @DisplayName("轮数上限内未 finish -> 强制收敛（step_limit），不再发第 N+1 次决策")
     void run_stepLimitForcesConvergence() {
-        aiProperties = PropertyBindings.bind(AiProperties.class, "chat.max-rounds", "2");
+        aiProperties = PropertyBindings.bind(AiProperties.class, "tool-loop.max-rounds", "2");
         toolCallLoop = newToolCallLoop();
         stubDecisions(
                 toolCallResponse(ChatTools.TOOL_KNOWLEDGE_SEARCH, searchArgs("退款")),
@@ -437,7 +437,7 @@ class ToolCallLoopTest {
     @Test
     @DisplayName("降级收口也推结局事件 —— 界面标注与降级率指标同读一个 Result，不会各判各的")
     void run_degradedOutcomeIsStreamedWithMetricTag() {
-        aiProperties = PropertyBindings.bind(AiProperties.class, "chat.max-rounds", "2");
+        aiProperties = PropertyBindings.bind(AiProperties.class, "tool-loop.max-rounds", "2");
         toolCallLoop = newToolCallLoop();
         stubDecisions(
                 toolCallResponse(ChatTools.TOOL_KNOWLEDGE_SEARCH, searchArgs("退款")),
