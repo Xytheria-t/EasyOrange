@@ -488,10 +488,14 @@ easyorange:
       # 历史注入 prompt 的 token 预算（估算口径见 TokenEstimator）— 轮数窗口之上的第二道裁剪，
       # 超限从最新向前保留连续窗口；<=0 关闭。指标：easyorange.ai.chat.context.tokens / .trim
       max-history-tokens: 2000
+    stream:                # 流式响应总预算（ms）— 两个 SSE 端点的 emitter 超时与流式异步客户端 callTimeout 同源，
+      timeout-ms: 120000   # 须大于 chat.session-lock-wait-seconds（绑定期校验）；非流式单次调用超时见各模型槽位
     listing:               # 发布助手（卖家侧）— 决策复用 decision 快模型，记账走 auto_listing 场景预算
       # 取图主机白名单（精确匹配主机名）：命中的主机跳过内网地址校验 —— 其余一律只放行公网，
       # 挡的是「填个内网/云元数据 URL 让服务端替我访问」。默认空；自建图床落内网时才需要开
       allowed-image-hosts: []
+      # 服务端取图转 data URL 的单张下载超时（ms）
+      image-download-timeout-ms: 10000
     pricing:               # 模型单价表 — 成本报表货币化依据（元/百万 token，键对齐 eo_ai_call_log.model）
       # 价目是「排序与汇报」口径不对账：供应商调价后改这里；缺条目的模型只出 token 不出钱（宁缺不估）
       # 可选 cache-hit-input-per-million：供应商有缓存命中档时填（缺省按未命中价折算，报表偏保守）

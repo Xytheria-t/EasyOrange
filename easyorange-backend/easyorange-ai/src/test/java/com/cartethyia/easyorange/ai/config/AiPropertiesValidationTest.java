@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.cartethyia.easyorange.ai.testsupport.PropertyBindings;
 import jakarta.validation.Validation;
@@ -46,8 +47,26 @@ class AiPropertiesValidationTest {
         assertThat(VALIDATOR.validate(PropertyBindings.bind(AiProperties.class)))
                 .isEmpty();
         assertThat(VALIDATOR.validate(
-                        new AiProperties(null, null, null, null, null, null, null, null, null, null, null, null)))
+                        new AiProperties(null, null, null, null, null, null, null, null, null, null, null, null, null)))
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("流总预算必须盖过会话锁等待 —— 构造器兜底路径违反即抛")
+    void streamTimeoutMustCoverSessionLockWait() {
+        var chat = new AiProperties.Chat(24, 6, 2000, 200);
+        var stream = new AiProperties.Stream(120000);
+        assertThatThrownBy(() -> new AiProperties(
+                        null, null, null, null, null, null, null, null, null, null, chat, stream, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("stream.timeout-ms");
+    }
+
+    @Test
+    @DisplayName("流总预算必须盖过会话锁等待 —— 绑定路径同样拦截")
+    void streamTimeoutMustCoverSessionLockWaitViaBinding() {
+        assertThatThrownBy(() -> PropertyBindings.bind(AiProperties.class, "chat.session-lock-wait-seconds", "200"))
+                .hasStackTraceContaining("stream.timeout-ms");
     }
 
     private static void assertViolates(String key, String value, String path) {

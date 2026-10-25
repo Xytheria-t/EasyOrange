@@ -45,7 +45,15 @@ public class ModelConfig {
         if (hasNoText(text.apiKey())) {
             return new UnconfiguredChatModel("easyorange.ai.text.api-key 为空，请配置 AI_TEXT_API_KEY");
         }
-        return chatModel(text.baseUrl(), text.apiKey(), text.model(), text.timeout(), true, obs, meters);
+        return chatModel(
+                text.baseUrl(),
+                text.apiKey(),
+                text.model(),
+                text.timeout(),
+                props.stream().timeoutMs(),
+                true,
+                obs,
+                meters);
     }
 
     /**
@@ -64,7 +72,15 @@ public class ModelConfig {
         String model = hasNoText(text.routerModel())
                 ? text.model()
                 : text.routerModel().trim();
-        return chatModel(text.baseUrl(), text.apiKey(), model, text.timeout(), false, obs, meters);
+        return chatModel(
+                text.baseUrl(),
+                text.apiKey(),
+                model,
+                text.timeout(),
+                props.stream().timeoutMs(),
+                false,
+                obs,
+                meters);
     }
 
     /** 视觉模型，拍照上架图片识别专用；options 带 baseUrl / apiKey 的理由同 {@link #chatModel}。 */
@@ -74,7 +90,15 @@ public class ModelConfig {
         if (hasNoText(vision.apiKey())) {
             return new UnconfiguredChatModel("easyorange.ai.vision.api-key 为空，请配置 AI_VISION_API_KEY");
         }
-        return chatModel(vision.baseUrl(), vision.apiKey(), vision.model(), vision.timeout(), false, obs, meters);
+        return chatModel(
+                vision.baseUrl(),
+                vision.apiKey(),
+                vision.model(),
+                vision.timeout(),
+                props.stream().timeoutMs(),
+                false,
+                obs,
+                meters);
     }
 
     /**
@@ -88,7 +112,15 @@ public class ModelConfig {
         if (hasNoText(judge.apiKey())) {
             return new UnconfiguredChatModel("easyorange.ai.judge.api-key 为空，请配置 AI_JUDGE_API_KEY 或 AI_VISION_API_KEY");
         }
-        return chatModel(judge.baseUrl(), judge.apiKey(), judge.model(), judge.timeout(), false, obs, meters);
+        return chatModel(
+                judge.baseUrl(),
+                judge.apiKey(),
+                judge.model(),
+                judge.timeout(),
+                props.stream().timeoutMs(),
+                false,
+                obs,
+                meters);
     }
 
     /** Embedding 模型 — DashScope text-embedding-v3（OpenAI 兼容端点），维度对齐约束见 {@link AiProperties#embedding()}。 */
@@ -115,18 +147,25 @@ public class ModelConfig {
 
     /**
      * 文本类模型的统一装配 —— 四个槽位只在「凭据 / 模型名 / 是否开流式用量」上不同；
-     * options 必须同时带 baseUrl / apiKey——原因与后果见 {@link #chatModel}。
+     * options 必须同时带 baseUrl / apiKey——原因与后果见 {@link #chatModel}。options.timeout 只被
+     * OpenAiChatModel 的 Builder 用于装配流式异步客户端（{@code chatModel.stream} 不走这里手工装配的
+     * sync 客户端），其 callTimeout 覆盖整条流的读取，故取流总预算而非槽位单次超时——后者由
+     * syncClient 的 timeoutMillis 承担，管所有非流式调用。
      */
     private static ChatModel chatModel(
             String baseUrl,
             String apiKey,
             String model,
             int timeoutMillis,
+            long streamTimeoutMs,
             boolean streamUsage,
             ObservationRegistry obs,
             MeterRegistry meters) {
-        var options =
-                OpenAiChatOptions.builder().baseUrl(baseUrl).apiKey(apiKey).model(model);
+        var options = OpenAiChatOptions.builder()
+                .baseUrl(baseUrl)
+                .apiKey(apiKey)
+                .model(model)
+                .timeout(Duration.ofMillis(streamTimeoutMs));
         if (streamUsage) {
             // 流式默认不带用量分片，打开后末帧回报 token 用量 —— 流式对话的预算记账依赖它
             options.streamUsage(true);

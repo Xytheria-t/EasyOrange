@@ -37,7 +37,6 @@ public class VisionImageLoader {
             // 显式钉住不跟随重定向：跟随后一个公网地址就能 302 到内网，绕过下面的地址校验
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
     private final FileStoragePort fileStorage;
     private final FileUploadProperties fileUploadProperties;
@@ -94,8 +93,10 @@ public class VisionImageLoader {
         }
         requireAllowedHost(uri, source);
         try {
-            HttpRequest request =
-                    HttpRequest.newBuilder(uri).timeout(REQUEST_TIMEOUT).GET().build();
+            HttpRequest request = HttpRequest.newBuilder(uri)
+                    .timeout(Duration.ofMillis(aiProperties.listing().imageDownloadTimeoutMs()))
+                    .GET()
+                    .build();
             HttpResponse<InputStream> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
             try (InputStream body = response.body()) {
                 if (response.statusCode() / 100 != 2) {

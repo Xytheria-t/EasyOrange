@@ -2,6 +2,7 @@ package com.cartethyia.easyorange.ai.adapter.inbound.web.controller;
 
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
 import com.cartethyia.easyorange.ai.application.listing.AutoListingAppService;
+import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.model.ChatSource;
@@ -45,15 +46,19 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RequestMapping("/api/ai")
 public class ListingController {
 
-    private static final long STREAM_TIMEOUT_MS = 120_000;
-
     private final AutoListingAppService autoListingService;
+    private final SseKeepalive sseKeepalive;
+    private final long streamTimeoutMs;
     private final ObjectProvider<TaskExecutor> taskExecutors;
 
     public ListingController(
             AutoListingAppService autoListingService,
+            SseKeepalive sseKeepalive,
+            AiProperties aiProperties,
             @Qualifier("applicationTaskExecutor") ObjectProvider<TaskExecutor> taskExecutors) {
         this.autoListingService = autoListingService;
+        this.sseKeepalive = sseKeepalive;
+        this.streamTimeoutMs = aiProperties.stream().timeoutMs();
         this.taskExecutors = taskExecutors;
     }
 
@@ -77,7 +82,8 @@ public class ListingController {
             @RequestBody @NotEmpty(message = "请至少上传一张图片") @Size(max = 9, message = "图片数量不能超过 9 张")
                     List<@NotBlank(message = "图片地址不能为空") String> imageUrls) {
         String userId = SecurityContextUtil.getUserContextOrThrow().userId();
-        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
+        SseEmitter emitter = new SseEmitter(streamTimeoutMs);
+        sseKeepalive.start(emitter);
         emitter.onTimeout(() -> ChatController.completeQuietly(emitter));
         emitter.onError(e -> {
             log.debug("sse emitter error, client gone", e);

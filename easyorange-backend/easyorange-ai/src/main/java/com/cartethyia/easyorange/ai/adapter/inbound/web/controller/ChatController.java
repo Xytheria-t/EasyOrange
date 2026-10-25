@@ -3,6 +3,7 @@ package com.cartethyia.easyorange.ai.adapter.inbound.web.controller;
 import com.cartethyia.easyorange.ai.application.chat.ChatAppService;
 import com.cartethyia.easyorange.ai.application.dto.ChatAnswer;
 import com.cartethyia.easyorange.ai.application.dto.ChatRequest;
+import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.model.ChatSource;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepView;
@@ -45,15 +46,19 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RequestMapping("/api/ai/chat")
 public class ChatController {
 
-    private static final long STREAM_TIMEOUT_MS = 120_000;
-
     private final ChatAppService chatService;
+    private final SseKeepalive sseKeepalive;
+    private final long streamTimeoutMs;
     private final ObjectProvider<TaskExecutor> taskExecutors;
 
     public ChatController(
             ChatAppService chatService,
+            SseKeepalive sseKeepalive,
+            AiProperties aiProperties,
             @Qualifier("applicationTaskExecutor") ObjectProvider<TaskExecutor> taskExecutors) {
         this.chatService = chatService;
+        this.sseKeepalive = sseKeepalive;
+        this.streamTimeoutMs = aiProperties.stream().timeoutMs();
         this.taskExecutors = taskExecutors;
     }
 
@@ -70,10 +75,12 @@ public class ChatController {
         // 登录身份在 servlet 线程解析（此时 SecurityContext 还在），缺失即 401 —— 身份是硬前置不静默降级；
         // 显式带进流式线程，执行器不传播上下文时偏好与 trace 的 userId 也照常归属
         String userId = SecurityContextUtil.getUserContextOrThrow().userId();
-        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        // 超时 / 传输错误 = 客户端侧放弃（刷新、关页、代理掐线）：注册回调安静收尾，否则超时走
-        // AsyncRequestTimeoutException 落 GlobalExceptionHandler 的 system_error ERROR 兜底——
-        // 把「客户端走了」误记成服务故障。onTimeout 里 complete 后容器不再抛超时异常
+        SseEmitter emitter = new SseEmitter(streamTimeoutMs);
+        sseKeepalive.start(emitter);
+        // 超时 / 传输错误统一安静收尾，否则超时走 AsyncRequestTimeoutException 落 GlobalExceptionHandler
+        // 的 system_error 兜底——把流终止误记成服务故障。超时是总预算（自开流起算，不随事件重置）：
+        // 客户端放弃（刷新、关页、代理掐线）与服务端预算到点掐掉慢流走同一条路径，对客户端都是
+        // 「连接中断」。onTimeout 里 complete 后容器不再抛超时异常
         emitter.onTimeout(() -> completeQuietly(emitter));
         emitter.onError(e -> {
             log.debug("sse emitter error, client gone", e);

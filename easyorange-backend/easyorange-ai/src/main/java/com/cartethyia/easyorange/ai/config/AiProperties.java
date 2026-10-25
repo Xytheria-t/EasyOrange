@@ -35,6 +35,7 @@ public record AiProperties(
         @Valid SemanticCache semanticCache,
         @Valid ToolLoop toolLoop,
         @Valid Chat chat,
+        Stream stream,
         @Valid Listing listing) {
 
     public AiProperties {
@@ -73,8 +74,16 @@ public record AiProperties(
         if (chat == null) {
             chat = new Chat(24, 6, 2000, 90);
         }
+        if (stream == null) {
+            stream = new Stream(120000);
+        }
         if (listing == null) {
-            listing = new Listing(List.of());
+            listing = new Listing(List.of(), 10000);
+        }
+        // 流预算必须盖过会话锁等待：等待发生在流内且期间无事件可发，预算小于等待等于注定超时
+        if (stream.timeoutMs() <= chat.sessionLockWaitSeconds() * 1000L) {
+            throw new IllegalArgumentException("easyorange.ai.stream.timeout-ms(" + stream.timeoutMs()
+                    + ") 必须大于 chat.session-lock-wait-seconds(" + chat.sessionLockWaitSeconds() + "s) 的毫秒数");
         }
     }
 
@@ -200,12 +209,23 @@ public record AiProperties(
             @DefaultValue("90") int sessionLockWaitSeconds) {}
 
     /**
+     * 流式响应总预算（毫秒）— 一条流式回答从开流到收尾的硬上限，三个消费方同源：两个 SSE 端点的 emitter
+     * 超时（{@code ChatController} / {@code ListingController}）、流式异步客户端的 callTimeout（{@code
+     * ModelConfig}——callTimeout 覆盖整条流的读取，取流总预算而非槽位单次超时，否则长回答会在读取中途被掐；
+     * 非流式调用的超时由各槽位 {@code timeout} 经 sync 客户端承担）。必须盖过会话锁等待（绑定期校验）。
+     */
+    public record Stream(@DefaultValue("120000") long timeoutMs) {}
+
+    /**
      * 发布链路配置（工具循环上限见 {@link ToolLoop}）。
      *
      * @param allowedImageHosts 取图主机白名单（精确匹配主机名，大小写不敏感）——命中的主机跳过内网地址
      *     校验，默认空只放行公网；自建图床落内网才需要开，也是本地 HttpServer 用例能跑通真实下载路径的唯一入口
+     * @param imageDownloadTimeoutMs 服务端取图转 data URL 的单次下载超时，超时整体按「识别失败」降级
      */
-    public record Listing(List<String> allowedImageHosts) {
+    public record Listing(
+            List<String> allowedImageHosts,
+            @Min(1) @DefaultValue("10000") long imageDownloadTimeoutMs) {
 
         public Listing {
             allowedImageHosts = allowedImageHosts == null ? List.of() : List.copyOf(allowedImageHosts);
