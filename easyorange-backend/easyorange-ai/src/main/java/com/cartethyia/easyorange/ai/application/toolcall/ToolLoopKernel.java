@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.application.toolcall;
 
 import com.cartethyia.easyorange.ai.application.support.FailureText;
+import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepTrace;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepView;
 import com.cartethyia.easyorange.ai.domain.model.ToolLoopOutcomeView;
@@ -67,7 +68,10 @@ public class ToolLoopKernel {
     /** 循环结果 —— 从哪条出口出来（outcome）、跑了几轮（rounds）、按顺序调过哪些工具（toolPath，含 finish 轮）。前两项供指标与降级归因，toolPath 供路由准确率评估对照金标准集。 */
     public record Result(ToolLoopOutcome outcome, int rounds, List<String> toolPath) {}
 
-    /** 入口：跑一次完整循环并回报结局；异常原样抛出，但先把「故障」记进指标（它没有循环出口、轮数不可知）。 */
+    /**
+     * 入口：跑一次完整循环并回报结局；异常原样抛出，但先把「故障」记进指标（它没有循环出口、轮数不可知）。
+     * 客户端中断（{@code ChatStreamAbortedException}）是正常收尾不是故障 —— 不进 error 哨兵，否则每次刷新都虚高降级率。
+     */
     public Result run(Spec spec) {
         try {
             Result result = executeLoop(spec);
@@ -78,6 +82,8 @@ public class ToolLoopKernel {
                 handler.onLoopOutcome(new ToolLoopOutcomeView(result.outcome().getTag(), result.rounds()));
             }
             return result;
+        } catch (ChatStreamAbortedException e) {
+            throw e;
         } catch (RuntimeException e) {
             spec.listener().recordLoopFailure();
             throw e;

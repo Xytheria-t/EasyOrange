@@ -68,7 +68,7 @@ public abstract class ToolLoopMetricsSupport implements ToolLoopListener {
                         .register(meterRegistry));
     }
 
-    /** 记一次循环的结局与决策轮数 —— 结局含降级归因，轮数是「平均步数」口径的来源。 */
+    /** 记一次循环的结局与决策轮数 —— 结局含降级归因，轮数是「平均轮数」口径的来源。 */
     @Override
     public void recordLoop(ToolLoopOutcome outcome, int rounds) {
         loopCounters.get(outcome).increment();

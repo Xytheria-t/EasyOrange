@@ -25,6 +25,7 @@ import com.cartethyia.easyorange.ai.application.toolcall.ToolCallDecider;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopKernel;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopOutcome;
 import com.cartethyia.easyorange.ai.config.AiProperties;
+import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.model.ChatSource;
 import com.cartethyia.easyorange.ai.domain.model.ChatTurn;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
@@ -581,6 +582,40 @@ class ToolCallLoopTest {
                         .counter("easyorange.ai.chat.loop", "outcome", "error")
                         .count())
                 .isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("客户端中断穿透循环（step 推送时断开）-> 不记 error 哨兵原样上抛（刷新不虚高降级率）")
+    void run_clientAbortDoesNotCountErrorOutcome() {
+        stubDecisions(toolCallResponse(ChatTools.TOOL_KNOWLEDGE_SEARCH, searchArgs("退款")));
+        when(retrievalService.search(anyString(), anyInt())).thenReturn(List.of());
+        ChatStreamHandler aborting = new ChatStreamHandler() {
+            @Override
+            public void onStep(ToolCallStepView step) {
+                throw new ChatStreamAbortedException(new java.io.IOException("broken pipe"));
+            }
+
+            @Override
+            public void onLoopOutcome(ToolLoopOutcomeView outcome) {}
+
+            @Override
+            public void onToken(String token) {}
+
+            @Override
+            public void onSources(List<ChatSource> sources) {}
+
+            @Override
+            public void onDone(String fullAnswer) {}
+
+            @Override
+            public void onError(String message) {}
+        };
+
+        assertThatThrownBy(() -> run("怎么退款？", "user-1", aborting)).isInstanceOf(ChatStreamAbortedException.class);
+        assertThat(meterRegistry
+                        .counter("easyorange.ai.chat.loop", "outcome", "error")
+                        .count())
+                .isZero();
     }
 
     @Test

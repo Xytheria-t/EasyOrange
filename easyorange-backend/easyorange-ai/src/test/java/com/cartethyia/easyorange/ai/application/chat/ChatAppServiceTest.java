@@ -698,6 +698,107 @@ class ChatAppServiceTest {
                 .isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("流式供应商故障 -> 有 stale 旧回答按固定块回放并标 degraded（与非流式同一兜底口径）")
+    void stream_staleFallback_replaysOldAnswer() {
+        when(semanticCache.embedQuery(anyString())).thenReturn(List.of());
+        when(toolCallLoop.run(any()))
+                .thenReturn(new Result(List.of(), List.of(), List.of(), ToolLoopOutcome.FINISHED, 1, List.of()));
+        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
+                .thenReturn("旧回答");
+
+        // 先流式成功一次（写入 stale），再让生成故障 -> 回放旧回答而不是 error
+        chatService.streamAnswer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId(), noopHandler());
+        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
+                .thenThrow(new RuntimeException("供应商超时"));
+
+        List<String> events = new ArrayList<>();
+        chatService.streamAnswer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId(), new ChatStreamHandler() {
+            @Override
+            public void onStep(ToolCallStepView step) {}
+
+            @Override
+            public void onLoopOutcome(ToolLoopOutcomeView outcome) {}
+
+            @Override
+            public void onToken(String token) {
+                events.add("token:" + token);
+            }
+
+            @Override
+            public void onSources(List<ChatSource> sources) {
+                events.add("sources");
+            }
+
+            @Override
+            public void onDone(String fullAnswer) {
+                events.add("done:" + fullAnswer);
+            }
+
+            @Override
+            public void onError(String message) {
+                events.add("error:" + message);
+            }
+        });
+
+        assertThat(events.getLast()).isEqualTo("done:旧回答");
+        assertThat(events).noneMatch(e -> e.startsWith("error"));
+        assertThat(meterRegistry
+                        .counter("easyorange.ai.chat.degraded", "reason", "stale")
+                        .count())
+                .isEqualTo(1.0);
+        assertThat(meterRegistry
+                        .counter("easyorange.ai.chat.degraded", "reason", "unavailable")
+                        .count())
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("流式空回答（业务异常）-> 不进 stale 兜底直接 error（与非流式「业务异常照旧上抛」同一分野）")
+    void stream_businessFailure_skipsStale() {
+        when(semanticCache.embedQuery(anyString())).thenReturn(List.of());
+        when(toolCallLoop.run(any()))
+                .thenReturn(new Result(List.of(), List.of(), List.of(), ToolLoopOutcome.FINISHED, 1, List.of()));
+        // stale 有存货（非流式先成功一次写入），但本次故障是业务异常 —— 不回放
+        when(modelCaller.callText(any(), any(), anyList())).thenReturn("旧回答");
+        chatService.answer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId());
+        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
+                .thenReturn("");
+
+        AtomicReference<String> error = new AtomicReference<>();
+        chatService.streamAnswer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId(), new ChatStreamHandler() {
+            @Override
+            public void onStep(ToolCallStepView step) {}
+
+            @Override
+            public void onLoopOutcome(ToolLoopOutcomeView outcome) {}
+
+            @Override
+            public void onToken(String token) {}
+
+            @Override
+            public void onSources(List<ChatSource> sources) {}
+
+            @Override
+            public void onDone(String fullAnswer) {}
+
+            @Override
+            public void onError(String message) {
+                error.set(message);
+            }
+        });
+
+        assertThat(error.get()).isEqualTo(ChatAnswer.UNAVAILABLE_TEXT);
+        assertThat(meterRegistry
+                        .counter("easyorange.ai.chat.degraded", "reason", "stale")
+                        .count())
+                .isZero();
+        assertThat(meterRegistry
+                        .counter("easyorange.ai.chat.degraded", "reason", "unavailable")
+                        .count())
+                .isEqualTo(1.0);
+    }
+
     /** 全回调空实现的桩 handler：不关心事件的用例复用。 */
     private ChatStreamHandler noopHandler() {
         return new ChatStreamHandler() {

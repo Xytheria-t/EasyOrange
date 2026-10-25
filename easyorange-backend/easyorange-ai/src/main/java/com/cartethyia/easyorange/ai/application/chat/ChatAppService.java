@@ -186,7 +186,7 @@ public class ChatAppService {
     /**
      * 流式回答（SSE）：step → outcome → token 逐段回调，错误统一走 {@link ChatStreamHandler#onError}。语义缓存与非流式同一模式：
      * 命中按固定块回放 token 并重放 sources 事件（不进循环、无 step 事件），也不碰会话记忆与会话锁 —— 没有需要串行化
-     * 的共享状态。
+     * 的共享状态。供应商故障的 stale 兜底也与非流式同口径 —— 有旧回答按固定块回放（标 degraded），无才 unavailable 文案。
      * <p>
      * 身份必须由调用方显式传入而非在这里读安全上下文：流式跑在 Controller 提交的另一线程上，{@code
      * SecurityContextHolder} 的 ThreadLocal 不会跟过去，读恒为空 —— 长期偏好不加载、偏好写不进库、trace 的 userId 为空。
@@ -213,6 +213,7 @@ public class ChatAppService {
             }
             ChatAnswer answer = answerWithSessionLock(request, userId, handler, null);
             storeInSemanticCache(request, userId, probe, answer);
+            staleCache.put(staleKey(userId, request.question()), answer);
             handler.onDone(answer.answer());
         } catch (LockAcquisitionException e) {
             recordSessionBusy(request.sessionId());
@@ -221,7 +222,21 @@ public class ChatAppService {
             // 客户端中途离开（刷新 / 关页）是正常中断而非模型故障：不打 ERROR、不计入 chat.degraded（否则每次刷新都虚高降级率）、不回 onError（事件已无听众）
             log.debug("action=chat_stream_aborted, question={}", request.question());
             streamAbortedCounter.increment();
+        } catch (BaseBusinessException e) {
+            // 业务异常（空回答等）不进 stale 兜底 —— 与非流式「业务异常照旧上抛、不伪装成降级」同一分野
+            recordUnavailableDegradation(request.question(), e);
+            handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
         } catch (Exception e) {
+            ChatAnswer stale = staleCache.getIfPresent(staleKey(userId, request.question()));
+            if (stale != null) {
+                log.warn(
+                        "action=chat_degraded, reason=stale, question={}, cause={}",
+                        request.question(),
+                        e.getMessage());
+                staleDegradedCounter.increment();
+                replayCached(stale.asDegraded(), handler);
+                return;
+            }
             recordUnavailableDegradation(request.question(), e);
             handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
         } finally {
