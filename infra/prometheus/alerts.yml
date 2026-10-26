@@ -33,3 +33,61 @@ groups:
         annotations:
           summary: "P99 延迟超过 2s"
           description: "最近 10 分钟 P99 持续超过 2 秒，检查慢 SQL / 外部依赖 / 限流排队"
+
+      # ── AI 链路 ──
+      # 降级数 / 循环出口数：stale 与 unavailable 都算，分母用循环出口（缓存命中与空问题不进分母）。
+      - alert: EasyOrangeAiDegradedRateHigh
+        expr: |
+          sum(rate(easyorange_ai_chat_degraded_total{job="easyorange"}[10m]))
+            / clamp_min(sum(rate(easyorange_ai_chat_loop_total{job="easyorange"}[10m])), 1) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "对话降级率超过 10%"
+          description: "最近 10 分钟 stale / unavailable 占比 {{ $value | humanizePercentage }}，检查供应商可用性与熔断状态"
+
+      - alert: EasyOrangeAiCircuitOpen
+        expr: easyorange_ai_circuit_open{job="easyorange"} > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "模型角色熔断已打开（{{ $labels.circuit }}）"
+          description: "快速失败持续 5 分钟，检查该角色供应商端点 / 凭据 / 额度；备用模型是否接管看 easyorange_ai_circuit_fallback_total"
+
+      - alert: EasyOrangeAiBudgetUtilizationHigh
+        expr: easyorange_ai_budget_utilization{job="easyorange"} > 80
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI 预算使用率超过 80%（{{ $labels.scenario }}）"
+          description: "场景日预算已用 {{ $value }}%，按当前用量预计当天会触顶；提前确认是否需要调额或降级"
+
+      - alert: EasyOrangeAiBudgetRejected
+        expr: increase(easyorange_ai_budget_rejected_total{job="easyorange"}[10m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI 预算拒绝（{{ $labels.scenario }}）"
+          description: "最近 10 分钟有请求被日预算 / 用户配额拒绝；确认是预期限额还是用量异常"
+
+      - alert: EasyOrangeAiBudgetFailOpen
+        expr: increase(easyorange_ai_budget_failopen_total{job="easyorange"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI 预算存储 fail-open（{{ $labels.op }}）"
+          description: "预算读 / 预留 / 记账因 Redis 故障放行，成本控制暂时失效；检查 Redis 与预算 key TTL"
+
+      - alert: EasyOrangeAiRateLimited
+        expr: sum(rate(http_server_requests_seconds_count{job="easyorange", uri=~"/api/ai/.*", status="429"}[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI 端点 429 持续出现"
+          description: "最近 5 分钟 AI 端点限流触发率 {{ $value | humanize }}/s，检查单用户配额与客户端重试策略"
