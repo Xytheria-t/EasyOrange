@@ -118,11 +118,15 @@ public class ModelCaller {
             ChatModel chatModel, ModelCallScope scope, List<Message> messages) {
         Supplier<CallOutcome<String>> primary =
                 () -> chatOutcome(chatModel.call(new Prompt(messages, scopedOptions(chatModel, scope))));
-        Supplier<CallOutcome<String>> fallback = modelRouter
-                .chooseFallback()
-                .<Supplier<CallOutcome<String>>>map(model ->
-                        () -> chatOutcome(model.call(new Prompt(messages, scopedOptions(model, scope)))))
-                .orElse(null);
+        // 惰性解析：fallback bean 配错时只在主模型真的失败后才暴露，不能拖垮健康的主链路
+        Supplier<CallOutcome<String>> fallback = modelRouter.hasFallback()
+                ? () -> {
+                    ChatModel model = modelRouter
+                            .chooseFallback()
+                            .orElseThrow(() -> new IllegalStateException("fallback-model 已配置但 bean 未解析"));
+                    return chatOutcome(model.call(new Prompt(messages, scopedOptions(model, scope))));
+                }
+                : null;
         return callGuard.execute(CIRCUIT_GENERATION, primary, fallback);
     }
 

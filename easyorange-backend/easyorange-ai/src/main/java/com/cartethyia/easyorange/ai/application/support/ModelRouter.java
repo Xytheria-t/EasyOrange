@@ -47,6 +47,12 @@ public class ModelRouter {
         }
     }
 
+    /** 是否配置了备用模型 —— 只读配置不解析 bean，供调用方决定是否构造惰性 fallback。 */
+    public boolean hasFallback() {
+        String beanName = aiProperties.routing().fallbackModel();
+        return beanName != null && !beanName.isBlank();
+    }
+
     /** 主备切换的备用模型；未配置返回 empty（留空 = 不做主备，只走 stale / 降级文案）。 */
     public Optional<ChatModel> chooseFallback() {
         String beanName = aiProperties.routing().fallbackModel();

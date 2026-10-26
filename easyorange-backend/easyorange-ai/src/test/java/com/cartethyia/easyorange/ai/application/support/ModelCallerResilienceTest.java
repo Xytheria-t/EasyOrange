@@ -60,6 +60,7 @@ class ModelCallerResilienceTest {
                 "60",
                 "routing.fallback-model",
                 "fallbackChatModel");
+        lenient().when(modelRouter.hasFallback()).thenReturn(true);
         lenient().when(modelRouter.chooseFallback()).thenReturn(Optional.of(fallback));
         modelCaller = TestModelCaller.create(callLogPort, new InMemoryTokenBudgetStore(), properties, modelRouter);
     }
@@ -80,6 +81,19 @@ class ModelCallerResilienceTest {
 
         verify(primary, times(2)).call(any(Prompt.class));
         verify(fallback, times(3)).call(any(Prompt.class));
+    }
+
+    @Test
+    @DisplayName("fallback 配了但 bean 缺失：主模型健康时不受影响，不提前解析备用 bean")
+    void missingFallbackBean_doesNotBreakHealthyPrimary() {
+        var properties = PropertyBindings.bind(
+                AiProperties.class, "resilience.failure-threshold", "2", "routing.fallback-model", "missingChatModel");
+        lenient().when(modelRouter.chooseFallback()).thenThrow(new IllegalStateException("missing bean"));
+        var caller = TestModelCaller.create(callLogPort, new InMemoryTokenBudgetStore(), properties, modelRouter);
+        when(primary.call(any(Prompt.class))).thenReturn(textResponse("ok"));
+
+        assertThat(caller.callText(primary, ModelCallScope.CHAT, "system", "q")).isEqualTo("ok");
+        verify(modelRouter, never()).chooseFallback();
     }
 
     @Test
