@@ -1,9 +1,11 @@
 package com.cartethyia.easyorange.ai.adapter.outbound.llm;
 
+import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationFilter;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.observation.ChatModelObservationContext;
 import org.springframework.ai.observation.ObservabilityHelper;
@@ -28,6 +30,7 @@ public class ChatModelContentObservationFilter implements ObservationFilter {
     @Override
     public Observation.Context map(Observation.Context context) {
         if (context instanceof ChatModelObservationContext chat) {
+            addAttribution(chat);
             List<String> prompts = chat.getRequest().getInstructions().stream()
                     .map(Message::getText)
                     .filter(StringUtils::hasText)
@@ -43,6 +46,24 @@ public class ChatModelContentObservationFilter implements ObservationFilter {
             }
         }
         return context;
+    }
+
+    /** Langfuse 按 user / session 分组；MDC 由 ChatAppService 在入口写入，流式线程经 MdcTaskDecorator 继承。 */
+    private static void addAttribution(ChatModelObservationContext context) {
+        addLowCardinalityIfAbsent(context, "langfuse.user.id", AiMdcContext.userId());
+        addLowCardinalityIfAbsent(context, "langfuse.session.id", AiMdcContext.sessionId());
+    }
+
+    private static void addLowCardinalityIfAbsent(
+            ChatModelObservationContext context, String key, @Nullable String value) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        boolean alreadyPresent = context.getLowCardinalityKeyValues().stream()
+                .anyMatch(kv -> kv.getKey().equals(key));
+        if (!alreadyPresent) {
+            context.addLowCardinalityKeyValue(KeyValue.of(key, value));
+        }
     }
 
     /** filter 在观测 start 与 stop 各跑一次，同一 key 会重复写入；OTel span 属性按 map 语义后写覆盖前写、

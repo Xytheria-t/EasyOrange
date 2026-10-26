@@ -1,5 +1,6 @@
 package com.cartethyia.easyorange.ai.adapter.outbound.persistence;
 
+import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepTrace;
 import com.cartethyia.easyorange.ai.domain.port.ToolCallStepTracePort;
 import com.cartethyia.easyorange.common.idgen.IdGenerator;
@@ -38,9 +39,10 @@ public class ToolCallStepTraceRecorder implements ToolCallStepTracePort {
             jdbcTemplate.update(
                     INSERT_SQL,
                     idGenerator.generateId(),
-                    trace.traceId(),
+                    // 内核正常会传入同一个 OTel traceId；走兜底时仍保证与调用日志可关联
+                    trace.traceId() == null || trace.traceId().isBlank() ? fallbackTraceId() : trace.traceId(),
                     sessionId,
-                    trace.userId(),
+                    trace.userId() != null ? trace.userId() : AiMdcContext.userId(),
                     trace.stepIndex(),
                     trace.tool(),
                     truncate(trace.toolInput(), 512),
@@ -63,5 +65,13 @@ public class ToolCallStepTraceRecorder implements ToolCallStepTracePort {
             return value;
         }
         return value.substring(0, max);
+    }
+
+    /** 无 trace 上下文（单测 / 非 HTTP 入口）时补一个 32 位 id，列 NOT NULL 不允许空值。 */
+    private static String fallbackTraceId() {
+        String traceId = AiMdcContext.traceId();
+        return traceId != null && !traceId.isBlank()
+                ? traceId
+                : java.util.UUID.randomUUID().toString().replace("-", "");
     }
 }

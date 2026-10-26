@@ -1,5 +1,6 @@
 package com.cartethyia.easyorange.ai.adapter.outbound.persistence;
 
+import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
 import com.cartethyia.easyorange.ai.domain.port.ModelCallLogPort;
 import com.cartethyia.easyorange.common.idgen.IdGenerator;
 import lombok.RequiredArgsConstructor;
@@ -26,9 +27,9 @@ public class ModelCallLogRecorder implements ModelCallLogPort {
 
     private static final String INSERT_SQL = """
             INSERT INTO eo_ai_call_log
-                (id, scope, model, prompt_hash, response_text, latency_ms, token_input, token_output,
-                 cache_read_tokens, success, error_msg)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (id, scope, model, prompt_hash, response_text, trace_id, user_id, latency_ms, token_input,
+                 token_output, cache_read_tokens, success, error_msg)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private final JdbcTemplate jdbcTemplate;
@@ -55,6 +56,9 @@ public class ModelCallLogRecorder implements ModelCallLogPort {
                     model,
                     promptHash,
                     response,
+                    // trace / 用户归属是横切上下文：从 MDC 取，调用方不再为观测改业务签名
+                    AiMdcContext.traceId(),
+                    AiMdcContext.userId(),
                     latencyMs,
                     Math.max(tokenInput, 0),
                     Math.max(tokenOutput, 0),
