@@ -105,13 +105,22 @@ public class ModelCallRecorder {
         try {
             String scenario = scope.budgetScenario();
             Tokens tokens = Tokens.of(outcome.usage());
+            String userId = AiMdcContext.userId();
             if (tokens.total() > 0) {
-                budgetStore.recordUsage(scenario, tokens.input(), tokens.output());
+                if (userId == null) {
+                    budgetStore.recordUsage(scenario, tokens.input(), tokens.output());
+                } else {
+                    budgetStore.recordUsage(scenario, userId, tokens.input(), tokens.output());
+                }
                 return;
             }
             var configured = aiProperties.budget().resolve(scenario);
             if (configured != null) {
-                budgetStore.recordUsage(scenario, configured.maxTokensPerCall(), 0);
+                if (userId == null) {
+                    budgetStore.recordUsage(scenario, configured.maxTokensPerCall(), 0);
+                } else {
+                    budgetStore.recordUsage(scenario, userId, configured.maxTokensPerCall(), 0);
+                }
             }
         } catch (Exception e) {
             log.debug("action=ai_budget_record_failed, scenario={}, reason={}", scope.budgetScenario(), e.getMessage());

@@ -111,21 +111,46 @@ public class RedisTokenBudgetStore implements TokenBudgetStorePort {
     @Override
     @Nullable
     public TokenReservation tryReserve(String scenario, int amount, int dailyLimit) {
+        return tryReserve(scenario, null, amount, dailyLimit, 0);
+    }
+
+    @Override
+    @Nullable
+    public TokenReservation tryReserve(
+            String scenario, @Nullable String userId, int amount, int dailyLimit, int perUserLimit) {
         var redis = redisProvider.getIfAvailable();
         if (redis == null) {
             return TokenReservation.NOOP;
         }
+        var globalKey = todayKey(scenario);
+        var global = reserveKey(redis, globalKey, amount, dailyLimit);
+        if (global == null) {
+            return null;
+        }
+        if (userId == null || perUserLimit <= 0) {
+            return global;
+        }
+        var userKey = userKey(scenario, userId);
+        var user = reserveKey(redis, userKey, amount, perUserLimit);
+        if (user == null) {
+            global.release();
+            return null;
+        }
+        return () -> {
+            user.release();
+            global.release();
+        };
+    }
+
+    @Nullable
+    private TokenReservation reserveKey(StringRedisTemplate redis, String key, int amount, int dailyLimit) {
         try {
             Long granted = redis.execute(
-                    RESERVE_SCRIPT,
-                    List.of(todayKey(scenario)),
-                    String.valueOf(amount),
-                    String.valueOf(dailyLimit),
-                    TTL_SECONDS);
+                    RESERVE_SCRIPT, List.of(key), String.valueOf(amount), String.valueOf(dailyLimit), TTL_SECONDS);
             if (granted == null || granted < 0) {
                 return null;
             }
-            return () -> release(redis, todayKey(scenario), amount);
+            return () -> release(redis, key, amount);
         } catch (Exception e) {
             log.warn("Reserve token budget failed, this call proceeds as unused: {}", e.getMessage());
             failOpenCounters.get(FailOpenOp.RESERVE).increment();
@@ -145,12 +170,18 @@ public class RedisTokenBudgetStore implements TokenBudgetStorePort {
 
     @Override
     public Optional<TokenUsage> getTodayUsage(String scenario) {
+        return getTodayUsage(scenario, null);
+    }
+
+    @Override
+    public Optional<TokenUsage> getTodayUsage(String scenario, @Nullable String userId) {
         var redis = redisProvider.getIfAvailable();
         if (redis == null) {
             return Optional.empty();
         }
         try {
-            Map<Object, Object> counters = redis.opsForHash().entries(todayKey(scenario));
+            Map<Object, Object> counters =
+                    redis.opsForHash().entries(userId == null ? todayKey(scenario) : userKey(scenario, userId));
             if (counters.isEmpty()) {
                 return Optional.empty();
             }
@@ -168,14 +199,26 @@ public class RedisTokenBudgetStore implements TokenBudgetStorePort {
 
     @Override
     public void recordUsage(String scenario, int inputTokens, int outputTokens) {
+        recordUsage(scenario, null, inputTokens, outputTokens);
+    }
+
+    @Override
+    public void recordUsage(String scenario, @Nullable String userId, int inputTokens, int outputTokens) {
         var redis = redisProvider.getIfAvailable();
         if (redis == null || (inputTokens <= 0 && outputTokens <= 0)) {
             return;
         }
+        recordKey(redis, todayKey(scenario), inputTokens, outputTokens);
+        if (userId != null) {
+            recordKey(redis, userKey(scenario, userId), inputTokens, outputTokens);
+        }
+    }
+
+    private void recordKey(StringRedisTemplate redis, String key, int inputTokens, int outputTokens) {
         try {
             redis.execute(
                     RECORD_SCRIPT,
-                    List.of(todayKey(scenario)),
+                    List.of(key),
                     String.valueOf(inputTokens),
                     String.valueOf(outputTokens),
                     TTL_SECONDS);
@@ -187,6 +230,10 @@ public class RedisTokenBudgetStore implements TokenBudgetStorePort {
 
     private static String todayKey(String scenario) {
         return KEY_PREFIX + scenario + ":" + LocalDate.now();
+    }
+
+    private static String userKey(String scenario, String userId) {
+        return KEY_PREFIX + scenario + ":user:" + userId + ":" + LocalDate.now();
     }
 
     private static int parseInt(Object raw) {

@@ -116,8 +116,8 @@ class ChatAppServiceTest {
         lenient()
                 .when(toolCallLoop.run(any(Input.class)))
                 .thenReturn(new Result(List.of(), List.of(), List.of(), ToolLoopOutcome.FINISHED, 1, List.of()));
-        // 流式入口先原子预留；预算超限用例会显式覆盖为 null
-        lenient().when(budgetGuard.tryReserve()).thenReturn(TokenBudgetStorePort.TokenReservation.NOOP);
+        // 缓存未命中才原子预留；预算超限用例会显式覆盖为 null
+        lenient().when(budgetGuard.tryReserve(anyString())).thenReturn(TokenBudgetStorePort.TokenReservation.NOOP);
     }
 
     @Test
@@ -313,6 +313,20 @@ class ChatAppServiceTest {
         verify(modelCaller, never()).callText(any(), any(), anyList());
         verify(toolCallLoop, never()).run(any());
         verify(semanticCache, never()).store(any(), any(), anyString(), anyList(), any());
+    }
+
+    @Test
+    @DisplayName("预算耗尽时缓存命中仍可服务 —— 命中不产生供应商生成费用，不该被预算闸门挡住")
+    void answer_cacheHitServedEvenWhenBudgetExhausted() {
+        ChatAnswer cached = new ChatAnswer("缓存回答", List.of(), "sess-1", false);
+        when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
+        when(semanticCache.lookUp(any(), any(), anyString(), anyList(), any())).thenReturn(Optional.of(cached));
+
+        ChatAnswer answer = chatService.answer(new ChatRequest("怎么退款？", "sess-1", false), AUTH_USER.userId());
+
+        assertThat(answer).isEqualTo(cached);
+        // 缓存探查在预算预留之前：即便预算已耗尽（mock 默认返回 null），这次请求也不会触碰预算闸门
+        verify(budgetGuard, never()).tryReserve(anyString());
     }
 
     @Test
@@ -610,7 +624,7 @@ class ChatAppServiceTest {
     @Test
     @DisplayName("流式回答 -> 预算超限（预留失败）走 onError 降级")
     void stream_budgetExceeded() {
-        when(budgetGuard.tryReserve()).thenReturn(null);
+        when(budgetGuard.tryReserve(anyString())).thenReturn(null);
 
         AtomicReference<String> error = new AtomicReference<>();
         chatService.streamAnswer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId(), new ChatStreamHandler() {

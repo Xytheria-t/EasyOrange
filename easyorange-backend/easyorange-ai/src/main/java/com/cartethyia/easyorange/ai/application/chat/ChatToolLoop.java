@@ -136,7 +136,7 @@ public class ChatToolLoop {
                 toolCallbacks(tools, input),
                 aiProperties.toolLoop().maxRounds(),
                 roundDecider(),
-                budgetGuard::exhausted,
+                () -> budgetGuard.exhausted(attributedUserId(input)),
                 () -> fallbackSearch(input, tools),
                 input.sessionId(),
                 attributedUserId(input),

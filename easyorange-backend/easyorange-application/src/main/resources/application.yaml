@@ -460,15 +460,24 @@ easyorange:
         chat:              # AI 对话 — 工具决策 + 生成（流式/非流式），~1500 token/call
           max-tokens-per-call: 1500
           daily-token-limit: 300000
+          # 单用户日限：防一个用户吃穿整个场景预算后所有用户一起被拒；0 = 不限额
+          daily-token-limit-per-user: 50000
         knowledge:         # 知识库检索与摄入 — 仅 embedding（无生成）
           max-tokens-per-call: 500
           daily-token-limit: 200000
     routing:               # 模型路由 — 模型角色 → 模型 bean 名（接入新模型只需改配置）
       default-model: chatModel
+      # 主模型熔断 / 持续失败时的备用 bean 名（OpenAI 兼容 ChatModel）；留空 = 不做主备切换
+      fallback-model: ${AI_TEXT_FALLBACK_BEAN:}
       roles:
         decision: decisionChatModel  # 工具决策（多步工具循环）— 快模型，只选工具不写答案
         vision: visionChatModel   # 图片分析（智能上架）— 视觉模型 Qwen-VL
         judge: judgeChatModel     # LLM-as-Judge 评审 — 独立评审模型（家族异于生成模型，消自评偏差）
+    resilience:            # 供应商熔断 — 连续失败阈值 / 打开时长 / 半开探测数
+      enabled: true
+      failure-threshold: 5
+      open-seconds: 30
+      half-open-probes: 1
     semantic-cache:        # 语义缓存 — 相似问题复用历史回答（成本优化）
       enabled: true
       similarity-threshold: 0.92

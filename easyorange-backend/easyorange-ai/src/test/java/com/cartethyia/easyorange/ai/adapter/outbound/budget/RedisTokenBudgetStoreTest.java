@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +29,8 @@ import org.springframework.data.redis.core.script.RedisScript;
 class RedisTokenBudgetStoreTest {
 
     private static final String CHAT_KEY = RedisTokenBudgetStore.KEY_PREFIX + "chat:" + LocalDate.now();
+
+    private static final String USER_KEY = RedisTokenBudgetStore.KEY_PREFIX + "chat:user:u1:" + LocalDate.now();
 
     @Mock
     private StringRedisTemplate redis;
@@ -114,6 +117,19 @@ class RedisTokenBudgetStoreTest {
                 .thenReturn(-1L);
 
         assertThat(store.tryReserve("chat", 1500, 300_000)).isNull();
+    }
+
+    @Test
+    @DisplayName("用户限拒绝 -> 回滚全局预留（全局 key 两次脚本：预留 + 释放）")
+    void tryReserve_userQuotaDenied_releasesGlobal() {
+        when(redisProvider.getIfAvailable()).thenReturn(redis);
+        when(redis.execute(any(RedisScript.class), anyList(), any(Object[].class)))
+                .thenReturn(1500L, -1L, 0L);
+
+        assertThat(store.tryReserve("chat", "u1", 1500, 300_000, 1000)).isNull();
+
+        verify(redis).execute(any(RedisScript.class), eq(List.of(USER_KEY)), any(Object[].class));
+        verify(redis, times(2)).execute(any(RedisScript.class), eq(List.of(CHAT_KEY)), any(Object[].class));
     }
 
     @Test

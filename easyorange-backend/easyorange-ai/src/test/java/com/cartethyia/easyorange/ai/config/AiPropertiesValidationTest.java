@@ -46,8 +46,8 @@ class AiPropertiesValidationTest {
     void bothFallbackPathsProduceValidInstances() {
         assertThat(VALIDATOR.validate(PropertyBindings.bind(AiProperties.class)))
                 .isEmpty();
-        assertThat(VALIDATOR.validate(
-                        new AiProperties(null, null, null, null, null, null, null, null, null, null, null, null, null)))
+        assertThat(VALIDATOR.validate(new AiProperties(
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null)))
                 .isEmpty();
     }
 
@@ -57,7 +57,7 @@ class AiPropertiesValidationTest {
         var chat = new AiProperties.Chat(24, 6, 2000, 200);
         var stream = new AiProperties.Stream(120000);
         assertThatThrownBy(() -> new AiProperties(
-                        null, null, null, null, null, null, null, null, null, null, chat, stream, null))
+                        null, null, null, null, null, null, null, null, null, null, chat, stream, null, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("stream.timeout-ms");
     }

@@ -1,5 +1,6 @@
 package com.cartethyia.easyorange.ai.application.toolcall;
 
+import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
 import com.cartethyia.easyorange.ai.application.support.FailureText;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepTrace;
@@ -8,6 +9,8 @@ import com.cartethyia.easyorange.ai.domain.model.ToolLoopOutcomeView;
 import com.cartethyia.easyorange.ai.domain.port.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.domain.port.ToolCallStepTracePort;
 import com.cartethyia.easyorange.common.idgen.IdGenerator;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +43,7 @@ public class ToolLoopKernel {
 
     private final ToolCallStepTracePort tracePort;
     private final IdGenerator idGenerator;
+    private final ObservationRegistry observationRegistry;
 
     /**
      * 一次循环的规格 —— 两条链路的差异全在这里注入（含每轮的决策函数），内核不认识业务语义。
@@ -92,7 +96,11 @@ public class ToolLoopKernel {
 
     /** 主循环 —— 四条出口都在这里：预算尽 / 决策失败 / 模型收敛（finish）/ 轮数用尽。 */
     private Result executeLoop(Spec spec) {
-        String traceId = idGenerator.generateId();
+        // 与调用日志 / Langfuse 同一条 trace：优先取当前 OTel 上下文，纯单测无 span 时才补一个 id
+        String traceId = AiMdcContext.traceId();
+        if (traceId == null || traceId.isBlank()) {
+            traceId = idGenerator.generateId();
+        }
         var dispatcher = ToolDispatcher.of(spec.toolCallbacks());
         var transcript = new ToolLoopTranscript(spec.systemPrompt(), spec.firstUserMessage());
         var toolPath = new ArrayList<String>();
@@ -168,15 +176,38 @@ public class ToolLoopKernel {
         return new RoundResult(stepIndex, toolPath, false);
     }
 
-    /** 执行单个工具：计时、记工具指标、落一步 trace 与 SSE。 */
+    /** 执行单个工具：计时、记工具指标、落一步 trace 与 SSE；同时开一个工具 span，让 Langfuse 里能看到「决策 → 工具 → 生成」的完整层级。 */
     private DispatchResult executeOneTool(
             Spec spec, String traceId, int stepIndex, ToolDispatcher dispatcher, ToolCallStep step) {
+        var observation = Observation.createNotStarted("ai.tool.call", observationRegistry)
+                .lowCardinalityKeyValue("tool", step.tool())
+                .lowCardinalityKeyValue("langfuse.observation.type", "tool");
+        addAttribution(observation);
         long start = System.nanoTime();
-        DispatchResult result = dispatcher.dispatch(step);
+        DispatchResult result;
+        try (var scope = observation.start().openScope()) {
+            result = dispatcher.dispatch(step);
+            observation.lowCardinalityKeyValue("outcome", result.succeeded() ? "success" : "error");
+        } finally {
+            // start() 返回的 Observation 与 openScope 的宿主是同一个实例，异常路径也要 stop
+            observation.stop();
+        }
         long latencyMs = (System.nanoTime() - start) / 1_000_000;
         spec.listener().recordTool(step.tool(), latencyMs);
         recordToolStep(spec, traceId, stepIndex, step, result, latencyMs);
         return result;
+    }
+
+    /** 把 MDC 里的用户 / 会话归属挂到工具 span 上 —— Langfuse 按这两个键分组，没有就退化为无名 trace。 */
+    private static void addAttribution(Observation observation) {
+        String userId = AiMdcContext.userId();
+        if (userId != null) {
+            observation.lowCardinalityKeyValue("langfuse.user.id", userId);
+        }
+        String sessionId = AiMdcContext.sessionId();
+        if (sessionId != null) {
+            observation.lowCardinalityKeyValue("langfuse.session.id", sessionId);
+        }
     }
 
     /** 落一步工具步 trace 并推 SSE step 事件 —— 前端步骤可视化与「工具步数 / 步级延迟 p95」口径的唯一来源；

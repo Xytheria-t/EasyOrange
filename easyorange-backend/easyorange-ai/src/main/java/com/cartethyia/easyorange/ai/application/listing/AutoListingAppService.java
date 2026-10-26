@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.application.listing;
 
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
+import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
 import com.cartethyia.easyorange.ai.application.support.ModelCaller;
 import com.cartethyia.easyorange.ai.application.support.ModelRouter;
 import com.cartethyia.easyorange.ai.application.support.TokenBudgetGuard;
@@ -78,6 +79,13 @@ public class AutoListingAppService {
     @TokenBudget(scenario = "auto_listing", maxTokensPerCall = 3000, dailyTokenLimit = 500_000)
     public AutoListingResult generateListing(
             List<String> imageUrls, @Nullable String attributedUserId, @Nullable ChatStreamHandler handler) {
+        try (var ignored = AiMdcContext.open(attributedUserId, null)) {
+            return generateListingInContext(imageUrls, attributedUserId, handler);
+        }
+    }
+
+    private AutoListingResult generateListingInContext(
+            List<String> imageUrls, @Nullable String attributedUserId, @Nullable ChatStreamHandler handler) {
         // 模板缺失是部署期配置错误，require 在最前：静默报「AI 暂时不可用」会藏起「prompt 没打进包」
         String cluePrompt = promptRegistry.require(CLUE_PROMPT);
         String generatorPrompt = promptRegistry.require(GENERATOR_PROMPT);
@@ -113,24 +121,26 @@ public class AutoListingAppService {
             @Nullable String sessionId,
             @Nullable String attributedUserId,
             @Nullable ChatStreamHandler handler) {
-        ListingTools tools = toolsFactory.create();
-        var spec = new ToolLoopKernel.Spec(
-                promptRegistry.require("auto_listing_tool_system"),
-                ListingPromptAssembler.firstDecisionMessage(clues, sellerNote, availableCategories()),
-                List.of(ToolCallbacks.from(tools)),
-                aiProperties.toolLoop().maxRounds(),
-                roundDecider(),
-                this::listingBudgetExhausted,
-                // 决策失败不补检索：发布链路的失败态就是「行情缺失 → price 置 null 留卖家」，
-                // 强塞一次猜测关键词的检索只会给生成喂噪声
-                () -> {},
-                sessionId,
-                attributedUserId,
-                handler,
-                metrics);
-        ToolLoopKernel.Result result = loopKernel.run(spec);
-        return new ListingLoopResult(
-                tools.knowledgeHits(), tools.productHits(), result.outcome(), result.rounds(), result.toolPath());
+        try (var ignored = AiMdcContext.open(attributedUserId, sessionId)) {
+            ListingTools tools = toolsFactory.create();
+            var spec = new ToolLoopKernel.Spec(
+                    promptRegistry.require("auto_listing_tool_system"),
+                    ListingPromptAssembler.firstDecisionMessage(clues, sellerNote, availableCategories()),
+                    List.of(ToolCallbacks.from(tools)),
+                    aiProperties.toolLoop().maxRounds(),
+                    roundDecider(),
+                    this::listingBudgetExhausted,
+                    // 决策失败不补检索：发布链路的失败态就是「行情缺失 → price 置 null 留卖家」，
+                    // 强塞一次猜测关键词的检索只会给生成喂噪声
+                    () -> {},
+                    sessionId,
+                    attributedUserId,
+                    handler,
+                    metrics);
+            ToolLoopKernel.Result result = loopKernel.run(spec);
+            return new ListingLoopResult(
+                    tools.knowledgeHits(), tools.productHits(), result.outcome(), result.rounds(), result.toolPath());
+        }
     }
 
     /** 视觉预识别 — 循环前的一次多模态调用，产出决策轮线索；识别不出即显式失败，不给半张表。 */

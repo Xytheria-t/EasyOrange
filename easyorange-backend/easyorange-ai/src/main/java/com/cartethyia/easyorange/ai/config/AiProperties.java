@@ -36,7 +36,8 @@ public record AiProperties(
         @Valid ToolLoop toolLoop,
         @Valid Chat chat,
         Stream stream,
-        @Valid Listing listing) {
+        @Valid Listing listing,
+        @Valid Resilience resilience) {
 
     public AiProperties {
         // 属性源整段缺失时的兜底 —— 数值须与 application.yaml 保持同步
@@ -63,7 +64,7 @@ public record AiProperties(
             budget = new Budget(true, Map.of());
         }
         if (routing == null) {
-            routing = new Routing("chatModel", Map.of());
+            routing = new Routing("chatModel", Map.of(), "");
         }
         if (semanticCache == null) {
             semanticCache = new SemanticCache(true, 0.92, 200, 24);
@@ -79,6 +80,9 @@ public record AiProperties(
         }
         if (listing == null) {
             listing = new Listing(List.of(), 10000);
+        }
+        if (resilience == null) {
+            resilience = new Resilience(true, 5, 30, 1);
         }
         // 流预算必须盖过会话锁等待：等待发生在流内且期间无事件可发，预算小于等待等于注定超时
         if (stream.timeoutMs() <= chat.sessionLockWaitSeconds() * 1000L) {
@@ -147,21 +151,31 @@ public record AiProperties(
          * 单场景上限 —— 0 的语义是「关」不是「耗尽」：{@code dailyTokenLimit <= 0} 表示不限日，
          * {@code maxTokensPerCall = 0} 表示不设供应商侧 max_tokens；判定式单点在
          * {@link com.cartethyia.easyorange.ai.domain.model.TokenBudgetPolicy#exhausted}。
+         *
+         * @param dailyTokenLimitPerUser 单用户日限（0 = 不限额）；与全局日限同时判，防单个用户吃穿场景预算
          */
         public record ScenarioBudget(
                 @DefaultValue("2000") int maxTokensPerCall,
-                @DefaultValue("500000") int dailyTokenLimit) {}
+                @DefaultValue("500000") int dailyTokenLimit,
+                @DefaultValue("0") int dailyTokenLimitPerUser) {}
     }
 
     /**
      * 模型路由配置 — 键为模型角色名（常量定义见
      * {@link com.cartethyia.easyorange.ai.application.support.ModelRouter}），值为 Spring bean 名；未配置的角色回退
      * {@code defaultModel}，换模型只改配置代码零改动，judge 指向独立评审模型即可消除自评偏差。
+     *
+     * @param fallbackModel 主模型熔断 / 持续失败时的备用 bean 名（留空 = 不启用主备切换）；只对生成链路生效，
+     *     Judge 与决策不换模型，避免「评审员/路由器被悄悄替换」
      */
-    public record Routing(@DefaultValue("chatModel") String defaultModel, Map<String, String> roles) {
+    public record Routing(
+            @DefaultValue("chatModel") String defaultModel,
+            Map<String, String> roles,
+            @DefaultValue("") String fallbackModel) {
 
         public Routing {
             roles = Map.copyOf(roles == null ? Map.of() : roles);
+            fallbackModel = fallbackModel == null ? "" : fallbackModel;
         }
     }
 
@@ -231,4 +245,16 @@ public record AiProperties(
             allowedImageHosts = allowedImageHosts == null ? List.of() : List.copyOf(allowedImageHosts);
         }
     }
+
+    /**
+     * 模型调用熔断 — 供应商故障时快速失败，不再让每个请求打满超时；半开探测恢复。
+     * <p>
+     * 只统计供应商侧失败（超时 / 5xx / 连接异常），业务异常不计入；阈值是连续失败数而非滑动窗口
+     * （ponytail: 连续失败阈值，流量上来后要更细的失败率窗口再换）。
+     */
+    public record Resilience(
+            @DefaultValue("true") boolean enabled,
+            @Min(1) @DefaultValue("5") int failureThreshold,
+            @Min(1) @DefaultValue("30") int openSeconds,
+            @Min(1) @DefaultValue("1") int halfOpenProbes) {}
 }

@@ -35,6 +35,7 @@ import com.cartethyia.easyorange.ai.testsupport.TestPromptRegistry;
 import com.cartethyia.easyorange.common.exception.BusinessException;
 import com.cartethyia.easyorange.common.idgen.IdGenerator;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -111,13 +112,16 @@ class AutoListingAppServiceTest {
                 TestModelCaller.create(modelRouter),
                 categoryCatalogPort,
                 visionImageLoader,
-                new ToolLoopKernel(mock(ToolCallStepTracePort.class), stubIdGenerator()),
+                new ToolLoopKernel(mock(ToolCallStepTracePort.class), stubIdGenerator(), ObservationRegistry.NOOP),
                 new ListingToolsFactory(
                         mock(KnowledgeRetrievalAppService.class),
                         mock(ProductRetrievalAppService.class),
                         categoryCatalogPort),
                 new ToolCallDecider(TestModelCaller.create(modelRouter), new ObjectMapper()),
-                new TokenBudgetGuard(mock(TokenBudgetStorePort.class), PropertyBindings.bind(AiProperties.class)),
+                new TokenBudgetGuard(
+                        mock(TokenBudgetStorePort.class),
+                        PropertyBindings.bind(AiProperties.class),
+                        new SimpleMeterRegistry()),
                 PropertyBindings.bind(AiProperties.class),
                 new ListingLoopMetrics(new SimpleMeterRegistry()));
     }

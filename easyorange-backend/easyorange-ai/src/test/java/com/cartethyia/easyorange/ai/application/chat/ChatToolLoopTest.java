@@ -45,6 +45,7 @@ import com.cartethyia.easyorange.ai.testsupport.PropertyBindings;
 import com.cartethyia.easyorange.ai.testsupport.TestPromptRegistry;
 import com.cartethyia.easyorange.common.idgen.IdGenerator;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -108,7 +109,7 @@ class ToolCallLoopTest {
         aiProperties = PropertyBindings.bind(AiProperties.class);
         meterRegistry = new SimpleMeterRegistry();
         // 真实 guard：判定读同一个 budgetStore 桩，预算降级用例不用额外改写
-        budgetGuard = new ChatBudgetGuard(new TokenBudgetGuard(budgetStore, aiProperties));
+        budgetGuard = new ChatBudgetGuard(new TokenBudgetGuard(budgetStore, aiProperties, meterRegistry));
         toolCallLoop = newToolCallLoop();
         lenient().when(idGenerator.generateId()).thenReturn("trace-1");
         lenient().when(budgetStore.getTodayUsage("chat")).thenReturn(Optional.empty());
@@ -982,7 +983,7 @@ class ToolCallLoopTest {
                 new ChatToolsFactory(
                         retrievalService, productRetrievalService, productDetailPort, preferenceRepository),
                 new ToolCallDecider(modelCaller, new ObjectMapper()),
-                new ToolLoopKernel(tracePort, idGenerator),
+                new ToolLoopKernel(tracePort, idGenerator, ObservationRegistry.NOOP),
                 budgetGuard,
                 aiProperties,
                 new ChatLoopMetrics(meterRegistry));

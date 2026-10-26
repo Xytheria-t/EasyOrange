@@ -10,6 +10,7 @@ import com.cartethyia.easyorange.ai.domain.annotation.TokenBudget;
 import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.exception.TokenBudgetExceededException;
 import com.cartethyia.easyorange.ai.testsupport.PropertyBindings;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,7 +34,7 @@ class TokenBudgetAspectTest {
     void setUp() {
         store = new InMemoryTokenBudgetStore();
         aiProperties = PropertyBindings.bind(AiProperties.class);
-        aspect = new TokenBudgetAspect(new TokenBudgetGuard(store, aiProperties));
+        aspect = new TokenBudgetAspect(new TokenBudgetGuard(store, aiProperties, new SimpleMeterRegistry()));
     }
 
     @Test
@@ -154,7 +155,7 @@ class TokenBudgetAspectTest {
                 "50",
                 "budget.scenarios.pricing.daily-token-limit",
                 "200");
-        aspect = new TokenBudgetAspect(new TokenBudgetGuard(store, aiProperties));
+        aspect = new TokenBudgetAspect(new TokenBudgetGuard(store, aiProperties, new SimpleMeterRegistry()));
 
         // 注解 mock 只提供 scenario()，限值应走配置覆盖
         var annotation = mock(TokenBudget.class);

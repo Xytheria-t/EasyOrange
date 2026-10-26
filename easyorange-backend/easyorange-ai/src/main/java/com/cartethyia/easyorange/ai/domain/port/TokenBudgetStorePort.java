@@ -41,4 +41,24 @@ public interface TokenBudgetStorePort {
 
     /** 记录指定场景的 token 用量（累加到今日统计）。 */
     void recordUsage(String scenario, int inputTokens, int outputTokens);
+
+    /**
+     * 带用户归属的原子预留 — 全局日限与单用户日限同时判。{@code userId} 为空或 {@code perUserLimit <= 0}
+     * 时等价于 {@link #tryReserve(String, int, int)}。默认实现忽略用户维度，供只关心全局的测试桩/旧实现复用；
+     * 两版真实存储都覆盖它。
+     */
+    default @Nullable TokenReservation tryReserve(
+            String scenario, @Nullable String userId, int amount, int dailyLimit, int perUserLimit) {
+        return tryReserve(scenario, amount, dailyLimit);
+    }
+
+    /** 带用户归属的用量快照；{@code userId} 为空时返回全局用量。 */
+    default Optional<TokenUsage> getTodayUsage(String scenario, @Nullable String userId) {
+        return getTodayUsage(scenario);
+    }
+
+    /** 带用户归属的记账 — 全局与用户两个桶同时累加；{@code userId} 为空时等价于全局记账。 */
+    default void recordUsage(String scenario, @Nullable String userId, int inputTokens, int outputTokens) {
+        recordUsage(scenario, inputTokens, outputTokens);
+    }
 }

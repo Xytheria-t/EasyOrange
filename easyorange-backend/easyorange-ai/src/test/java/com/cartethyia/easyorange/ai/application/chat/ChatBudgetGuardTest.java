@@ -1,14 +1,14 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.cartethyia.easyorange.ai.application.dto.ChatRequest;
 import com.cartethyia.easyorange.ai.application.support.TokenBudgetGuard;
 import com.cartethyia.easyorange.ai.config.AiProperties;
-import com.cartethyia.easyorange.ai.domain.annotation.TokenBudget;
 import com.cartethyia.easyorange.ai.domain.port.TokenBudgetStorePort;
 import com.cartethyia.easyorange.ai.testsupport.PropertyBindings;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,14 +23,23 @@ class ChatBudgetGuardTest {
     @Mock
     private TokenBudgetStorePort budgetStore;
 
+    private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+
     @Test
     @DisplayName("used + maxPerCall 越过日限即 true，未越即 false（循环中途只读检查与预留共用同一判据）")
     void exhausted_acrossDailyLimit() {
         when(budgetStore.getTodayUsage("chat")).thenReturn(Optional.of(usage(299_000)));
-        assertThat(guard(PropertyBindings.bind(AiProperties.class)).exhausted()).isTrue();
+        var guard = guard(PropertyBindings.bind(AiProperties.class));
+        assertThat(guard.exhausted()).isTrue();
+        assertThat(meterRegistry
+                        .get("easyorange.ai.budget.utilization")
+                        .tag("scenario", "chat")
+                        .gauge()
+                        .value())
+                .isEqualTo(99.0);
 
         when(budgetStore.getTodayUsage("chat")).thenReturn(Optional.of(usage(1000)));
-        assertThat(guard(PropertyBindings.bind(AiProperties.class)).exhausted()).isFalse();
+        assertThat(guard.exhausted()).isFalse();
     }
 
     @Test
@@ -91,22 +100,50 @@ class ChatBudgetGuardTest {
         assertThat(guard(properties).tryReserve()).isNotNull();
     }
 
-    /** 兜底常量与注解默认值分属「手动预检」与「AOP 切面」两条路径，反射钉住 —— 改一边不改另一边直接红。 */
     @Test
-    @DisplayName("兜底常量 == @TokenBudget(scenario=chat) 注解默认值（改一边必须改另一边）")
-    void fallbackMatchesAnnotationContract() throws NoSuchMethodException {
-        TokenBudget limits = ChatAppService.class
-                .getDeclaredMethod("answer", ChatRequest.class, String.class)
-                .getAnnotation(TokenBudget.class);
+    @DisplayName("带用户顺序留 -> 全局与用户限一起下发；拒绝时记 rejected 计数")
+    void tryReserve_withUser_usesBothLimitsAndCountsRejection() {
+        var properties = PropertyBindings.bind(
+                AiProperties.class,
+                "budget.scenarios.chat.max-tokens-per-call",
+                "1500",
+                "budget.scenarios.chat.daily-token-limit",
+                "300000",
+                "budget.scenarios.chat.daily-token-limit-per-user",
+                "1000");
+        when(budgetStore.tryReserve("chat", "user-1", 1500, 300_000, 1000))
+                .thenReturn(TokenBudgetStorePort.TokenReservation.NOOP)
+                .thenReturn(null);
 
-        assertThat(limits).isNotNull();
-        assertThat(limits.scenario()).isEqualTo("chat");
-        assertThat(ChatBudgetGuard.DEFAULT_MAX_TOKENS_PER_CALL).isEqualTo(limits.maxTokensPerCall());
-        assertThat(ChatBudgetGuard.DEFAULT_DAILY_LIMIT).isEqualTo(limits.dailyTokenLimit());
+        assertThat(guard(properties).tryReserve("user-1")).isNotNull();
+        assertThat(guard(properties).tryReserve("user-1")).isNull();
+        verify(budgetStore, org.mockito.Mockito.times(2)).tryReserve("chat", "user-1", 1500, 300_000, 1000);
+        assertThat(meterRegistry
+                        .counter("easyorange.ai.budget.rejected", "scenario", "chat")
+                        .count())
+                .isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("评估跑批（machine）不占用户配额 —— 只走全局日限")
+    void tryReserve_machineSubject_usesGlobalOnly() {
+        var properties = PropertyBindings.bind(
+                AiProperties.class,
+                "budget.scenarios.chat.max-tokens-per-call",
+                "1500",
+                "budget.scenarios.chat.daily-token-limit",
+                "300000",
+                "budget.scenarios.chat.daily-token-limit-per-user",
+                "1000");
+        when(budgetStore.tryReserve("chat", 1500, 300_000)).thenReturn(TokenBudgetStorePort.TokenReservation.NOOP);
+
+        assertThat(guard(properties).tryReserve(ChatToolLoop.MACHINE_SUBJECT)).isNotNull();
+
+        verify(budgetStore).tryReserve("chat", 1500, 300_000);
     }
 
     private ChatBudgetGuard guard(AiProperties properties) {
-        return new ChatBudgetGuard(new TokenBudgetGuard(budgetStore, properties));
+        return new ChatBudgetGuard(new TokenBudgetGuard(budgetStore, properties, meterRegistry));
     }
 
     private TokenBudgetStorePort.TokenUsage usage(int total) {

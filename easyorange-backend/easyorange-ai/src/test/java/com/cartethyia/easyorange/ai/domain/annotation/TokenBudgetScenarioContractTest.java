@@ -3,7 +3,6 @@ package com.cartethyia.easyorange.ai.domain.annotation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.cartethyia.easyorange.ai.adapter.outbound.QueryEmbeddingAdapter;
-import com.cartethyia.easyorange.ai.application.chat.ChatAppService;
 import com.cartethyia.easyorange.ai.application.listing.AutoListingAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
@@ -25,12 +24,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 @DisplayName("@TokenBudget 场景契约（注解字面量 == ModelCallScope 场景键）-> 测试")
 class TokenBudgetScenarioContractTest {
 
-    /** 全部带 {@code @TokenBudget} 的类 —— 新增带预算的调用点必须登记进来，否则本测试失去覆盖面。 */
-    private static final List<Class<?>> BUDGETED_CLASSES = List.of(
-            ChatAppService.class,
-            AutoListingAppService.class,
-            QueryEmbeddingAdapter.class,
-            KnowledgeRetrievalAppService.class);
+    /** 全部带 {@code @TokenBudget} 的类 —— 新增带预算的调用点必须登记进来，否则本测试失去覆盖面。
+     *  ChatAppService 走手动预留（缓存命中不占预算，切面在方法体前拦不住），不在注解清单内。 */
+    private static final List<Class<?>> BUDGETED_CLASSES =
+            List.of(AutoListingAppService.class, QueryEmbeddingAdapter.class, KnowledgeRetrievalAppService.class);
 
     static List<Arguments> budgetedMethods() {
         return BUDGETED_CLASSES.stream()

@@ -3,12 +3,13 @@ package com.cartethyia.easyorange.ai.application.chat;
 import com.cartethyia.easyorange.ai.application.cache.SemanticCacheMetrics;
 import com.cartethyia.easyorange.ai.application.dto.ChatAnswer;
 import com.cartethyia.easyorange.ai.application.dto.ChatRequest;
+import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
 import com.cartethyia.easyorange.ai.application.support.ModelCaller;
 import com.cartethyia.easyorange.ai.config.AiProperties;
-import com.cartethyia.easyorange.ai.domain.annotation.TokenBudget;
 import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
+import com.cartethyia.easyorange.ai.domain.exception.TokenBudgetExceededException;
 import com.cartethyia.easyorange.ai.domain.model.ChatSource;
 import com.cartethyia.easyorange.ai.domain.model.ChatTurn;
 import com.cartethyia.easyorange.ai.domain.model.UserPreference;
@@ -140,7 +141,6 @@ public class ChatAppService {
      * 语义缓存在 {@code forceFresh} 下读写都跳过，stale 缓存随每次成功回答无条件刷新 —— forceFresh 只绕语义缓存，故障时
      * 仍拿得到旧回答。身份由入站适配层显式传入（见 {@link #streamAnswer}）。
      */
-    @TokenBudget(scenario = "chat", maxTokensPerCall = 1500, dailyTokenLimit = 300_000)
     public ChatAnswer answer(ChatRequest request, String userId) {
         return answer(request, userId, null);
     }
@@ -149,20 +149,35 @@ public class ChatAppService {
      * RAG 有效性对照的「无检索来源」臂 — {@code allowedTools} 只挂 finish：模型拿不到任何检索工具的 schema，只能凭自身
      * 知识作答。装配点与生产路径同一条（同一方法、同一 prompt、同一 Judge），唯一变量是工具面，两臂差分可归因到检索来源本身。
      */
-    @TokenBudget(scenario = "chat", maxTokensPerCall = 1500, dailyTokenLimit = 300_000)
     public ChatAnswer answer(ChatRequest request, String userId, @Nullable Set<String> allowedTools) {
         if (!StringUtils.hasText(request.question())) {
             return new ChatAnswer(EMPTY_QUESTION_TEXT, List.of(), request.sessionId(), false);
         }
+        // 归属进 MDC：调用日志 / 工具 trace / Langfuse span 属性都从这一处读取，业务签名不被观测字段污染
+        try (var ignored = AiMdcContext.open(userId, request.sessionId())) {
+            return answerInContext(request, userId, allowedTools);
+        }
+    }
+
+    private ChatAnswer answerInContext(ChatRequest request, String userId, @Nullable Set<String> allowedTools) {
         try {
             SemanticCacheProbe probe = probeSemanticCache(request, userId);
             if (probe.hit() != null) {
                 return probe.hit().withSessionId(request.sessionId());
             }
-            ChatAnswer answer = answerWithSessionLock(request, userId, null, allowedTools);
-            storeInSemanticCache(request, userId, probe, answer);
-            staleCache.put(staleKey(userId, request.question()), answer);
-            return answer;
+            // 缓存之后才预留：预算耗尽时缓存命中仍然可服务 —— 命中不产生供应商生成费用，不该被预算闸门挡住
+            var reservation = budgetGuard.tryReserve(userId);
+            if (reservation == null) {
+                throw new TokenBudgetExceededException();
+            }
+            try {
+                ChatAnswer answer = answerWithSessionLock(request, userId, null, allowedTools);
+                storeInSemanticCache(request, userId, probe, answer);
+                staleCache.put(staleKey(userId, request.question()), answer);
+                return answer;
+            } finally {
+                reservation.release();
+            }
         } catch (LockAcquisitionException e) {
             recordSessionBusy(request.sessionId());
             return new ChatAnswer(SESSION_BUSY_TEXT, List.of(), request.sessionId(), false);
@@ -189,7 +204,8 @@ public class ChatAppService {
      * 的共享状态。供应商故障的 stale 兜底也与非流式同口径 —— 有旧回答按固定块回放（标 degraded），无才 unavailable 文案。
      * <p>
      * 身份必须由调用方显式传入而非在这里读安全上下文：流式跑在 Controller 提交的另一线程上，{@code
-     * SecurityContextHolder} 的 ThreadLocal 不会跟过去，读恒为空 —— 长期偏好不加载、偏好写不进库、trace 的 userId 为空。
+     * SecurityContextHolder} 的 ThreadLocal 不会跟过去，读恒为空 —— 长期偏好不加载、偏好写不进库；
+     * 传进来的 userId 随后经 {@link AiMdcContext} 进 MDC，Langfuse span 与调用日志才有归属。
      * 流末帧用量由 {@link ModelCaller} 记账（本入口只做预留，真实记账按供应商回报）。
      */
     public void streamAnswer(ChatRequest request, String userId, ChatStreamHandler handler) {
@@ -197,24 +213,34 @@ public class ChatAppService {
             handler.onError(EMPTY_QUESTION_TEXT);
             return;
         }
-        // 流式链路绕过 @TokenBudget 切面，这里手动原子预留（与切面同一条 tryReserve 协议）；预留在 finally 释放，
-        // 真实用量仍由记账侧按供应商回报记 —— 请求结束后只留真实消耗，在途占用不滞留
-        var reservation = budgetGuard.tryReserve();
-        if (reservation == null) {
-            log.warn("action=token_budget_exceeded, scenario={}", ModelCallScope.CHAT.budgetScenario());
-            handler.onError("今日 AI 调用预算已用尽，请明天再试");
-            return;
+        try (var ignored = AiMdcContext.open(userId, request.sessionId())) {
+            streamAnswerInContext(request, userId, handler);
         }
+    }
+
+    private void streamAnswerInContext(ChatRequest request, String userId, ChatStreamHandler handler) {
         try {
             SemanticCacheProbe probe = probeSemanticCache(request, userId);
             if (probe.hit() != null) {
                 replayCached(probe.hit(), handler);
                 return;
             }
-            ChatAnswer answer = answerWithSessionLock(request, userId, handler, null);
-            storeInSemanticCache(request, userId, probe, answer);
-            staleCache.put(staleKey(userId, request.question()), answer);
-            handler.onDone(answer.answer());
+            // 流式链路绕过 @TokenBudget 切面，这里手动原子预留（与切面同一条 tryReserve 协议）；预留在 finally 释放，
+            // 真实用量仍由记账侧按供应商回报记 —— 请求结束后只留真实消耗，在途占用不滞留
+            var reservation = budgetGuard.tryReserve(userId);
+            if (reservation == null) {
+                log.warn("action=token_budget_exceeded, scenario={}", ModelCallScope.CHAT.budgetScenario());
+                handler.onError("今日 AI 调用预算已用尽，请明天再试");
+                return;
+            }
+            try {
+                ChatAnswer answer = answerWithSessionLock(request, userId, handler, null);
+                storeInSemanticCache(request, userId, probe, answer);
+                staleCache.put(staleKey(userId, request.question()), answer);
+                handler.onDone(answer.answer());
+            } finally {
+                reservation.release();
+            }
         } catch (LockAcquisitionException e) {
             recordSessionBusy(request.sessionId());
             handler.onError(SESSION_BUSY_TEXT);
@@ -239,8 +265,6 @@ public class ChatAppService {
             }
             recordUnavailableDegradation(request.question(), e);
             handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
-        } finally {
-            reservation.release();
         }
     }
 

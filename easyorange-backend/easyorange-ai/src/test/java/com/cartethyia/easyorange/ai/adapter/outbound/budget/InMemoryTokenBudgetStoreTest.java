@@ -109,6 +109,32 @@ class InMemoryTokenBudgetStoreTest {
     }
 
     @Test
+    @DisplayName("用户限拒绝时回滚全局预留 —— 失败请求不占全局在途额度，其他用户不受影响")
+    void tryReserve_userQuotaDenied_rollsBackGlobal() {
+        store.recordUsage("chat", "user-1", 900, 0);
+
+        assertThat(store.tryReserve("chat", "user-1", 200, 10_000, 1_000)).isNull();
+
+        // 全局桶只剩真实记账的 900（user 维度的 900 也已记入，预留不残留）
+        assertThat(store.getTodayUsage("chat").orElseThrow().total()).isEqualTo(900);
+        assertThat(store.getTodayUsage("chat", "user-1").orElseThrow().total()).isEqualTo(900);
+
+        var other = store.tryReserve("chat", "user-2", 200, 10_000, 1_000);
+        assertThat(other).isNotNull();
+        other.release();
+    }
+
+    @Test
+    @DisplayName("用户记账按桶隔离：user-1 的用量不出现在 user-2 桶")
+    void recordUsage_userBucketsAreIsolated() {
+        store.recordUsage("chat", "user-1", 100, 50);
+        store.recordUsage("chat", "user-2", 10, 5);
+
+        assertThat(store.getTodayUsage("chat", "user-1").orElseThrow().total()).isEqualTo(150);
+        assertThat(store.getTodayUsage("chat", "user-2").orElseThrow().total()).isEqualTo(15);
+    }
+
+    @Test
     @DisplayName("并发预留不越限 — CAS 循环串行化判与记，成功预留总数受日限约束")
     void tryReserve_concurrentNeverExceedsLimit() throws Exception {
         int threads = 16;
