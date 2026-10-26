@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -50,8 +51,14 @@ public class ModelCaller {
     /** OpenAI 兼容协议 {@code tool_choice} 的枚举值：{@code required} = 必须从给定工具里选一个（口径见 {@link #toolOptions}）。 */
     private static final String TOOL_CHOICE_REQUIRED = "required";
 
+    /** 熔断角色键 — 生成 / Embedding 各自一条；工具决策等角色化调用直接用角色名，换供应商不重置状态。 */
+    private static final String CIRCUIT_GENERATION = "generation";
+
+    private static final String CIRCUIT_EMBEDDING = "embedding";
+
     private final ModelCallRecorder callRecorder;
     private final ModelRouter modelRouter;
+    private final ModelCallGuard callGuard;
     private final AiProperties aiProperties;
     private final ObjectMapper objectMapper;
 
@@ -65,10 +72,7 @@ public class ModelCaller {
     /** 文本生成：消息列表由调用方给全。 */
     public String callText(ChatModel chatModel, ModelCallScope scope, List<Message> messages) {
         return callRecorder.record(
-                scope,
-                chatModel,
-                joinTexts(messages),
-                () -> chatOutcome(chatModel.call(new Prompt(messages, scopedOptions(chatModel, scope)))));
+                scope, chatModel, joinTexts(messages), () -> callChatWithFallback(chatModel, scope, messages));
     }
 
     /** 流式文本生成：逐 token 回调，阻塞至流结束返回完整文本；记账口径同 {@link #callText}（Judge 不走流式调用）。 */
@@ -83,26 +87,43 @@ public class ModelCaller {
 
     public String callTextStream(
             ChatModel chatModel, ModelCallScope scope, List<Message> messages, Consumer<String> tokenConsumer) {
-        return callRecorder.record(scope, chatModel, joinTexts(messages), () -> {
-            var collected = new StringBuilder();
-            var usage = new UsageAccumulator();
-            try {
-                chatModel.stream(new Prompt(messages, scopedOptions(chatModel, scope)))
-                        .doOnNext(response -> {
-                            usage.accept(response);
-                            String token = textOf(response);
-                            if (!token.isEmpty()) {
-                                collected.append(token);
-                                tokenConsumer.accept(token);
-                            }
-                        })
-                        .blockLast();
-            } catch (ChatStreamAbortedException e) {
-                // 客户端离开时把已生成的半截回答带出去：上层据此把中断轮落会话历史，刷新后追问才有上下文
-                throw collected.isEmpty() ? e : new ChatStreamAbortedException(collected.toString(), e);
-            }
-            return new CallOutcome<>(collected.toString(), usage.result());
-        });
+        return callRecorder.record(
+                scope,
+                chatModel,
+                joinTexts(messages),
+                () -> callGuard.executeStreaming(CIRCUIT_GENERATION, () -> {
+                    var collected = new StringBuilder();
+                    var usage = new UsageAccumulator();
+                    try {
+                        chatModel.stream(new Prompt(messages, scopedOptions(chatModel, scope)))
+                                .doOnNext(response -> {
+                                    usage.accept(response);
+                                    String token = textOf(response);
+                                    if (!token.isEmpty()) {
+                                        collected.append(token);
+                                        tokenConsumer.accept(token);
+                                    }
+                                })
+                                .blockLast();
+                    } catch (ChatStreamAbortedException e) {
+                        // 客户端离开时把已生成的半截回答带出去：上层据此把中断轮落会话历史，刷新后追问才有上下文
+                        throw collected.isEmpty() ? e : new ChatStreamAbortedException(collected.toString(), e);
+                    }
+                    return new CallOutcome<>(collected.toString(), usage.result());
+                }));
+    }
+
+    /** 生成链路的主备调用 — 主模型熔断 / 失败时切配置的 fallback bean；未配置则原样抛给外层降级。 */
+    private CallOutcome<String> callChatWithFallback(
+            ChatModel chatModel, ModelCallScope scope, List<Message> messages) {
+        Supplier<CallOutcome<String>> primary =
+                () -> chatOutcome(chatModel.call(new Prompt(messages, scopedOptions(chatModel, scope))));
+        Supplier<CallOutcome<String>> fallback = modelRouter
+                .chooseFallback()
+                .<Supplier<CallOutcome<String>>>map(model ->
+                        () -> chatOutcome(model.call(new Prompt(messages, scopedOptions(model, scope)))))
+                .orElse(null);
+        return callGuard.execute(CIRCUIT_GENERATION, primary, fallback);
     }
 
     // ── 工具调用与结构化输出 ──
@@ -113,8 +134,11 @@ public class ModelCaller {
             String role, ModelCallScope scope, List<Message> messages, List<ToolCallback> toolCallbacks) {
         ChatModel chatModel = modelRouter.chooseForRole(role);
         return callRecorder.record(scope, chatModel, joinTexts(messages), () -> {
-            ChatResponse response =
-                    chatModel.call(new Prompt(messages, toolOptions(chatModel, toolCallbacks, maxTokensOf(scope))));
+            ChatResponse response = callGuard.execute(
+                    role,
+                    () -> chatModel.call(
+                            new Prompt(messages, toolOptions(chatModel, toolCallbacks, maxTokensOf(scope)))),
+                    null);
             return new CallOutcome<>(toolCallsOf(response), usageOf(response));
         });
     }
@@ -123,7 +147,11 @@ public class ModelCaller {
      * {@code Judge} 只在金标准集回归跑批里跑，记账会让成本报表套娃、还要额外配评估场景预算，故刻意账外。 */
     public String callJson(String role, String systemPrompt, String userMessage) {
         ChatModel chatModel = modelRouter.chooseForRole(role);
-        return textOf(chatModel.call(new Prompt(systemUser(systemPrompt, userMessage), jsonOptions(chatModel, null))));
+        ChatResponse response = callGuard.execute(
+                role,
+                () -> chatModel.call(new Prompt(systemUser(systemPrompt, userMessage), jsonOptions(chatModel, null))),
+                null);
+        return textOf(response);
     }
 
     /** 多模态结构化输出：图片与「要哪些字段」同一次请求给到视觉模型。刻意不做「视觉模型写自由文本、文本模型再转
@@ -145,8 +173,11 @@ public class ModelCaller {
                 scope,
                 chatModel,
                 systemPrompt + userText,
-                () -> chatOutcome(chatModel.call(new Prompt(
-                        systemUser(systemPrompt, userMessage), jsonOptions(chatModel, maxTokensOf(scope))))));
+                () -> callGuard.execute(
+                        role,
+                        () -> chatOutcome(chatModel.call(new Prompt(
+                                systemUser(systemPrompt, userMessage), jsonOptions(chatModel, maxTokensOf(scope))))),
+                        null));
         return parseJson(scope, json, responseType);
     }
 
@@ -157,7 +188,8 @@ public class ModelCaller {
     public List<Float> embed(EmbeddingModel embeddingModel, ModelCallScope scope, String text) {
         // 加前缀把 embedding 与 chat 的 prompt 摘要在报表里隔开，同段文本两种调用的 hash 不撞
         return callRecorder.record(scope, embeddingModel, "embed:" + text, () -> {
-            EmbeddingResponse response = embeddingModel.embedForResponse(List.of(text));
+            EmbeddingResponse response =
+                    callGuard.execute(CIRCUIT_EMBEDDING, () -> embeddingModel.embedForResponse(List.of(text)), null);
             return new CallOutcome<>(toFloatList(response.getResult().getOutput()), usageOf(response));
         });
     }
@@ -166,7 +198,8 @@ public class ModelCaller {
     public List<List<Float>> embedBatch(EmbeddingModel embeddingModel, ModelCallScope scope, List<String> texts) {
         // 摘要取整批文本：prompt_hash 的用途是去重与回归取回原文，只记块数会让所有同规模批次并成报表一行
         return callRecorder.record(scope, embeddingModel, "embed-batch:" + String.join("\n", texts), () -> {
-            EmbeddingResponse response = embeddingModel.embedForResponse(texts);
+            EmbeddingResponse response =
+                    callGuard.execute(CIRCUIT_EMBEDDING, () -> embeddingModel.embedForResponse(texts), null);
             var vectors = response.getResults().stream()
                     .map(embedding -> toFloatList(embedding.getOutput()))
                     .toList();

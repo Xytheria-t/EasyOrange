@@ -5,12 +5,15 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
 import com.cartethyia.easyorange.ai.adapter.outbound.budget.InMemoryTokenBudgetStore;
+import com.cartethyia.easyorange.ai.application.support.ModelCallGuard;
 import com.cartethyia.easyorange.ai.application.support.ModelCallRecorder;
 import com.cartethyia.easyorange.ai.application.support.ModelCaller;
+import com.cartethyia.easyorange.ai.application.support.ModelCircuitBreakerRegistry;
 import com.cartethyia.easyorange.ai.application.support.ModelRouter;
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.port.ModelCallLogPort;
 import com.cartethyia.easyorange.ai.domain.port.TokenBudgetStorePort;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.ai.chat.model.ChatModel;
 import tools.jackson.databind.ObjectMapper;
 
@@ -59,9 +62,11 @@ public final class TestModelCaller {
             TokenBudgetStorePort budgetStore,
             AiProperties aiProperties,
             ModelRouter modelRouter) {
+        var meterRegistry = new SimpleMeterRegistry();
         return new ModelCaller(
                 new ModelCallRecorder(callLogPort, budgetStore, aiProperties),
                 modelRouter,
+                new ModelCallGuard(new ModelCircuitBreakerRegistry(aiProperties, meterRegistry), meterRegistry),
                 aiProperties,
                 new ObjectMapper());
     }

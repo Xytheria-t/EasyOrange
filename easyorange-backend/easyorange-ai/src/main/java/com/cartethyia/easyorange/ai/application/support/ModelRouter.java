@@ -2,6 +2,7 @@ package com.cartethyia.easyorange.ai.application.support;
 
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.BeansException;
@@ -43,6 +44,19 @@ public class ModelRouter {
             return applicationContext.getBean(beanName, ChatModel.class);
         } catch (BeansException e) {
             throw new IllegalStateException("模型路由配置错误: role=%s -> bean=%s".formatted(role, beanName), e);
+        }
+    }
+
+    /** 主备切换的备用模型；未配置返回 empty（留空 = 不做主备，只走 stale / 降级文案）。 */
+    public Optional<ChatModel> chooseFallback() {
+        String beanName = aiProperties.routing().fallbackModel();
+        if (beanName == null || beanName.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(applicationContext.getBean(beanName, ChatModel.class));
+        } catch (BeansException e) {
+            throw new IllegalStateException("主备模型配置错误: fallback-bean=%s".formatted(beanName), e);
         }
     }
 }
