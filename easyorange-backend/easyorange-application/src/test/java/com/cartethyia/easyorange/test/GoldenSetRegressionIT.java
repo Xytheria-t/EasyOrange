@@ -9,9 +9,12 @@ import com.cartethyia.easyorange.ai.application.eval.GoldenSetLoader;
 import com.cartethyia.easyorange.ai.domain.model.GenerationReport;
 import com.cartethyia.easyorange.ai.domain.model.RetrievalReport;
 import com.cartethyia.easyorange.ai.domain.model.RoutingReport;
+import java.math.BigDecimal;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * 金标准集回归门禁（评估进 CI）— 跑真实 LLM 对 golden-set.yaml 全部用例
@@ -37,6 +40,12 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
     @Autowired
     private GoldenSetEvaluator evaluator;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    /** 同一次 IT 的四条门禁共用一个批次，Grafana 按 run_id 可回看「这一轮到底过了没有」。 */
+    private final String runId = UUID.randomUUID().toString();
+
     @Test
     void generationScoreAboveBaseline() {
         GenerationReport report = evaluator.evaluateGeneration();
@@ -45,6 +54,13 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
         // 覆盖率先行：评审大面积失败时均分是「幸存者平均」，不能拿它当质量结论
         EvalGate.GateResult coverage = EvalGate.checkCoverage(
                 GoldenSetLoader.SCOPE_CHAT, report.judgedCases(), report.totalCases(), thresholds.minCoverage());
+        recordRun(
+                GoldenSetLoader.SCOPE_CHAT,
+                "generation_coverage",
+                coverage.actual(),
+                report.judgedCases(),
+                thresholds.minCoverage(),
+                coverage.passed());
         assertThat(coverage.passed())
                 .as(
                         "chat 用例评审覆盖率 %.0f%%（%d/%d）低于下限 %.0f%%，均分不可信",
@@ -53,6 +69,13 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
 
         EvalGate.GateResult gate = EvalGate.check(
                 GoldenSetLoader.SCOPE_CHAT, report.avgScore(), thresholds.scoreBaseline(), thresholds.scoreTolerance());
+        recordRun(
+                GoldenSetLoader.SCOPE_CHAT,
+                "generation_score",
+                report.avgScore(),
+                report.judgedCases(),
+                thresholds.scoreBaseline(),
+                gate.passed());
         assertThat(gate.passed())
                 .as(
                         "chat 平均分 %.2f 低于基线 %.2f - %.2f（阈值见 eval/baselines.yaml），AI 质量发生回归",
@@ -65,6 +88,13 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
         double minHitAt5 = loader.loadBaselines().retrieval().minHitAt5();
         RetrievalReport report = evaluator.evaluateRetrieval();
 
+        recordRun(
+                GoldenSetLoader.SCOPE_RETRIEVAL,
+                "hit_at_5",
+                report.hitRateAt5(),
+                report.totalCases(),
+                minHitAt5,
+                report.hitRateAt5() >= minHitAt5);
         assertThat(report.totalCases()).as("金标准集检索用例应非空").isGreaterThan(0);
         assertThat(report.hitRateAt5())
                 .as("hit@5 低于下限 %.2f（阈值见 eval/baselines.yaml）：语料含同域干扰文档，命中不再是必然", minHitAt5)
@@ -79,6 +109,7 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
         assertThat(report.totalCases()).as("金标准集应存在标了 expected_tools 的 chat 用例").isGreaterThan(0);
         // 容差取 0 = 这是下限不是基线：路由错一步就直接答错，给容忍带等于把回归藏起来
         EvalGate.GateResult gate = EvalGate.check("routing", report.accuracy(), minAccuracy, 0);
+        recordRun("routing", "routing_accuracy", report.accuracy(), report.totalCases(), minAccuracy, gate.passed());
         assertThat(gate.passed())
                 .as(
                         "路由准确率 %.0f%%（%d/%d）低于下限 %.0f%%：模型选错工具这件事生成分门禁量不到",
@@ -94,11 +125,35 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
         assertThat(report.totalCases()).as("金标准集应存在 listing 路由用例").isGreaterThan(0);
         // 与 chat 路由同一条容差口径；阈值按多步链路单独标定（baselines.yaml 的 routing.listing-min-accuracy）
         EvalGate.GateResult gate = EvalGate.check("listing-routing", report.accuracy(), minAccuracy, 0);
+        recordRun(
+                "listing-routing",
+                "routing_accuracy",
+                report.accuracy(),
+                report.totalCases(),
+                minAccuracy,
+                gate.passed());
         assertThat(gate.passed())
                 .as(
                         "发布链路路由准确率 %.0f%%（%d/%d）低于下限 %.0f%%：禁售查证 / 品类召回 / 行情统计的多步路径选错"
                                 + "只有独立看工具路径才量得到（逐用例 outcome/rounds/toolPath 见运行日志）",
                         report.accuracy() * 100, report.correctCases(), report.totalCases(), minAccuracy * 100)
                 .isTrue();
+    }
+
+    /** 评测结果落库 —— Grafana「Judge 均分趋势」读这张表；断言失败也先写，红 run 的质量数字才留得下。 */
+    private void recordRun(String scope, String metric, double value, int sampleSize, double baseline, boolean passed) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO eo_ai_eval_run (id, run_id, scope, metric, value, sample_size, baseline, passed)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                UUID.randomUUID().toString(),
+                runId,
+                scope,
+                metric,
+                BigDecimal.valueOf(value),
+                sampleSize,
+                BigDecimal.valueOf(baseline),
+                passed ? 1 : 0);
     }
 }

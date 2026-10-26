@@ -37,6 +37,13 @@ on:
     branches: [develop]
     paths:
       - 'easyorange-backend/easyorange-ai/**'
+      # 检索质量的实现与语料在 application 模块：ES 适配器 / 索引 mapping / 金标准种子。
+      # 只盯 ai 模块会漏掉「改检索参数不触发回归」这一整类变更。
+      - 'easyorange-backend/easyorange-application/src/main/java/com/cartethyia/easyorange/adapter/outbound/elasticsearch/**'
+      - 'easyorange-backend/easyorange-application/src/main/resources/elasticsearch/**'
+      - 'easyorange-backend/easyorange-application/src/main/resources/db/migration/R__seed_knowledge_docs.sql'
+      - 'easyorange-backend/easyorange-application/src/main/resources/db/migration/R__seed_categories.sql'
+      - 'easyorange-backend/easyorange-application/src/test/java/com/cartethyia/easyorange/test/GoldenSetRegressionIT.java'
 
 permissions:
   contents: read
