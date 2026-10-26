@@ -11,10 +11,10 @@
 
 EasyOrange 的 AI 能力自 2025-11 起基于自研基础设施构建，到 2026-07 已支撑 6 个决策点（当时的清单：智能估值 / AI 营销文案 / AI 信用画像 / AI 智能找货 / AI 物品评估 / 内容审核），累计了以下代码：
 
-- **自研 Port/Adapter + 装饰器**：`LlmPort` / `VisionPort` 接口、`DeepSeekLlmAdapter` / `PythonLlmAdapter` / `QwenVlVisionAdapter` 底层实现、`CachingLlmAdapter` / `CachingVisionAdapter` 的 `@Primary` 装饰器（L1 Caffeine + L2 Redis 多级缓存）
-- **自研 DTO 与 HTTP 调用**：`DeepSeekRequest` / `DeepSeekResponse` / `QwenVlRequest` / `QwenVlResponse`，手写 RestClient + ObjectMapper JSON 解析，线协议是 OpenAI Chat Completions / Embeddings 兼容格式
-- **自研可观测性**：`AiMetricsService`（缓存命中率 / LLM 延迟 / Vision 延迟 / 限流计数），`Resilience4jConfig` 里 `aiLlm` / `aiVision` / `dbHeavy` 三个 Retry + Bulkhead 隔离仓
-- **Python 侧车**：`easyorange-python/`（FastAPI + OpenAI 兼容线协议）作为第二个 LLM 供应商，通过 `easyorange.ai.provider=python` 切换
+- **自研 Port/Adapter + 装饰器**：`LlmPort` / `VisionPort`、供应商 Adapter、`@Primary` 缓存装饰器（L1 Caffeine + L2 Redis 多级缓存）
+- **自研 DTO 与 HTTP 调用**：手写 RestClient + ObjectMapper 解析 OpenAI Chat Completions / Embeddings 兼容线协议
+- **自研可观测性**：`AiMetricsService`（缓存命中率 / LLM 延迟 / Vision 延迟 / 限流计数），`Resilience4jConfig` 里的 Retry + Bulkhead 隔离仓
+- **Python 侧车**：`easyorange-python/`（FastAPI + OpenAI 兼容线协议），通过 `easyorange.ai.provider=python` 切换
 
 这带来四个持续成本：
 
@@ -23,13 +23,11 @@ EasyOrange 的 AI 能力自 2025-11 起基于自研基础设施构建，到 2026
 3. **跨模块耦合**：`easyorange-python` 侧车 + `@ConditionalOnProperty` 双注册是自建供应商路由，Spring AI 的 options（baseUrl / apiKey / model）天然支持多供应商实例。
 4. **STP 原则冲突**：项目规范「标准 API 优先（STP）：零新增自定义代码是最优方案——删掉手写代码，换成框架配置即可」。自研 AI 基础设施恰好是最大的「手写代码」存量。
 
-触发条件：早期 Spring AI 在 ADR-0003 决策时（2025-11）尚不稳定（ADR-0003 第 84 行明确拒绝）。Spring AI 稳定版 GA（2026，与 Spring Boot / JDK 25 对齐）已发布，且其 `OpenChatModel` / `OpenAiEmbeddingModel` 支持通过 `OpenAiSetup.setupSyncClient(baseUrl, apiKey, ...)` 指向任意 OpenAI 兼容端点。
+触发条件：ADR-0003（记录于 2026-07-14，拒绝理由可追溯到项目启动的 2025-11）以「Spring AI 尚不稳定、对多级缓存 / stale 降级 / 按场景分桶控制不足」为由拒绝采用。Spring AI 稳定版 GA（2026，与 Spring Boot / JDK 25 对齐）已发布，且 `OpenAiSetup.setupSyncClient(baseUrl, apiKey, ...)` 可指向任意 OpenAI 兼容端点。
 
 ## 决策（Decision）
 
 **全面框架化**：删除 AI 模块自研的 Port/Adapter/装饰器/自定义 DTO/自定义指标/Python 侧车，业务服务（拍照上架 / 对话 / 知识检索 / 评估）直接注入 Spring AI 的 `ChatModel` / `EmbeddingModel` bean。
-
-> **2026-09 追记**：决策时列的「搜索增强」链路（`AiSearchEnhancerAdapter` 四路并行）经核查无一具备 Agentic 能力，已整节删除；本 ADR 的其余决策与保留清单不受影响。ADR 记录的是当时的决策，历史口径不因后续删除而改写。
 
 ### 1. 模型 Bean（[ModelConfig.java](../../easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/config/ModelConfig.java)）
 
@@ -37,7 +35,7 @@ EasyOrange 的 AI 能力自 2025-11 起基于自研基础设施构建，到 2026
 
 | Bean | 端点 | 模型 | 注入处 |
 |------|------|------|--------|
-| `chatModel`（`@Primary`） | DeepSeek `https://api.deepseek.com` | `deepseek-chat` | 发布助手文本生成 / 对话生成 / 未指定场景时的回落（另：搜索意图识别，2026-09 随搜索增强下线） |
+| `chatModel`（`@Primary`） | DeepSeek `https://api.deepseek.com` | `deepseek-chat` | 发布助手文本生成 / 对话生成 / 未指定场景时的回落 |
 | `decisionChatModel` | 同上（决策与生成分离） | `easyorange.ai.text.router-model`，留空即与 `chatModel` 同模型 | 多步循环的决策轮——纯路由任务，留给快模型 |
 | `visionChatModel` | DashScope `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-vl-max` | 拍照上架图片识别 + 成稿生成（带原图） |
 | `judgeChatModel` | DashScope `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` | LLM-as-Judge 评审——独立评审模型，家族异于生成模型以消自评偏差 |
@@ -66,7 +64,7 @@ EasyOrange 的 AI 能力自 2025-11 起基于自研基础设施构建，到 2026
 
 - `@TokenBudget` AOP（预算治理与框架无关，保留；已移除 `AiMetricsService` 依赖）
 - `RateLimitInterceptor`（Redis 令牌桶，超限 429，保留；已移除 `AiMetricsService` 依赖）
-- 查询向量化收敛为 `QueryEmbeddingAdapter`（实现 product 侧 `QueryEmbeddingPort`，不再是独立服务）——**这条仍在**；同段当时的 `AiSearchEnhancerAdapter` 缓存与降级逻辑已于 2026-09 随搜索增强整节删除
+- 查询向量化收敛为 `QueryEmbeddingAdapter`（实现 product 侧 `QueryEmbeddingPort`，不再是独立服务）
 
 ### 5. Embedding 变真实现
 
@@ -77,7 +75,7 @@ EasyOrange 的 AI 能力自 2025-11 起基于自研基础设施构建，到 2026
 
 ### 正向后果
 
-- **STP 落地**：删掉全部手写 AI 基础设施，换成 Spring AI 框架 bean；估算净删约 20+ 类（含 5 个测试）
+- **STP 落地**：删掉全部手写 AI 基础设施，换成 Spring AI 框架 bean；净删一批手写类及其测试
 - **Embedding 真正可用**：语义搜索 kNN 从桩实现变为真实向量检索
 - **供应商切换更简单**：多供应商 = 多个 options（baseUrl/apiKey/model），不再需要 `@ConditionalOnProperty` 二选一 + Python 侧车
 - **可观测性由框架提供**：Spring AI 通过 `ObservationRegistry` 内置 Chat/Embedding 观测（`spring-ai-autoconfigure-model-chat-observation`），Prometheus 暴露由框架承担
@@ -98,14 +96,14 @@ EasyOrange 的 AI 能力自 2025-11 起基于自研基础设施构建，到 2026
 
 ## 备选方案（Alternatives Considered）
 
-- **保留自研 Port/Adapter，仅换底层实现**：拒绝。那会保留 7 个 adapter 类 + 自研 DTO + 自研缓存装饰器，只是把「手写 RestClient」换成「手写 Spring AI 包装」，与 STP 精神冲突，且多级缓存装饰器与 Spring AI 内置能力重复。
+- **保留自研 Port/Adapter，仅换底层实现**：拒绝。那只是把「手写 RestClient」换成「手写 Spring AI 包装」，自研 DTO 与多级缓存装饰器仍与框架能力重复，与 STP 冲突。
 - **用 Spring AI ChatClient 而非裸 ChatModel**：拒绝。`ChatClient` 是更上层的流式/函数调用 DSL，本项目场景是「单轮 system+user + JSON 输出 + 多图」，裸 `ChatModel.call(Prompt)` 测试面最小（mock `ChatResponse`），`ModelCaller` 已覆盖去重。
 - **Embedding 走非托管自建（BGE-M3 本地）**：拒绝。需自建模型服务 + 运维，与「托管 API」的成本模型不符；仅在 DashScope embedding 服务 不可用（GitHub spring-ai #5647：2.0.0-M2 曾返 404）时作为备选 SiliconFlow BAAI/bge-m3。
 - **保留 Python 侧车作为供应商**：拒绝。`easyorange.ai.provider=python` 是自建供应商路由，Spring AI options 已覆盖；删除侧车简化部署与代码面。
 
 ## 备注（Notes）
 
-- Supersedes ADR 0003（其「用 Spring AI Starter：拒绝」决策翻转）；Related to ADR 0004（`@TokenBudget` 保留，Bulkhead 隔离仓删除）——两份记录均已归档：[已替代决策.md](./已替代决策.md)
-- 相关文档：[easyorange-backend/AGENTS.md](../../easyorange-backend/AGENTS.md)「模块要点 → ai」、根目录 `AGENTS.md`
+- Supersedes ADR 0003（自研 Port/Adapter → Spring AI 核心 API；「不用 Starter 自动配置」的口径未翻转，本 ADR 仍手动装配 bean）；Related to ADR 0004（`@TokenBudget` 保留，Bulkhead 隔离仓删除）——两份记录均已归档：[已替代决策.md](./已替代决策.md)
+- 相关文档：[easyorange-backend/AGENTS.md](../../easyorange-backend/AGENTS.md)「模块要点 → ai」
 - 相关代码：[ModelConfig.java](../../easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/config/ModelConfig.java)、[ModelCaller.java](../../easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/support/ModelCaller.java)、[ElasticsearchProductSearchIndexAdapter.java](../../easyorange-backend/easyorange-application/src/main/java/com/cartethyia/easyorange/adapter/outbound/elasticsearch/ElasticsearchProductSearchIndexAdapter.java)
-- 后续演进触发：Spring AI 新版本升级时评估 API 变更；上线前 curl 验证 DashScope embedding 服务 endpoint 可用性（#5647），失败则切 SiliconFlow BAAI/bge-m3（同为 OpenAI 兼容线协议）
+- 后续演进触发：Spring AI 新版本升级时评估 API 变更；依赖升级前用 curl 验证 DashScope embedding endpoint 可用性（#5647），失败则切 SiliconFlow BAAI/bge-m3（同为 OpenAI 兼容线协议）

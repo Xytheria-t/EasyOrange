@@ -11,7 +11,7 @@
 
 EasyOrange 的事件驱动架构已经落地：
 - 1 个 **Topic Exchange** `eo.domain.events`，路由键由事件类名自动派生（`ProductCreatedEvent` → `product.created`）
-- **队列按用途分，不按模块分**：8 条业务队列，命名 `eo.{模块}.{用途}`（order 3 条 / audit 2 条 / product · payment · message 各 1 条），每条配一条 `{queue}.dlq`；消费者各自独占队列、只绑定自己关心的路由键子集（`product.#`、`order.created`、`payment.succeeded` …）。完全是 pub/sub 模式：**同一条领域事件被多个下游各消费各的、各 ack 各的、各有各的失败重试链路**
+- **队列按用途分，不按模块分**：命名 `eo.{模块}.{用途}`（order / audit 各有多个队列，product · payment · message 各一个），每条配一条 `{queue}.dlq`；消费者各自独占队列、只绑定自己关心的路由键子集（`product.#`、`order.created`、`payment.succeeded` …）。队列总数与消费者数见[结构计数](../工程指标.md#结构计数)。完全是 pub/sub 模式：**同一条领域事件被多个下游各消费各的、各 ack 各的、各有各的失败重试链路**
 - **DLQ 三级重试链路**：队列级 `x-dead-letter-exchange` → 失败消息自动路由到 `eo.{name}.dlq` → `DlqRetryScheduler` 每 5 分钟扫描 DLQ → 按 `x-retry-count` 指数退避重投（1min/5min/15min，自死信时间起算，手动 ack 不丢消息）→ 超过 `max-retries=3` 的毒消息转储 `eo.dlq.terminal` 等待人工介入
 - **Spring Modulith Outbox 模式**：业务表 + `EVENT_PUBLICATION` 表与应用事务同原子写入，崩溃恢复时 Modulith 自动重发未完成事件
 - **幂等**：`EventIdempotencyChecker` 基于 Redis SETNX + TTL
@@ -77,7 +77,7 @@ EasyOrange 的事件驱动架构已经落地：
 
 - 相关文档：
   - [doc/工程指标.md](../../doc/工程指标.md) §1.3 AI 工程化 8 件套
-  - [AGENTS.md](../../AGENTS.md) §11 领域事件机制 + traceId 传递链路
+  - [easyorange-backend/AGENTS.md](../../easyorange-backend/AGENTS.md)「事件与 MQ」（领域事件、Outbox 与消费者统一处理）
   - [README.md](../../README.md) §架构总览 + 拒绝项清单
 - 相关代码：
   - [RabbitMQConfig.java](../../easyorange-backend/easyorange-framework/src/main/java/com/cartethyia/easyorange/framework/messaging/config/RabbitMQConfig.java)：交换机 + 队列 + DLQ 绑定声明
