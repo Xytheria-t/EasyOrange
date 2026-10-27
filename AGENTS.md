@@ -48,6 +48,7 @@
 - 后端 / 前端约定 → [后端](easyorange-backend/AGENTS.md) · [前端](easyorange-frontend/AGENTS.md)
 - 构建 / 测试 / 部署 / 启动 / gh / CI / 校验脚本 → [常用命令](doc/agents/常用命令.md)；技术栈选型 → [README](README.md#技术栈)
 - 数据库 / 表清单 / Flyway 规范 → [DATABASE](doc/DATABASE.md)；测试数 / 覆盖率 / 结构计数 / 技术债 → [工程指标](doc/工程指标.md)
+- 故障演练 / 门禁自证 / 回放与不可声称项 → [生产验证](doc/生产验证.md)
 - 迭代路线 / 不做清单 → [迭代路线](doc/迭代路线.md)；ADR → `doc/adr/`；面试 → [interview](doc/interview/)（每章循环 = 自读 → 白话讲解 → 拷打 → **拷打后校准**；破防台账 = `01 §7`，带「上次考」日期供抽样）；REST 端点看 Swagger
 - 项目记忆（命名与术语 / 评审定论 / 工程陷阱 / 运行态与工作流）→ [项目记忆](doc/agents/项目记忆.md)——改动前先读，避免推翻已定论的决策
 

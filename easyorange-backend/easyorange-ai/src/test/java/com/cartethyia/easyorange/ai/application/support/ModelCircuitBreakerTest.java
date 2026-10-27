@@ -34,6 +34,12 @@ class ModelCircuitBreakerTest {
         assertThat(meters.counter("easyorange.ai.circuit.rejected", "circuit", "generation")
                         .count())
                 .isEqualTo(1.0);
+        // 告警 EasyOrangeAiCircuitOpen 读这个 gauge；没有它熔断只活在内存里
+        assertThat(meters.find("easyorange.ai.circuit.open")
+                        .tag("circuit", "generation")
+                        .gauge()
+                        .value())
+                .isEqualTo(1.0);
     }
 
     @Test

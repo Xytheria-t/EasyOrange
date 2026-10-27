@@ -17,6 +17,7 @@ import com.cartethyia.easyorange.ai.domain.exception.ModelCircuitOpenException;
 import com.cartethyia.easyorange.ai.domain.port.ModelCallLogPort;
 import com.cartethyia.easyorange.ai.testsupport.PropertyBindings;
 import com.cartethyia.easyorange.ai.testsupport.TestModelCaller;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,6 +82,25 @@ class ModelCallerResilienceTest {
 
         verify(primary, times(2)).call(any(Prompt.class));
         verify(fallback, times(3)).call(any(Prompt.class));
+    }
+
+    @Test
+    @DisplayName("主模型失败切备用 -> fallback 计数（告警按 circuit 归因备用是否接管）")
+    void fallbackTakeoverIsCounted() {
+        var meters = new SimpleMeterRegistry();
+        var properties = PropertyBindings.bind(AiProperties.class, "resilience.failure-threshold", "2");
+        var guard = new ModelCallGuard(new ModelCircuitBreakerRegistry(properties, meters), meters);
+
+        assertThat(guard.execute(
+                        "generation",
+                        () -> {
+                            throw new RuntimeException("timeout");
+                        },
+                        () -> "fallback"))
+                .isEqualTo("fallback");
+        assertThat(meters.counter("easyorange.ai.circuit.fallback", "circuit", "generation")
+                        .count())
+                .isEqualTo(1.0);
     }
 
     @Test
