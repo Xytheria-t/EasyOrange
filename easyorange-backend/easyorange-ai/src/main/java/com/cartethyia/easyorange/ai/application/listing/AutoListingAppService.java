@@ -123,20 +123,22 @@ public class AutoListingAppService {
             @Nullable ChatStreamHandler handler) {
         try (var ignored = AiMdcContext.open(attributedUserId, sessionId)) {
             ListingTools tools = toolsFactory.create();
-            var spec = new ToolLoopKernel.Spec(
-                    promptRegistry.require("auto_listing_tool_system"),
-                    ListingPromptAssembler.firstDecisionMessage(clues, sellerNote, availableCategories()),
-                    List.of(ToolCallbacks.from(tools)),
-                    aiProperties.toolLoop().maxRounds(),
-                    roundDecider(),
-                    this::listingBudgetExhausted,
+            var spec = ToolLoopKernel.Spec.builder()
+                    .systemPrompt(promptRegistry.require("auto_listing_tool_system"))
+                    .firstUserMessage(
+                            ListingPromptAssembler.firstDecisionMessage(clues, sellerNote, availableCategories()))
+                    .toolCallbacks(List.of(ToolCallbacks.from(tools)))
+                    .maxRounds(aiProperties.toolLoop().maxRounds())
+                    .roundDecider(roundDecider())
+                    .budgetExhausted(this::listingBudgetExhausted)
                     // 决策失败不补检索：发布链路的失败态就是「行情缺失 → price 置 null 留卖家」，
                     // 强塞一次猜测关键词的检索只会给生成喂噪声
-                    () -> {},
-                    sessionId,
-                    attributedUserId,
-                    handler,
-                    metrics);
+                    .decisionFailedFallback(() -> {})
+                    .sessionId(sessionId)
+                    .userId(attributedUserId)
+                    .streamHandler(handler)
+                    .listener(metrics)
+                    .build();
             ToolLoopKernel.Result result = loopKernel.run(spec);
             return new ListingLoopResult(
                     tools.knowledgeHits(), tools.productHits(), result.outcome(), result.rounds(), result.toolPath());

@@ -128,20 +128,21 @@ public class ChatToolLoop {
         return Result.of(tools, result.outcome(), result.rounds(), result.toolPath());
     }
 
-    /** 组装内核所需的规格 —— 十一项按位置对应 {@link ToolLoopKernel.Spec} 的十一个字段。 */
+    /** 组装内核所需的规格 —— 十一项经 builder 按名装配，与 {@link ToolLoopKernel.Spec} 的字段一一对应。 */
     private ToolLoopKernel.Spec spec(Input input, ChatTools tools) {
-        return new ToolLoopKernel.Spec(
-                promptRegistry.require(CHAT_TOOL_PROMPT),
-                firstUserMessage(input),
-                toolCallbacks(tools, input),
-                aiProperties.toolLoop().maxRounds(),
-                roundDecider(),
-                () -> budgetGuard.exhausted(attributedUserId(input)),
-                () -> fallbackSearch(input, tools),
-                input.sessionId(),
-                attributedUserId(input),
-                input.streamHandler(),
-                metrics);
+        return ToolLoopKernel.Spec.builder()
+                .systemPrompt(promptRegistry.require(CHAT_TOOL_PROMPT))
+                .firstUserMessage(firstUserMessage(input))
+                .toolCallbacks(toolCallbacks(tools, input))
+                .maxRounds(aiProperties.toolLoop().maxRounds())
+                .roundDecider(roundDecider())
+                .budgetExhausted(() -> budgetGuard.exhausted(attributedUserId(input)))
+                .decisionFailedFallback(() -> fallbackSearch(input, tools))
+                .sessionId(input.sessionId())
+                .userId(attributedUserId(input))
+                .streamHandler(input.streamHandler())
+                .listener(metrics)
+                .build();
     }
 
     @Nullable

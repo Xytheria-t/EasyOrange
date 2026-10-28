@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -54,7 +55,11 @@ public class ToolLoopKernel {
      * {@code streamHandler} / {@code listener}）。
      * <p>
      * {@code userId} 是已归属的值（评估跑批传 null），归属判定留在各链路编排器（同一口径还管工具面的偏好归属）。
+     * <p>
+     * builder 装配而非位置构造：{@code systemPrompt} / {@code firstUserMessage} 与 {@code sessionId} / {@code userId}
+     * 是两组相邻同型 String，位置传参写反能编译；加字段也不该强迫两个调用点跟着数位置。
      */
+    @Builder
     public record Spec(
             String systemPrompt,
             String firstUserMessage,
