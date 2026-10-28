@@ -13,7 +13,7 @@
 3. **模块边界** — [0006](0006-module-decoupling-port-adapter-acl.md)：Port/Adapter 如何把跨模块依赖压到编译期。
 4. **消息选型** — [0005](0005-messaging-rabbitmq.md)：为什么队列级 DLQ 让 RabbitMQ 比 Kafka 更贴合。
 5. **CQRS 范围** — [0002](0002-cqrs-scope-4-modules.md)：为什么只在这四个模块上 CQRS。
-6. **AI 框架化与检索** — [0008](0008-ai-spring-ai-framework.md)、[0012](0012-rag-hybrid-retrieval-rrf.md)：先看模型调用如何统一，再看 RAG 两路召回 + RRF。
+6. **AI 框架化与检索** — [0008](0008-ai-spring-ai-framework.md)、[0012](0012-rag-hybrid-retrieval-rrf.md)：先看模型调用如何统一，再看 RAG 两路召回 + RRF；[0013](0013-shared-tool-loop-kernel.md) 看两条主线如何共用编排内核。
 7. **DDD 治理** — [0009](0009-domain-service-placement.md)：为什么领域服务数量不能按模块对齐。
 
 > 时间有限时先读 **0007 → 0008 → 0012 → 0011**，其余按上面的路径补细节。[0010](0010-order-saga-evolution-plan.md) 是唯一「提议」项，不混入现役阅读线。
@@ -34,6 +34,7 @@
 | [0010](0010-order-saga-evolution-plan.md) | 订单一致性（演进） | 提议 | 2026-08-14 | **真 Saga 演进方案**：拆库判据 + 编排 + Outbox 补偿自愈 + 职责边界，触发条件未到不实施 |
 | [0011](0011-uuid-v7-primary-key.md) | ID 与数据建模 | 接受 | 2026-09-16 | 全库主键统一 **UUID v7**（应用层生成、DB 不回填），订单号由主键派生；拒绝自增与 Snowflake |
 | [0012](0012-rag-hybrid-retrieval-rrf.md) | AI 检索 | 接受 | 2026-09-17 | RAG 改两路独立召回 + RRF 排名融合，删除无效余弦重排与向量回传；语料扩容恢复 hit@5 判别力 |
+| [0013](0013-shared-tool-loop-kernel.md) | AI 编排内核 | 接受 | 2026-10-28 | 两条 AI 主线共用 `ToolLoopKernel`：机制共享、链路口径经 `Spec` 注入；机制语义由内核契约测试锁定 |
 
 > 日期是决策记录日期；个别条目因补记与编号不完全同序。
 
