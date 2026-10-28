@@ -1,4 +1,3 @@
-import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAdminGuard } from '@/admin/hooks/useAdminGuard';
@@ -129,17 +128,6 @@ export function Header() {
 
                 {/* 右侧操作区 */}
                 <div className="floating-nav__actions">
-                    {/* 搜索按钮 */}
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="floating-nav__icon-btn"
-                        onClick={() => navigate('/products')}
-                        aria-label="搜索"
-                    >
-                        <Search size={19} />
-                    </Button>
-
                     {/* 消息入口（仅登录可见）—— 未读数取会话列表求和，与消息中心同一份数据，
                         不额外发请求；会话列表随 WS 帧失效，数字跟着实时更新 */}
                     {isLoggedIn && <MessagesEntry />}

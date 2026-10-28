@@ -1,6 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ErrorState } from '@/components/feedback/StateDisplay';
 import { FilterSidebar, type FilterState } from '@/components/product/FilterSidebar';
 import { ProductCard } from '@/components/product/ProductCard';
@@ -18,12 +19,13 @@ const SORT_OPTIONS = ['newest', 'price_asc', 'price_desc', 'popular'] as const;
 type ProductSort = (typeof SORT_OPTIONS)[number];
 
 function ProductsPage() {
-    const { filters, setState: setUrlState, reset: resetUrl } = useListUrlState();
+    const { filters, keyword, setState: setUrlState, reset: resetUrl, setKeyword } = useListUrlState();
 
     const [isFilterOpen, setIsFilterOpen] = useState(false);
 
     const queryParams = useMemo<{
         pageSize: number;
+        keyword?: string;
         categoryId?: string;
         sort?: ProductSort;
         priceMin?: number;
@@ -36,6 +38,7 @@ function ProductsPage() {
             sortValue && SORT_OPTIONS.includes(sortValue as ProductSort) ? (sortValue as ProductSort) : 'newest';
         return {
             pageSize: 20,
+            keyword: keyword || undefined,
             categoryId: filters.category || undefined,
             sort,
             priceMin: filters.priceMin ? Number(filters.priceMin) : undefined,
@@ -43,7 +46,19 @@ function ProductsPage() {
             conditions: filters.conditions ? filters.conditions.split(',').map(Number) : undefined,
             hasDiscount: filters.hasDiscount === '1' || undefined,
         };
-    }, [filters]);
+    }, [filters, keyword]);
+
+    // 搜索词以 URL 为唯一事实源：输入框只做回显（首页搜索 / 热门标签带词进来时同步），提交写回 URL
+    const [searchInput, setSearchInput] = useState(keyword);
+    useEffect(() => {
+        setSearchInput(keyword);
+    }, [keyword]);
+
+    const handleSearchSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        // 空提交 = 清掉关键词回到全量列表，与 chip 清除同语义
+        setKeyword(searchInput.trim());
+    };
 
     const activeFilter: ToolsPlazaFilter = queryParams.hasDiscount ? 'discount' : 'all';
 
@@ -266,6 +281,22 @@ function ProductsPage() {
                         <span className="results-text"> 件商品</span>
                     </div>
 
+                    {/* 检索收敛到本页后的输入位：提交只改 URL keyword，筛选 / 排序 / 分页状态不受影响 */}
+                    <form className="toolbar-search" onSubmit={handleSearchSubmit}>
+                        <Search size={15} className="toolbar-search-icon" aria-hidden="true" />
+                        <input
+                            type="text"
+                            className="toolbar-search-input"
+                            placeholder="搜索商品关键词"
+                            aria-label="搜索商品"
+                            value={searchInput}
+                            onChange={e => setSearchInput(e.target.value)}
+                        />
+                        <button type="submit" className="toolbar-search-btn">
+                            搜索
+                        </button>
+                    </form>
+
                     <div className="toolbar-actions">
                         <Button variant="outline" className="filter-toggle-btn" onClick={() => setIsFilterOpen(true)}>
                             <svg
@@ -371,6 +402,12 @@ function ProductsPage() {
                         </div>
                         <h3>未找到相关商品</h3>
                         <p>尝试调整筛选条件或搜索其他关键词</p>
+                        {/* 精确检索空手而归的出口：关键词经 ?q= 带去 Agent 预填，模糊意图交给对话式找货 */}
+                        <Button asChild className="no-results-ai-btn">
+                            <Link to={keyword ? `/playground?q=${encodeURIComponent(keyword)}` : '/playground'}>
+                                让 AI 帮你找
+                            </Link>
+                        </Button>
                     </div>
                 )}
             </div>

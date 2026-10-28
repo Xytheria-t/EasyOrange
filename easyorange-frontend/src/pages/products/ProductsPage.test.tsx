@@ -220,4 +220,35 @@ describe('ProductsPage', () => {
         // Trigger should update to reflect new value
         expect(trigger).toHaveTextContent('价格从低到高');
     });
+
+    it('把 URL 关键词传进商品查询参数', () => {
+        renderWithProviders(<ProductsPage />, {
+            initialRoute: '/products?keyword=手机',
+        });
+
+        expect(mockUseInfiniteProducts).toHaveBeenCalledWith(expect.objectContaining({ keyword: '手机' }));
+    });
+
+    it('工具栏搜索提交把关键词写回 URL 并重新查询', async () => {
+        renderWithProviders(<ProductsPage />, {
+            initialRoute: '/products',
+        });
+
+        const user = userEvent.setup();
+        await user.type(screen.getByLabelText('搜索商品'), '耳机');
+        await user.click(screen.getByRole('button', { name: '搜索' }));
+
+        expect(mockUseInfiniteProducts).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: '耳机' }));
+    });
+
+    it('空结果时提供让 AI 帮你找的交接入口并携带关键词', () => {
+        renderWithProviders(<ProductsPage />, {
+            initialRoute: '/products?keyword=手机',
+        });
+
+        expect(screen.getByRole('link', { name: '让 AI 帮你找' })).toHaveAttribute(
+            'href',
+            `/playground?q=${encodeURIComponent('手机')}`
+        );
+    });
 });

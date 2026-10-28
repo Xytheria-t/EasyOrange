@@ -29,7 +29,7 @@ function NotFoundPage() {
             bg: 'rgba(249,115,22,0.10)',
         },
         {
-            to: '/search',
+            to: '/playground',
             icon: (
                 <svg
                     width="17"
@@ -42,12 +42,11 @@ function NotFoundPage() {
                     strokeLinejoin="round"
                     aria-hidden="true"
                 >
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                 </svg>
             ),
-            label: '搜索商品',
-            desc: '输入关键词找到你想要的',
+            label: 'AI 找货',
+            desc: '说出预算和用途，AI 帮你在售商品里挑',
             color: 'var(--purple-400)',
             bg: 'rgba(195,155,211,0.12)',
         },

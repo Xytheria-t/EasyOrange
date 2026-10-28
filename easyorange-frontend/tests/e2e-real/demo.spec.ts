@@ -141,30 +141,25 @@ test('T1b 短信验证码登录（固定验证码 307519）', async ({ page, req
     await expect(page.getByTestId('btn-user-menu')).toBeVisible({ timeout: 20_000 });
 });
 
-test('T2 描述式搜索 ≤3s 出结果 + 空结果中文引导', async ({ page }) => {
-    await page.goto('/search');
+test('T2 列表页关键词搜索出结果 + 空结果中文引导与 AI 交接', async ({ page }) => {
+    await page.goto('/products');
 
-    // 语义检索默认开（评委直输描述句也能出结果的关键：开则走 kNN + BM25 + RRF，关则纯字面 BM25）
-    await expect(page.getByTitle(/语义检索已开启/)).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.search-ai-btn-label')).toHaveText('语义');
-
+    // 关键词走 /products 的 MySQL 全文检索（种子语料相机类目 6 件）；ES 混合召回在 Agent 找货侧验证
     const input = page.getByLabel('搜索商品');
-    // 门槛 3s 是 ES 查询侧基线（一次查询内 kNN + BM25 各召回一次再 RRF 融合）；
-    // 真撞上冷查也由加载中的「正在搜索中...」反馈兜底。
-    await input.fill('适合拍夜景的相机');
-    const t0 = Date.now();
-    await page.locator('.search-submit-btn').click();
+    await expect(input).toBeVisible({ timeout: 15_000 });
+    await input.fill('相机');
+    await page.getByRole('button', { name: '搜索' }).click();
     await expect
         .poll(async () => page.locator('.product-card-premium').count(), { timeout: 15_000 })
-        .toBeGreaterThanOrEqual(4);
-    const elapsed = Date.now() - t0;
-    console.log(`[T2] 描述式搜索（冷启动首查）出结果耗时 ${elapsed}ms`);
-    expect(elapsed, `描述式搜索耗时 ${elapsed}ms`).toBeLessThan(3000);
+        .toBeGreaterThanOrEqual(2);
 
-    // 空结果 → 中文引导，不白屏不英文
+    // 空结果 → 中文引导 + 「让 AI 帮你找」把关键词带去对话式找货，不白屏不英文
     await input.fill('绝不可能存在的宝贝zzz');
-    await page.locator('.search-submit-btn').click();
-    await expect(page.locator('.search-no-results-desc')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: '搜索' }).click();
+    await expect(page.getByText('未找到相关商品')).toBeVisible({ timeout: 15_000 });
+    const aiLink = page.getByRole('link', { name: '让 AI 帮你找' });
+    await expect(aiLink).toBeVisible();
+    await expect(aiLink).toHaveAttribute('href', `/playground?q=${encodeURIComponent('绝不可能存在的宝贝zzz')}`);
 });
 
 test('T3 发布助手：拍照 AI 填单 → 立即发布 → 我的发布上下架', async ({ page, request }) => {

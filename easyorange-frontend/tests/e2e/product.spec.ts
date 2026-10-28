@@ -6,8 +6,9 @@ import { test, expect } from '@playwright/test';
  * 由组件测试（src 下各组件的 .test.tsx）+ 后端 IT 覆盖，E2E 不 mock 整组商品 API 来测数据渲染。
  * floating-nav 有无限动画，点击用 force（与 auth/admin 同款，见 helpers 注释）。
  *
- * 检索入口收敛在商品列表页（/products?keyword=…）——原独立 /search 页与列表页
- * 检索能力重复，2026-10-13 裁撤；首页搜索与顶栏搜索图标都改指这里。
+ * 检索收敛在商品列表页（/products?keyword=…）——原独立 /search 页与列表页
+ * 检索能力重复，2026-10-13 裁撤，首页搜索改指这里；顶栏搜索图标与之重复，
+ * 2026-10-28 一并移除，本页工具栏自带关键词搜索框（数据渲染断言归组件测试）。
  */
 test.describe('商品浏览与搜索', () => {
   test('首页可加载', async ({ page }) => {
@@ -49,15 +50,6 @@ test.describe('商品浏览与搜索', () => {
     await page.goto('/products');
     // 商品页面容器应可见
     await expect(page.locator('.products-page-wrapper, .products-container').first()).toBeVisible({ timeout: 10000 });
-  });
-
-  test('顶栏搜索图标导航到商品列表', async ({ page }) => {
-    await page.goto('/');
-    // 点击搜索图标按钮
-    const searchBtn = page.locator('.floating-nav__icon-btn[aria-label="搜索"]').first();
-    await expect(searchBtn).toBeVisible();
-    await searchBtn.click();
-    await expect(page).toHaveURL(/\/products/);
   });
 
   test('发布按钮导航到登录或发布页', async ({ page }) => {

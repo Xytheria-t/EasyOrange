@@ -12,6 +12,7 @@ import {
     User,
 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { aiApi } from '@/api/aiApi';
 import { StreamAuthError, StreamIdleTimeoutError, StreamRequestError } from '@/api/core/stream';
 import { ProductCard } from '@/components/product/ProductCard';
@@ -131,7 +132,9 @@ function SourceList({ sources }: { sources: ChatSource[] }) {
 
 export default function PlaygroundPage() {
     const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
-    const [inputValue, setInputValue] = useState('');
+    // 商品列表空结果的「让 AI 帮你找」经 ?q= 带词进来；只作预填初值，发不发由用户决定
+    const [searchParams] = useSearchParams();
+    const [inputValue, setInputValue] = useState(() => searchParams.get('q') ?? '');
     const [isStreaming, setIsStreaming] = useState(false);
     // 屏幕阅读器播报的唯一出口。消息列表不能挂 aria-live：token 逐字到达会让它
     // 每个字都重播整条消息。只在这里推「开始生成 / 已完成 / 已停止 / 失败」这类状态变化。
