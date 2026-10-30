@@ -115,7 +115,7 @@ class MessageQueryHandlerTest {
             UnreadCountVO result = queryHandler.getUnreadCount(USER_ID);
 
             assertThat(result).isNotNull();
-            assertThat(result.getTotal()).isEqualTo(5L);
+            assertThat(result.total()).isEqualTo(5);
         }
     }
 }

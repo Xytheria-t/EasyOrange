@@ -148,16 +148,16 @@ class ConversationQueryHandlerTest {
 
             assertThat(result).hasSize(2);
             ConversationListVO convWithUser2 = result.stream()
-                    .filter(c -> c.getTargetUserId().equals(OTHER_USER_ID))
+                    .filter(c -> c.targetUserId().equals(OTHER_USER_ID))
                     .findFirst()
                     .orElseThrow();
             ConversationListVO convWithUser3 = result.stream()
-                    .filter(c -> c.getTargetUserId().equals(THIRD_USER_ID))
+                    .filter(c -> c.targetUserId().equals(THIRD_USER_ID))
                     .findFirst()
                     .orElseThrow();
 
-            assertThat(convWithUser2.getTargetUserName()).isEqualTo("用户2");
-            assertThat(convWithUser3.getTargetUserName()).isEqualTo("用户3");
+            assertThat(convWithUser2.targetUserName()).isEqualTo("用户2");
+            assertThat(convWithUser3.targetUserName()).isEqualTo("用户3");
         }
 
         @Test
@@ -188,11 +188,11 @@ class ConversationQueryHandlerTest {
 
             assertThat(result).hasSize(2);
             ConversationListVO systemConv = result.stream()
-                    .filter(c -> c.getTargetUserId().equals("system"))
+                    .filter(c -> c.targetUserId().equals("system"))
                     .findFirst()
                     .orElseThrow();
-            assertThat(systemConv.getTargetUserName()).isEqualTo("系统通知");
-            assertThat(systemConv.getUnreadCount()).isEqualTo(1);
+            assertThat(systemConv.targetUserName()).isEqualTo("系统通知");
+            assertThat(systemConv.unreadCount()).isEqualTo(1);
         }
 
         @Test
