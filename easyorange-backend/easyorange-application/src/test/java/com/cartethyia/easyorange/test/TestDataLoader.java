@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
@@ -16,16 +17,13 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class TestDataLoader {
 
     private static final String TEST_DATA_PATH = "db/test";
     private static final String CLEANUP_SCRIPT = "00_cleanup.sql";
 
     private final DataSource dataSource;
-
-    public TestDataLoader(DataSource dataSource) {
-        this.dataSource = dataSource;
-    }
 
     public void loadAllTestData() {
         log.info("开始加载所有测试数据...");
