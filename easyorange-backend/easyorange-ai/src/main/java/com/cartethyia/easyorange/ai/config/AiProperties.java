@@ -239,7 +239,7 @@ public record AiProperties(
 
     /**
      * 流式响应总预算（毫秒）— 一条流式回答从开流到收尾的硬上限，三个消费方同源：两个 SSE 端点的 emitter
-     * 超时（{@code ChatController} / {@code ListingController}）、流式异步客户端的 callTimeout（{@code
+     * 超时（{@code SseChannel}）、流式异步客户端的 callTimeout（{@code
      * ModelConfig}——callTimeout 覆盖整条流的读取，取流总预算而非槽位单次超时，否则长回答会在读取中途被掐；
      * 非流式调用的超时由各槽位 {@code timeout} 经 sync 客户端承担）。三条联合约束在构造器里校验：锁等待最多占
      * 一半预算、且必须给生成槽位留出一次完整调用——循环降级后还能把观察写成答案。

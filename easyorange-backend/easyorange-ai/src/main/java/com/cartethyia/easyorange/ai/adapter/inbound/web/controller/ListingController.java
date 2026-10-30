@@ -3,7 +3,6 @@ package com.cartethyia.easyorange.ai.adapter.inbound.web.controller;
 import com.cartethyia.easyorange.ai.adapter.inbound.web.dto.request.AutoListingRequest;
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
 import com.cartethyia.easyorange.ai.application.listing.AutoListingAppService;
-import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.model.ChatSource;
@@ -21,9 +20,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.task.TaskExecutor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -47,19 +43,11 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class ListingController {
 
     private final AutoListingAppService autoListingService;
-    private final SseKeepalive sseKeepalive;
-    private final long streamTimeoutMs;
-    private final ObjectProvider<TaskExecutor> taskExecutors;
+    private final SseChannel sseChannel;
 
-    public ListingController(
-            AutoListingAppService autoListingService,
-            SseKeepalive sseKeepalive,
-            AiProperties aiProperties,
-            @Qualifier("applicationTaskExecutor") ObjectProvider<TaskExecutor> taskExecutors) {
+    ListingController(AutoListingAppService autoListingService, SseChannel sseChannel) {
         this.autoListingService = autoListingService;
-        this.sseKeepalive = sseKeepalive;
-        this.streamTimeoutMs = aiProperties.stream().timeoutMs();
-        this.taskExecutors = taskExecutors;
+        this.sseChannel = sseChannel;
     }
 
     // 只读识别调用，可重复提交；防重 3s 会把「再次识别」误拦成 429，频控由 AI 限流（auto-listing 5 次/分）
@@ -79,21 +67,7 @@ public class ListingController {
     @Operation(summary = "流式识别：只推 step / outcome / done / error 事件，预算尽转 error 不落 500")
     public SseEmitter stream(@RequestBody @Valid AutoListingRequest request) {
         String userId = SecurityContextUtil.getUserContextOrThrow().userId();
-        SseEmitter emitter = new SseEmitter(streamTimeoutMs);
-        sseKeepalive.start(emitter);
-        emitter.onTimeout(() -> ChatController.completeQuietly(emitter));
-        emitter.onError(e -> {
-            log.debug("sse emitter error, client gone", e);
-            ChatController.completeQuietly(emitter);
-        });
-        Runnable task = () -> runStream(emitter, request.imageUrls(), request.sellerNote(), userId);
-        var executor = taskExecutors.getIfAvailable();
-        if (executor == null) {
-            task.run();
-        } else {
-            executor.execute(task);
-        }
-        return emitter;
+        return sseChannel.open(emitter -> runStream(emitter, request.imageUrls(), request.sellerNote(), userId));
     }
 
     /** 预算异常在切面（代理边界）抛出，进不了方法体，由这里转 error 事件而不是 500。 */
@@ -101,17 +75,17 @@ public class ListingController {
         try {
             AutoListingResult result =
                     autoListingService.generateListing(imageUrls, sellerNote, userId, listingHandler(emitter));
-            ChatController.send(emitter, SseEmitter.event().name("done").data(result));
-            ChatController.completeQuietly(emitter);
+            SseChannel.send(emitter, SseEmitter.event().name("done").data(result));
+            SseChannel.completeQuietly(emitter);
         } catch (ChatStreamAbortedException e) {
             // 客户端中途离开（步骤推送时断开）— 静默收尾，不当作服务故障
-            ChatController.completeQuietly(emitter);
+            SseChannel.completeQuietly(emitter);
         } catch (BaseBusinessException e) {
             // B8001（预算尽）/ B8002（识别失败）都带面向用户的文案
-            sendError(emitter, e.getMessage());
+            SseChannel.fail(emitter, e.getMessage());
         } catch (Exception e) {
             log.error("action=auto_listing_stream_failed, images={}", imageUrls.size(), e);
-            sendError(emitter, AiResultCode.AI_UNAVAILABLE.getMessage());
+            SseChannel.fail(emitter, AiResultCode.AI_UNAVAILABLE.getMessage());
         }
     }
 
@@ -120,12 +94,12 @@ public class ListingController {
         return new ChatStreamHandler() {
             @Override
             public void onStep(ToolCallStepView step) {
-                ChatController.send(emitter, SseEmitter.event().name("step").data(step));
+                SseChannel.send(emitter, SseEmitter.event().name("step").data(step));
             }
 
             @Override
             public void onLoopOutcome(ToolLoopOutcomeView outcome) {
-                ChatController.send(emitter, SseEmitter.event().name("outcome").data(outcome));
+                SseChannel.send(emitter, SseEmitter.event().name("outcome").data(outcome));
             }
 
             @Override
@@ -139,17 +113,8 @@ public class ListingController {
 
             @Override
             public void onError(String message) {
-                sendError(emitter, message);
+                SseChannel.fail(emitter, message);
             }
         };
-    }
-
-    private static void sendError(SseEmitter emitter, String message) {
-        try {
-            emitter.send(SseEmitter.event().name("error").data(message));
-        } catch (Exception ignored) {
-            // 客户端已断开 / emitter 已完成
-        }
-        ChatController.completeQuietly(emitter);
     }
 }

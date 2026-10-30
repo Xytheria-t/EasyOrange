@@ -8,10 +8,8 @@ import static org.mockito.Mockito.*;
 import com.cartethyia.easyorange.ai.adapter.inbound.web.dto.request.AutoListingRequest;
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
 import com.cartethyia.easyorange.ai.application.listing.AutoListingAppService;
-import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.port.ChatStreamHandler;
-import com.cartethyia.easyorange.ai.testsupport.PropertyBindings;
 import com.cartethyia.easyorange.common.exception.BusinessException;
 import com.cartethyia.easyorange.common.result.Result;
 import com.cartethyia.easyorange.common.security.AuthUser;
@@ -47,8 +45,7 @@ class ListingControllerTest {
     void setUp() {
         // 取不到执行器走内联执行（与正式装配无关），单测聚焦身份归属与事件转发
         lenient().when(taskExecutors.getIfAvailable()).thenReturn(null);
-        controller = new ListingController(
-                autoListingService, new SseKeepalive(), PropertyBindings.bind(AiProperties.class), taskExecutors);
+        controller = new ListingController(autoListingService, new SseChannel(60_000, 60_000, taskExecutors));
         setAuthUser("user-1");
     }
 
