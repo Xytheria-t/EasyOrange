@@ -98,7 +98,7 @@ class ProductQueryHandlerTest {
         ProductVO result = queryHandler.getProductById("1");
 
         assertThat(result).isNotNull();
-        assertThat(result.getId()).isEqualTo("1");
+        assertThat(result.id()).isEqualTo("1");
         verify(productRepository, never()).findById(any());
     }
 
@@ -119,7 +119,7 @@ class ProductQueryHandlerTest {
         ProductVO result = queryHandler.getProductById("1");
 
         assertThat(result).isNotNull();
-        assertThat(result.getId()).isEqualTo("1");
+        assertThat(result.id()).isEqualTo("1");
         verify(productRepository).findById(ProductId.of("1"));
     }
 

@@ -47,10 +47,10 @@ class CacheSerializerRoundTripTest {
 
         assertThat(restored).isInstanceOf(ProductVO.class);
         ProductVO product = (ProductVO) restored;
-        assertThat(product.getId()).isEqualTo("1");
-        assertThat(product.getTitle()).isEqualTo("测试商品");
-        assertThat(product.getPrice()).isEqualByComparingTo("100");
-        assertThat(product.getStock()).isEqualTo(10);
+        assertThat(product.id()).isEqualTo("1");
+        assertThat(product.title()).isEqualTo("测试商品");
+        assertThat(product.price()).isEqualByComparingTo("100");
+        assertThat(product.stock()).isEqualTo(10);
     }
 
     @Test
