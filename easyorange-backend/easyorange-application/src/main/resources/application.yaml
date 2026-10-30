@@ -485,26 +485,32 @@ easyorange:
       max-entries: 200
       ttl-hours: 24
     tool-loop:             # 多步工具循环（两条 AI 主线共用内核）— 轮数上限含 finish 轮
-      # 典型轨迹 search → 计算/详情 → remember → finish 需 4~5 步，取 7 留换词 / 多意图追问余量；
-      # 达到上限未 finish 用已积累观察强制收敛，轮数分布见 easyorange.ai.chat.rounds
+      # 7 是临时标定：典型轨迹 search → 计算/详情 → remember → finish 需 4~5 轮，留换词 / 多意图余量。
+      # 校准规则见 AiProperties.ToolLoop（p99 + 2，step_limit 占比 < 5%）；实测 7 轮富轨迹 62s，
+      # 改这个数要重算 session-lock-wait-seconds 与 stream.timeout-ms
       max-rounds: 7
     chat:                  # 多轮对话记忆 — Redis 会话窗口（短期）
       session-ttl-hours: 24
       history-limit: 6
       # 会话级互斥锁等待上限（秒）— 同一会话的并发请求排队，避免两轮生成互相污染上下文。
-      # 上限需覆盖最坏一轮富轨迹的端到端耗时（实测 7 轮 62s），超时按「会话繁忙」降级而非无限等待
-      session-lock-wait-seconds: 90
+      # 只覆盖普通轮次的排队（22~28s），不覆盖整条富轨迹：等满 62s 再加自身执行必然撞流预算；
+      # 超时按「会话繁忙」降级。联合约束：本值 ≤ 流预算的一半（绑定期校验）
+      session-lock-wait-seconds: 30
       # 历史注入 prompt 的 token 预算（估算口径见 TokenEstimator）— 轮数窗口之上的第二道裁剪，
       # 超限从最新向前保留连续窗口；<=0 关闭。指标：easyorange.ai.chat.context.tokens / .trim
       max-history-tokens: 2000
     stream:                # 流式响应总预算（ms）— 两个 SSE 端点的 emitter 超时与流式异步客户端 callTimeout 同源，
-      timeout-ms: 120000   # 须大于 chat.session-lock-wait-seconds（绑定期校验）；非流式单次调用超时见各模型槽位
+      timeout-ms: 120000   # 须 ≥ 两倍锁等待、且大于 text / vision 槽位单次超时（都为绑定期校验）；非流式单次调用超时见各模型槽位
     listing:               # 发布助手（卖家侧）— 决策复用 decision 快模型，记账走 auto_listing 场景预算
       # 取图主机白名单（精确匹配主机名）：命中的主机跳过内网地址校验 —— 其余一律只放行公网，
       # 挡的是「填个内网/云元数据 URL 让服务端替我访问」。默认空；自建图床落内网时才需要开
       allowed-image-hosts: []
       # 服务端取图转 data URL 的单张下载超时（ms）
       image-download-timeout-ms: 10000
+      # 进模型前缩放的最长边像素 — 原图直传会把 9 张图的请求体推到几十 MB
+      max-image-edge-px: 1280
+      # 线索识别喂给视觉模型的图片张数上限 — 线索只要品名/品类/成色，最终生成仍用全部原图
+      clue-max-images: 3
     pricing:               # 模型单价表 — 成本报表货币化依据（元/百万 token，键对齐 eo_ai_call_log.model）
       # 价目是「排序与汇报」口径不对账：供应商调价后改这里；缺条目的模型只出 token 不出钱（宁缺不估）
       # 可选 cache-hit-input-per-million：供应商有缓存命中档时填（缺省按未命中价折算，报表偏保守）

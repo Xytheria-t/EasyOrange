@@ -52,7 +52,7 @@ class AiPropertiesValidationTest {
     }
 
     @Test
-    @DisplayName("流总预算必须盖过会话锁等待 —— 构造器兜底路径违反即抛")
+    @DisplayName("锁等待不得超过流预算的一半 —— 构造器兜底路径违反即抛")
     void streamTimeoutMustCoverSessionLockWait() {
         var chat = new AiProperties.Chat(24, 6, 2000, 200);
         var stream = new AiProperties.Stream(120000);
@@ -63,10 +63,20 @@ class AiPropertiesValidationTest {
     }
 
     @Test
-    @DisplayName("流总预算必须盖过会话锁等待 —— 绑定路径同样拦截")
+    @DisplayName("锁等待不得超过流预算的一半 —— 绑定路径同样拦截")
     void streamTimeoutMustCoverSessionLockWaitViaBinding() {
         assertThatThrownBy(() -> PropertyBindings.bind(AiProperties.class, "chat.session-lock-wait-seconds", "200"))
                 .hasStackTraceContaining("stream.timeout-ms");
+    }
+
+    @Test
+    @DisplayName("流预算必须大于生成槽位单次超时 —— 否则循环降级后没有时间出答案")
+    void streamTimeoutMustCoverGenerationCall() {
+        var text = new AiProperties.Text(null, null, null, null, 120000);
+        assertThatThrownBy(() -> new AiProperties(
+                        text, null, null, null, null, null, null, null, null, null, null, null, null, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("text.timeout");
     }
 
     private static void assertViolates(String key, String value, String path) {

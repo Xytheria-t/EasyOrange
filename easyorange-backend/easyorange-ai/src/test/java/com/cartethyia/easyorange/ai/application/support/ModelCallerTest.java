@@ -36,6 +36,7 @@ import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.EmbeddingResponse;
 import org.springframework.ai.embedding.EmbeddingResponseMetadata;
+import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 
 @ExtendWith(MockitoExtension.class)
@@ -294,6 +295,33 @@ class ModelCallerTest {
         }
 
         /** 只用到 title，够验证反序列化走通即可。 */
+        private record Listing(String title) {}
+    }
+
+    @Nested
+    @DisplayName("callJson（带 scope 的文本结构化输出）")
+    class ScopedCallJsonTests {
+
+        @Test
+        @DisplayName("纯文本 JSON 输出：解析成结构体并按 json_object 下发（视觉降级路径）")
+        void callJson_parsesJsonWithResponseFormat() {
+            when(chatModel.call(any(Prompt.class))).thenReturn(textResponse("{\"title\":\"二手相机\"}"));
+
+            Optional<Listing> result = modelCaller.callJson(
+                    ModelRouter.ROLE_TEXT, ModelCallScope.AUTO_LISTING, "system", "user", Listing.class);
+
+            assertThat(result).isPresent();
+            assertThat(result.get().title()).isEqualTo("二手相机");
+
+            var captor = ArgumentCaptor.forClass(Prompt.class);
+            verify(chatModel).call(captor.capture());
+            assertThat(captor.getValue().getOptions())
+                    .isInstanceOfSatisfying(
+                            OpenAiChatOptions.class,
+                            options -> assertThat(options.getResponseFormat().getType())
+                                    .isEqualTo(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT));
+        }
+
         private record Listing(String title) {}
     }
 

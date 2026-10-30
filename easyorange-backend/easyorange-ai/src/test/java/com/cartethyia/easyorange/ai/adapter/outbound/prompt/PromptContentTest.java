@@ -88,8 +88,8 @@ class PromptContentTest {
         var bumpedVersions = java.util.Map.of(
                 "ai_chat_tool_system", "v4.6.1",
                 "ai_chat_system", "v1.4.1",
-                "auto_listing", "v2.0.0",
-                "auto_listing_tool_system", "v1.1.1",
+                "auto_listing", "v2.3.0",
+                "auto_listing_tool_system", "v1.2.0",
                 "auto_listing_image_clues", "v1.0.1");
         for (String name : ALL_PROMPTS) {
             var template = registry.getLatest(name).orElseThrow();

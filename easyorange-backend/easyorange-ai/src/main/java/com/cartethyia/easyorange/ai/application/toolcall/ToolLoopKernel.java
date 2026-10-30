@@ -42,6 +42,10 @@ public class ToolLoopKernel {
     /** 收敛轮工具名 — 两条工具面共享的协议词汇；各链路常量与之同字面，由测试钉住。 */
     private static final String FINISH_TOOL = "finish";
 
+    /** 末轮提示 — 模型看不到循环轮次，不提示就会在最后一轮继续选工具、随后被外层的强制收敛接走。 */
+    private static final String LAST_ROUND_REMINDER =
+            "系统提示：本次循环只剩最后一轮决策，请直接调用 finish 交给最终生成；" + "本轮再调用其他工具，其观察不会再进入决策。";
+
     private final ToolCallStepTracePort tracePort;
     private final IdGenerator idGenerator;
     private final ObservationRegistry observationRegistry;
@@ -49,10 +53,10 @@ public class ToolLoopKernel {
     /**
      * 一次循环的规格 —— 两条链路的差异全在这里注入（含每轮的决策函数），内核不认识业务语义。
      * <p>
-     * 十一项分三类：① 首轮上下文（{@code systemPrompt} / {@code firstUserMessage}）；② 每轮要用什么
+     * 十二项分三类：① 首轮上下文（{@code systemPrompt} / {@code firstUserMessage}）；② 每轮要用什么
      * （{@code toolCallbacks} / {@code maxRounds} / {@code roundDecider}）；③ 出事与观测（{@code budgetExhausted}
-     * 每轮问一次、{@code decisionFailedFallback} 决策失败时调、{@code sessionId} / {@code userId} /
-     * {@code streamHandler} / {@code listener}）。
+     * 与 {@code deadlineExceeded} 每轮各问一次、{@code decisionFailedFallback} 决策失败时调、{@code sessionId} /
+     * {@code userId} / {@code streamHandler} / {@code listener}）。
      * <p>
      * {@code userId} 是已归属的值（评估跑批传 null），归属判定留在各链路编排器（同一口径还管工具面的偏好归属）。
      * <p>
@@ -67,6 +71,8 @@ public class ToolLoopKernel {
             int maxRounds,
             RoundDecider roundDecider,
             BooleanSupplier budgetExhausted,
+            /* 墙钟截止由链路按自己的外层预算算好（chat 扣锁等待与生成超时，listing 只在流式路径设），内核只问不认来源。 */
+            BooleanSupplier deadlineExceeded,
             /* 决策失败出口的降级动作（chat 按原始问题补检索一次、listing 无操作），异常自担不外抛。 */
             Runnable decisionFailedFallback,
             @Nullable String sessionId,
@@ -99,7 +105,7 @@ public class ToolLoopKernel {
         }
     }
 
-    /** 主循环 —— 四条出口都在这里：预算尽 / 决策失败 / 模型收敛（finish）/ 轮数用尽。 */
+    /** 主循环 —— 四条出口都在这里：预算尽（token / 墙钟）/ 决策失败 / 模型收敛（finish）/ 轮数用尽。 */
     private Result executeLoop(Spec spec) {
         // 与调用日志 / Langfuse 同一条 trace：优先取当前 OTel 上下文，纯单测无 span 时才补一个 id
         String traceId = AiMdcContext.traceId();
@@ -119,6 +125,17 @@ public class ToolLoopKernel {
                         spec.sessionId(),
                         rounds);
                 return new Result(ToolLoopOutcome.BUDGET, rounds, List.copyOf(toolPath));
+            }
+            if (round > 1 && spec.deadlineExceeded().getAsBoolean()) {
+                // 与 token 预算同一个降级动作（观察不丢），日志 reason 分开归因：时间打满和额度打满的处置不同
+                log.warn(
+                        "action=tool_call_loop_degraded, reason=deadline, sessionId={}, rounds={}",
+                        spec.sessionId(),
+                        rounds);
+                return new Result(ToolLoopOutcome.BUDGET, rounds, List.copyOf(toolPath));
+            }
+            if (round == spec.maxRounds()) {
+                transcript.appendReminder(LAST_ROUND_REMINDER);
             }
             List<ToolCallStep> steps =
                     spec.roundDecider().nextSteps(spec.sessionId(), transcript.messages(), spec.toolCallbacks());

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -39,9 +40,9 @@ import tools.jackson.databind.ObjectMapper;
  * 在链路里的位置：决策（{@code ToolCallDecider}）、生成、检索、评估四条路都从这里出。角色化的三类调用（工具 / JSON /
  * 多模态）自己经 {@link ModelRouter} 解析模型 bean，调用方只声明角色键 —— 生成与向量化各自只有一个候选 bean，套路由
  * 是空转，仍由调用方直接注入。带 {@link ModelCallScope} 的方法一律经 {@link ModelCallRecorder} 执行（落 eo_ai_call_log
- * 与场景预算记账），治理出口唯一；唯一例外是 {@link #callJson}，专供 LLM-as-Judge 离线评估、刻意不记账。按角色分隔多轮
- * 消息走 {@link #callText(ChatModel, ModelCallScope, List)} 重载 —— 历史不进单条 user 消息，前缀稳定才能命中供应商 KV
- * cache 折扣计价。
+ * 与场景预算记账），治理出口唯一；唯一例外是 {@link #callJson(String, String, String)}，专供 LLM-as-Judge
+ * 离线评估、刻意不记账。按角色分隔的多轮消息走 {@link #callText(ChatModel, ModelCallScope, List)} 重载——
+ * 历史不进单条 user 消息，前缀稳定才能命中供应商 KV cache 折扣计价。
  */
 @Slf4j
 @Component
@@ -116,15 +117,21 @@ public class ModelCaller {
     /** 生成链路的主备调用 — 主模型熔断 / 失败时切配置的 fallback bean；未配置则原样抛给外层降级。 */
     private CallOutcome<String> callChatWithFallback(
             ChatModel chatModel, ModelCallScope scope, List<Message> messages) {
+        return callChatWithFallback(chatModel, model -> scopedOptions(model, scope), messages);
+    }
+
+    /** 主备共用的调用骨架 — options 按「实际要调的模型」现构：换模型后连接、模型名与输出上限一起换。 */
+    private CallOutcome<String> callChatWithFallback(
+            ChatModel chatModel, Function<ChatModel, @Nullable OpenAiChatOptions> options, List<Message> messages) {
         Supplier<CallOutcome<String>> primary =
-                () -> chatOutcome(chatModel.call(new Prompt(messages, scopedOptions(chatModel, scope))));
+                () -> chatOutcome(chatModel.call(new Prompt(messages, options.apply(chatModel))));
         // 惰性解析：fallback bean 配错时只在主模型真的失败后才暴露，不能拖垮健康的主链路
         Supplier<CallOutcome<String>> fallback = modelRouter.hasFallback()
                 ? () -> {
                     ChatModel model = modelRouter
                             .chooseFallback()
                             .orElseThrow(() -> new IllegalStateException("fallback-model 已配置但 bean 未解析"));
-                    return chatOutcome(model.call(new Prompt(messages, scopedOptions(model, scope))));
+                    return chatOutcome(model.call(new Prompt(messages, options.apply(model))));
                 }
                 : null;
         return callGuard.execute(CIRCUIT_GENERATION, primary, fallback);
@@ -158,8 +165,24 @@ public class ModelCaller {
         return textOf(response);
     }
 
+    /** 文本结构化输出（带记账 + 主备）：与 {@link #callJsonWithImages} 同一解析口径，供视觉不可用时的纯文本降级。 */
+    public <T> Optional<T> callJson(
+            String role, ModelCallScope scope, String systemPrompt, String userMessage, Class<T> responseType) {
+        ChatModel chatModel = modelRouter.chooseForRole(role);
+        String json = callRecorder.record(
+                scope,
+                chatModel,
+                systemPrompt + userMessage,
+                () -> callChatWithFallback(
+                        chatModel,
+                        model -> jsonOptions(model, maxTokensOf(scope)),
+                        systemUser(systemPrompt, userMessage)));
+        return parseJson(scope, json, responseType);
+    }
+
     /** 多模态结构化输出：图片与「要哪些字段」同一次请求给到视觉模型。刻意不做「视觉模型写自由文本、文本模型再转
-     * JSON」两段式 —— 第二次调用看不到图片，多付一次调用的钱与延迟，还丢掉没写进文字的画面细节。 */
+     * JSON」两段式 —— 第二次调用看不到图片，多付一次调用的钱与延迟，还丢掉没写进文字的画面细节。主备不在这里做：
+     * 全局 fallback 是文本 bean、未必支持视觉，视觉降级由发布链路换角色重试承担。 */
     public <T> Optional<T> callJsonWithImages(
             String role,
             ModelCallScope scope,

@@ -24,7 +24,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
-import type { AutoListingResult } from '@/api/aiApi';
+import type { AutoListingResult, ComplianceStatus } from '@/api/aiApi';
 import { productApi } from '@/api/productApi';
 import { AiPhotoCapture } from '@/components/ai/AiPhotoCapture';
 import { Input, Label } from '@/components/ui';
@@ -76,6 +76,14 @@ function PublishPage() {
     } = useAutoListing();
     // 拍照识别的建议原文：随商品一起提交，供管理端按字段统计「AI 建议 vs 卖家最终值」的采纳率
     const [aiSuggestion, setAiSuggestion] = useState<AutoListingResult | null>(null);
+    // 视觉降级标记：图片没参与生成时提示卖家核对，避免把纯文本猜测当成看图结果
+    const [imageUsed, setImageUsed] = useState<boolean | null>(null);
+    const [sellerNote, setSellerNote] = useState('');
+    // 合规结论单独展示，不塞进商品描述：禁售时直接阻断发布
+    const [compliance, setCompliance] = useState<{
+        status: ComplianceStatus;
+        reason: string;
+    } | null>(null);
     const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [activeSection, setActiveSection] = useState(0);
@@ -111,6 +119,14 @@ function PublishPage() {
         if (autoListingResult) {
             // 建议原文总是留档（采纳率算的是「建议 vs 最终值」，与是否覆盖表单无关）
             setAiSuggestion(autoListingResult);
+            setImageUsed(autoListingResult.imageUsed);
+            setCompliance({
+                status: autoListingResult.complianceStatus,
+                reason: autoListingResult.complianceReason,
+            });
+            if (autoListingResult.complianceStatus === 'PROHIBITED') {
+                addToast({ type: 'error', message: '该商品疑似禁售，已阻止发布；请确认平台规则' });
+            }
             // 只填用户没亲手改过的字段：否则「识别 → 手改 → 再识别」会把人的修改冲掉
             const dirty = formState.dirtyFields;
             if (!dirty.name) {
@@ -136,7 +152,7 @@ function PublishPage() {
             }
             clearAutoListing();
         }
-    }, [autoListingResult, categories, setValue, clearAutoListing, formState.dirtyFields]);
+    }, [autoListingResult, categories, setValue, clearAutoListing, formState.dirtyFields, addToast]);
 
     const handleDragStart = (index: number) => {
         dragItemRef.current = index;
@@ -192,6 +208,11 @@ function PublishPage() {
     };
 
     const handleFormSubmit = async (data: PublishFormData, isDraft: boolean) => {
+        // 合规结论是 LLM 提示层，挡住发布而不是挡住存草稿；最终仍由平台审核兜底
+        if (!isDraft && compliance?.status === 'PROHIBITED') {
+            addToast({ type: 'error', message: '该商品疑似禁售，已阻止发布' });
+            return;
+        }
         const payload = buildProductPayload(data, aiSuggestion ?? undefined);
 
         try {
@@ -431,9 +452,14 @@ function PublishPage() {
                                 {vals.imageUrls.length > 0 && (
                                     <>
                                         <AiPhotoCapture
-                                            onAnalyze={() => analyzeImages(vals.imageUrls)}
+                                            onAnalyze={() => {
+                                                setCompliance(null);
+                                                analyzeImages(vals.imageUrls, sellerNote);
+                                            }}
                                             isLoading={autoListingLoading}
                                             hasImages={vals.imageUrls.length > 0}
+                                            sellerNote={sellerNote}
+                                            onSellerNoteChange={setSellerNote}
                                             failure={autoListingFailure}
                                         />
                                         {/* 识别跑过才占位：空态挂「已思考 0 步」纯噪音 */}
@@ -768,6 +794,32 @@ function PublishPage() {
                             </div>
                         </section>
 
+                        {/* 视觉降级提示 — 图片没参与生成时提示核对，别把纯文本猜测当看图结果 */}
+                        {imageUsed === false && (
+                            <div className="compliance-banner-v2" role="status">
+                                <AlertCircle size={16} />
+                                <span>本次未使用原图（视觉识别不可用），标题与描述来自文字线索，请核对后再发布</span>
+                            </div>
+                        )}
+
+                        {/* 合规结论 — 禁售阻断发布，限制/未知只提示 */}
+                        {compliance && compliance.status !== 'ALLOWED' && (
+                            <div
+                                className={`compliance-banner-v2 ${compliance.status === 'PROHIBITED' ? 'is-blocking' : ''}`}
+                                role="alert"
+                            >
+                                <AlertCircle size={16} />
+                                <span>
+                                    {compliance.status === 'PROHIBITED'
+                                        ? '该商品疑似禁售，已阻止发布'
+                                        : compliance.status === 'RESTRICTED'
+                                          ? '该类目存在发布限制，请先确认平台规则'
+                                          : '未查到明确的合规结论，发布前请自行确认平台规则'}
+                                    {compliance.reason ? `：${compliance.reason}` : ''}
+                                </span>
+                            </div>
+                        )}
+
                         {/* Info Banner */}
                         <div className="info-banner-v2">
                             <Info size={18} />
@@ -792,7 +844,11 @@ function PublishPage() {
                             >
                                 保存草稿
                             </Button>
-                            <Button className="btn-publish-v2" onClick={onSubmitPublish} disabled={isSubmitting}>
+                            <Button
+                                className="btn-publish-v2"
+                                onClick={onSubmitPublish}
+                                disabled={isSubmitting || compliance?.status === 'PROHIBITED'}
+                            >
                                 {isSubmitting ? (
                                     <>
                                         <Loader2 size={18} className="animate-spin" />

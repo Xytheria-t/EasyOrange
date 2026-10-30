@@ -73,21 +73,31 @@ public record AiProperties(
             toolLoop = new ToolLoop(7);
         }
         if (chat == null) {
-            chat = new Chat(24, 6, 2000, 90);
+            chat = new Chat(24, 6, 2000, 30);
         }
         if (stream == null) {
             stream = new Stream(120000);
         }
         if (listing == null) {
-            listing = new Listing(List.of(), 10000);
+            listing = new Listing(List.of(), 10000, 1280, 3);
         }
         if (resilience == null) {
             resilience = new Resilience(true, 5, 30, 1);
         }
-        // 流预算必须盖过会话锁等待：等待发生在流内且期间无事件可发，预算小于等待等于注定超时
-        if (stream.timeoutMs() <= chat.sessionLockWaitSeconds() * 1000L) {
+        // 锁等待最多吃掉一半流预算：等待与执行串行，两者之和必须落进同一个预算。等满一条 62s 的富轨迹再加
+        // 自身执行必然超时，所以等待上限只覆盖普通轮次的排队（22~28s），超时按业务提示返回。
+        if (chat.sessionLockWaitSeconds() * 2000L > stream.timeoutMs()) {
             throw new IllegalArgumentException("easyorange.ai.stream.timeout-ms(" + stream.timeoutMs()
-                    + ") 必须大于 chat.session-lock-wait-seconds(" + chat.sessionLockWaitSeconds() + "s) 的毫秒数");
+                    + ") 必须不小于两倍的 chat.session-lock-wait-seconds(" + chat.sessionLockWaitSeconds() + "s)");
+        }
+        // 循环降级后还要有一次完整生成：流预算必须大于生成槽位的单次超时，否则「先降级再生成」也没时间
+        if (stream.timeoutMs() <= text.timeout()) {
+            throw new IllegalArgumentException("easyorange.ai.stream.timeout-ms(" + stream.timeoutMs()
+                    + ") 必须大于 easyorange.ai.text.timeout(" + text.timeout() + "ms)");
+        }
+        if (stream.timeoutMs() <= vision.timeout()) {
+            throw new IllegalArgumentException("easyorange.ai.stream.timeout-ms(" + stream.timeoutMs()
+                    + ") 必须大于 easyorange.ai.vision.timeout(" + vision.timeout() + "ms)");
         }
     }
 
@@ -199,6 +209,11 @@ public record AiProperties(
      * 多步工具循环的公共上限 — 循环机制与三口径降级都在 {@link
      * com.cartethyia.easyorange.ai.application.toolcall.ToolLoopKernel}，上限随之共用；两条链路的差异只在
      * {@code Spec} 注入，不按链路再分叉（发布典型 4 步、买家 4~5 步，7 覆盖两者，多出的余量只在模型不收敛时消耗）。
+     * <p>
+     * 7 是临时标定值：典型轨迹 4~5 轮（含 finish），校准规则 = {@code ceil(p99(轮数)) + 2}（一轮 finish、一轮换词），
+     * 样本 ≥ 200 且 {@code step_limit} 占比 &lt; 5% 视为达标。这个数还被另外两个上限默默引用——实测 7 轮富轨迹
+     * 62s（单轮约 9s），{@code @Max(10)} ≈ 89s 已接近流预算扣掉锁等待后的执行窗口；改上限必须重算
+     * {@code stream.timeout-ms} 与 {@code chat.session-lock-wait-seconds}。
      *
      * @param maxRounds 单次循环上限（含 finish 轮）：典型轨迹 search → 计算/详情 → remember
      *     → finish 需 4~5 步，取 7 留一轮换词 / 多意图追问的余量——上限过紧会逼富轨迹中途强制收敛
@@ -213,20 +228,21 @@ public record AiProperties(
      *     {@link com.cartethyia.easyorange.ai.domain.model.TokenEstimator}），轮数窗口之上的第二道裁剪；&lt;=0
      *     关闭。超限只裁历史、不影响生成（生成侧由 maxTokensPerCall 兜底）
      * @param sessionLockWaitSeconds 同会话串行锁的获取等待上限（秒）：同会话 load→loop→save 非原子，
-     *     并发请求会互相串写历史；上限需覆盖最坏 7 轮富轨迹的端到端耗时（实测 62s），超时按
-     *     「会话处理中」业务提示返回
+     *     并发请求会互相串写历史；上限只覆盖普通轮次的排队（22~28s），不覆盖整条富轨迹——等满一条 62s 的
+     *     富轨迹再加自身执行必然撞流预算。超时按「会话处理中」业务提示返回，比拖到流超时更早也更可解释
      */
     public record Chat(
             @DefaultValue("24") int sessionTtlHours,
             @DefaultValue("6") int historyLimit,
             @DefaultValue("2000") int maxHistoryTokens,
-            @DefaultValue("90") int sessionLockWaitSeconds) {}
+            @DefaultValue("30") int sessionLockWaitSeconds) {}
 
     /**
      * 流式响应总预算（毫秒）— 一条流式回答从开流到收尾的硬上限，三个消费方同源：两个 SSE 端点的 emitter
      * 超时（{@code ChatController} / {@code ListingController}）、流式异步客户端的 callTimeout（{@code
      * ModelConfig}——callTimeout 覆盖整条流的读取，取流总预算而非槽位单次超时，否则长回答会在读取中途被掐；
-     * 非流式调用的超时由各槽位 {@code timeout} 经 sync 客户端承担）。必须盖过会话锁等待（绑定期校验）。
+     * 非流式调用的超时由各槽位 {@code timeout} 经 sync 客户端承担）。三条联合约束在构造器里校验：锁等待最多占
+     * 一半预算、且必须给生成槽位留出一次完整调用——循环降级后还能把观察写成答案。
      */
     public record Stream(@DefaultValue("120000") long timeoutMs) {}
 
@@ -236,10 +252,15 @@ public record AiProperties(
      * @param allowedImageHosts 取图主机白名单（精确匹配主机名，大小写不敏感）——命中的主机跳过内网地址
      *     校验，默认空只放行公网；自建图床落内网才需要开，也是本地 HttpServer 用例能跑通真实下载路径的唯一入口
      * @param imageDownloadTimeoutMs 服务端取图转 data URL 的单次下载超时，超时整体按「识别失败」降级
+     * @param maxImageEdgePx 进模型前缩放的最长边像素；原图直传会把 9 张图的请求体推到几十 MB，拖高首 token 延迟
+     * @param clueMaxImages 线索识别喂给视觉模型的图片张数上限 —— 线索只要品名 / 品类 / 成色，不必付满 9 张的
+     *     input token；最终生成仍用全部原图
      */
     public record Listing(
             List<String> allowedImageHosts,
-            @Min(1) @DefaultValue("10000") long imageDownloadTimeoutMs) {
+            @Min(1) @DefaultValue("10000") long imageDownloadTimeoutMs,
+            @Min(256) @DefaultValue("1280") int maxImageEdgePx,
+            @Min(1) @DefaultValue("3") int clueMaxImages) {
 
         public Listing {
             allowedImageHosts = allowedImageHosts == null ? List.of() : List.copyOf(allowedImageHosts);

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.cartethyia.easyorange.ai.adapter.inbound.web.dto.request.AutoListingRequest;
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
 import com.cartethyia.easyorange.ai.application.listing.AutoListingAppService;
 import com.cartethyia.easyorange.ai.config.AiProperties;
@@ -67,28 +68,31 @@ class ListingControllerTest {
     class AutoListingTests {
 
         @Test
-        @DisplayName("图片分析 — 返回 AutoListingResult，登录身份随调用归属 trace")
+        @DisplayName("图片分析 — 卖家备注随请求透传，登录身份随调用归属 trace")
         void autoListing_success() {
-            var expected = new AutoListingResult("在管 iPhone 14", "99新", new BigDecimal("4500"), "手机数码", "2", "广州");
-            when(autoListingService.generateListing(anyList(), eq("user-1"), isNull()))
+            var expected = new AutoListingResult(
+                    "在管 iPhone 14", "99新", new BigDecimal("4500"), "手机数码", "2", "广州", "ALLOWED", "", true);
+            when(autoListingService.generateListing(anyList(), eq("索尼 A7M3，快门两万次"), eq("user-1"), isNull()))
                     .thenReturn(expected);
 
             var imageUrls = List.of("https://example.com/img1.jpg", "https://example.com/img2.jpg");
-            Result<AutoListingResult> result = controller.autoListing(imageUrls);
+            Result<AutoListingResult> result =
+                    controller.autoListing(new AutoListingRequest(imageUrls, "索尼 A7M3，快门两万次"));
 
             assertThat(result.isSuccess()).isTrue();
             assertThat(result.data()).isEqualTo(expected);
             assertThat(result.data().title()).isEqualTo("在管 iPhone 14");
-            verify(autoListingService).generateListing(imageUrls, "user-1", null);
+            verify(autoListingService).generateListing(imageUrls, "索尼 A7M3，快门两万次", "user-1", null);
         }
 
         @Test
         @DisplayName("识别失败 — 业务异常向上抛，由全局异常处理转成 B8002（而不是 200 + null）")
         void autoListing_serviceThrows() {
-            when(autoListingService.generateListing(anyList(), any(), isNull()))
+            when(autoListingService.generateListing(anyList(), any(), any(), isNull()))
                     .thenThrow(BusinessException.of(AiResultCode.AI_UNAVAILABLE));
 
-            assertThatThrownBy(() -> controller.autoListing(List.of("https://example.com/img.jpg")))
+            assertThatThrownBy(() -> controller.autoListing(
+                            new AutoListingRequest(List.of("https://example.com/img.jpg"), null)))
                     .isInstanceOf(BusinessException.class)
                     .extracting(e -> ((BusinessException) e).getCode())
                     .isEqualTo("B8002");
@@ -100,27 +104,31 @@ class ListingControllerTest {
     class StreamTests {
 
         @Test
-        @DisplayName("流式识别 — 登录身份带进流式线程，service 收到非空步骤 handler")
+        @DisplayName("流式识别 — 登录身份与卖家备注带进流式线程，service 收到非空步骤 handler")
         void stream_passesHandlerAndIdentity() {
-            var expected = new AutoListingResult("在管 iPhone 14", "99新", new BigDecimal("4500"), "手机数码", "2", "广州");
-            when(autoListingService.generateListing(anyList(), eq("user-1"), any(ChatStreamHandler.class)))
+            var expected = new AutoListingResult(
+                    "在管 iPhone 14", "99新", new BigDecimal("4500"), "手机数码", "2", "广州", "ALLOWED", "", true);
+            when(autoListingService.generateListing(anyList(), eq("电池换过"), eq("user-1"), any(ChatStreamHandler.class)))
                     .thenReturn(expected);
 
-            SseEmitter emitter = controller.stream(List.of("https://example.com/img.jpg"));
+            SseEmitter emitter =
+                    controller.stream(new AutoListingRequest(List.of("https://example.com/img.jpg"), "电池换过"));
 
             assertThat(emitter).isNotNull();
             // 无容器 SseEmitter 上发 done / error 会静默收尾（IllegalStateException 被适配层吞掉），
             // 这里只验证身份与 handler 传递；事件协议由 SSE 适配层测试覆盖
-            verify(autoListingService).generateListing(anyList(), eq("user-1"), any(ChatStreamHandler.class));
+            verify(autoListingService)
+                    .generateListing(anyList(), eq("电池换过"), eq("user-1"), any(ChatStreamHandler.class));
         }
 
         @Test
         @DisplayName("业务异常（预算尽 / 识别失败）— 不向上抛，转 error 事件静默完成流")
         void stream_businessExceptionConvertsToErrorEvent() {
-            when(autoListingService.generateListing(anyList(), eq("user-1"), any(ChatStreamHandler.class)))
+            when(autoListingService.generateListing(anyList(), any(), eq("user-1"), any(ChatStreamHandler.class)))
                     .thenThrow(BusinessException.of(AiResultCode.TOKEN_BUDGET_EXCEEDED));
 
-            SseEmitter emitter = controller.stream(List.of("https://example.com/img.jpg"));
+            SseEmitter emitter =
+                    controller.stream(new AutoListingRequest(List.of("https://example.com/img.jpg"), null));
 
             assertThat(emitter).isNotNull();
         }

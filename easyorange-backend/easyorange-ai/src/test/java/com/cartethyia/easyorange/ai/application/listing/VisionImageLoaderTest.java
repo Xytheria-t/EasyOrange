@@ -10,6 +10,9 @@ import com.cartethyia.easyorange.ai.testsupport.PropertyBindings;
 import com.cartethyia.easyorange.framework.config.properties.FileUploadProperties;
 import com.cartethyia.easyorange.framework.file.storage.FileStoragePort;
 import com.sun.net.httpserver.HttpServer;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
@@ -18,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -228,5 +232,39 @@ class VisionImageLoaderTest {
         assertThatThrownBy(() -> loaderWithCap(16).toDataUrls(List.of("/api/file/big.jpg")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("大小上限");
+    }
+
+    @Test
+    @DisplayName("超过最长边的图进模型前缩到 1280（MIME 转 jpeg），控制请求体")
+    void oversizedImage_downscaled() throws Exception {
+        stubLocalFile("huge.png", pngBytes(2000, 1000));
+
+        var dataUrl = loader.toDataUrls(List.of("/api/file/huge.png")).getFirst();
+
+        assertThat(dataUrl).startsWith("data:image/jpeg;base64,");
+        var decoded = ImageIO.read(new ByteArrayInputStream(
+                Base64.getDecoder().decode(dataUrl.substring("data:image/jpeg;base64,".length()))));
+        assertThat(decoded).isNotNull();
+        assertThat(Math.max(decoded.getWidth(), decoded.getHeight())).isEqualTo(1280);
+    }
+
+    @Test
+    @DisplayName("小于最长边的图原样透传，不重编码")
+    void smallImage_passesThrough() throws Exception {
+        var content = pngBytes(200, 100);
+        stubLocalFile("small.png", content);
+
+        var dataUrl = loader.toDataUrls(List.of("/api/file/small.png")).getFirst();
+
+        assertThat(dataUrl).startsWith("data:image/png;base64,");
+        assertThat(Base64.getDecoder().decode(dataUrl.substring("data:image/png;base64,".length())))
+                .isEqualTo(content);
+    }
+
+    private static byte[] pngBytes(int width, int height) throws IOException {
+        var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        var out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 }

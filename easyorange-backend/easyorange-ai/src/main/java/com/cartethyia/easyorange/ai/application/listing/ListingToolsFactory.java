@@ -3,6 +3,7 @@ package com.cartethyia.easyorange.ai.application.listing;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
 import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
+import com.cartethyia.easyorange.ai.domain.port.MarketPriceStatsPort;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -20,8 +21,9 @@ public class ListingToolsFactory {
     private final KnowledgeRetrievalAppService retrievalService;
     private final ProductRetrievalAppService productRetrievalService;
     private final CategoryCatalogPort categoryCatalogPort;
+    private final MarketPriceStatsPort priceStatsPort;
 
     ListingTools create() {
-        return new ListingTools(retrievalService, productRetrievalService, categoryCatalogPort);
+        return new ListingTools(retrievalService, productRetrievalService, categoryCatalogPort, priceStatsPort);
     }
 }

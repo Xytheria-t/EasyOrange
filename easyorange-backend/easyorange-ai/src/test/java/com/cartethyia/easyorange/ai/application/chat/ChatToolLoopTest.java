@@ -399,7 +399,7 @@ class ToolCallLoopTest {
 
         assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.FINISHED);
         assertThat(steps.steps.get(1).tool()).isEqualTo(ChatTools.TOOL_MARKET_PRICE_STATS);
-        assertThat(steps.steps.get(1).observation()).isEqualTo("当前 2 件在售，均价 ¥4500，价格区间 ¥4200-¥4800");
+        assertThat(steps.steps.get(1).observation()).isEqualTo("当前仅 2 件在售（样本不足，仅作参考），均价 ¥4500，价格区间 ¥4200-¥4800");
         // 行情统计只吃已召回商品，不额外读详情
         verifyNoInteractions(productDetailPort);
     }

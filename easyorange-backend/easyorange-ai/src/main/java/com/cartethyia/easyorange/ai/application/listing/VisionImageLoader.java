@@ -3,6 +3,8 @@ package com.cartethyia.easyorange.ai.application.listing;
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.framework.config.properties.FileUploadProperties;
 import com.cartethyia.easyorange.framework.file.storage.FileStoragePort;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,10 +18,16 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import javax.imageio.ImageIO;
 import lombok.RequiredArgsConstructor;
+import net.coobird.thumbnailator.Thumbnails;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -42,9 +50,37 @@ public class VisionImageLoader {
     private final FileUploadProperties fileUploadProperties;
     private final AiProperties aiProperties;
 
-    /** 逐张转 data URL；任一失败即抛出，由调用方降级为「识别失败」（部分缺图的识别结果不可信）。 */
+    /** 逐张转 data URL；任一失败即抛出，由调用方降级为「识别失败」（部分缺图的识别结果不可信）。串行时 9 张远程图
+     * 最坏要等满 9 个下载超时，故并行取、按入参顺序拼回 —— 顺序是模型区分「第几张图」的唯一线索。 */
     public List<String> toDataUrls(List<String> imageUrls) {
-        return imageUrls.stream().map(this::toDataUrl).toList();
+        if (imageUrls.size() <= 1) {
+            return imageUrls.stream().map(this::toDataUrl).toList();
+        }
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<String>> futures = imageUrls.stream()
+                    .map(source -> executor.submit(() -> toDataUrl(source)))
+                    .toList();
+            var dataUrls = new ArrayList<String>(futures.size());
+            for (Future<String> future : futures) {
+                dataUrls.add(await(future));
+            }
+            return List.copyOf(dataUrls);
+        }
+    }
+
+    private static String await(Future<String> future) {
+        try {
+            return future.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("图片转换被中断", e);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new IllegalStateException("图片转换失败", cause);
+        }
     }
 
     private String toDataUrl(String source) {
@@ -197,7 +233,36 @@ public class VisionImageLoader {
         };
     }
 
-    private static String encode(byte[] bytes, String mime) {
-        return "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(bytes);
+    private String encode(byte[] bytes, String mime) {
+        Encoded normalized = normalize(bytes, mime);
+        return "data:" + normalized.mime() + ";base64," + Base64.getEncoder().encodeToString(normalized.bytes());
     }
+
+    /** 超过最长边才缩放；解码失败原样透传 —— 缩图是延迟优化，不能成为整单识别的新失败点。 */
+    private Encoded normalize(byte[] bytes, String mime) {
+        if (!mime.startsWith("image/") || "image/gif".equals(mime)) {
+            return new Encoded(bytes, mime);
+        }
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+            if (image == null) {
+                return new Encoded(bytes, mime);
+            }
+            int maxEdge = aiProperties.listing().maxImageEdgePx();
+            if (Math.max(image.getWidth(), image.getHeight()) <= maxEdge) {
+                return new Encoded(bytes, mime);
+            }
+            var out = new ByteArrayOutputStream();
+            Thumbnails.of(image)
+                    .size(maxEdge, maxEdge)
+                    .outputFormat("jpg")
+                    .outputQuality(0.85)
+                    .toOutputStream(out);
+            return new Encoded(out.toByteArray(), "image/jpeg");
+        } catch (Exception e) {
+            return new Encoded(bytes, mime);
+        }
+    }
+
+    private record Encoded(byte[] bytes, String mime) {}
 }

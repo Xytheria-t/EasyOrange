@@ -10,7 +10,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 
 /**
- * 模型路由 —— 按<b>模型角色</b>选模型 bean（decision 决策 / vision 视觉 / judge 评审），角色 → bean 名映射在
+ * 模型路由 —— 按<b>模型角色</b>选模型 bean（decision 决策 / vision 视觉 / text 文本 / judge 评审），角色 → bean 名映射在
  * {@code easyorange.ai.routing.roles}（yaml 可热更新），未配置的角色回退 {@code default-model}；接入新模型只改配置。
  * <p>
  * 在链路里的位置：{@link ModelCaller} 解析角色化调用时唯一的协作者 —— 调用方声明角色键，由本类挑出 bean 交回；
@@ -27,6 +27,10 @@ public class ModelRouter {
     public static final String ROLE_DECISION = "decision";
 
     public static final String ROLE_VISION = "vision";
+
+    /** 文本生成角色 —— 发布链路视觉不可用时的纯文本降级；未单独配置时落 default-model。 */
+    public static final String ROLE_TEXT = "text";
+
     public static final String ROLE_JUDGE = "judge";
 
     private final AiProperties aiProperties;

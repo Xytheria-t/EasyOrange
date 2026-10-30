@@ -69,6 +69,8 @@ public class ChatToolLoop {
      * @param streamHandler 可空：非流式路径不推 step 事件，trace / 指标照常
      * @param allowedTools 工具白名单，判定语义见 {@link #allows}；RAG 有效性对照的「无检索来源」臂据此只挂
      *                     {@link ChatTools#TOOL_FINISH}（消融变量只落在工具装配上）
+     * @param deadlineNanos 循环墙钟截止（绝对 {@code System.nanoTime}）— 由调用方从请求进入起算、扣掉收尾生成
+     *                     的槽位超时；{@code Long.MAX_VALUE} = 不限（评估跑批）
      */
     public record Input(
             String question,
@@ -77,7 +79,8 @@ public class ChatToolLoop {
             List<ChatTurn> history,
             List<UserPreference> prefs,
             @Nullable ChatStreamHandler streamHandler,
-            @Nullable Set<String> allowedTools) {
+            @Nullable Set<String> allowedTools,
+            long deadlineNanos) {
 
         public Input(
                 String question,
@@ -86,7 +89,18 @@ public class ChatToolLoop {
                 List<ChatTurn> history,
                 List<UserPreference> prefs,
                 @Nullable ChatStreamHandler streamHandler) {
-            this(question, sessionId, userId, history, prefs, streamHandler, null);
+            this(question, sessionId, userId, history, prefs, streamHandler, null, Long.MAX_VALUE);
+        }
+
+        public Input(
+                String question,
+                @Nullable String sessionId,
+                String userId,
+                List<ChatTurn> history,
+                List<UserPreference> prefs,
+                @Nullable ChatStreamHandler streamHandler,
+                @Nullable Set<String> allowedTools) {
+            this(question, sessionId, userId, history, prefs, streamHandler, allowedTools, Long.MAX_VALUE);
         }
 
         /** 白名单判定（装配过滤与降级补检索共用）：null = 不限（生产路径即全量工具面），非空只放行名单内工具。 */
@@ -128,7 +142,7 @@ public class ChatToolLoop {
         return Result.of(tools, result.outcome(), result.rounds(), result.toolPath());
     }
 
-    /** 组装内核所需的规格 —— 十一项经 builder 按名装配，与 {@link ToolLoopKernel.Spec} 的字段一一对应。 */
+    /** 组装内核所需的规格 —— 十二项经 builder 按名装配，与 {@link ToolLoopKernel.Spec} 的字段一一对应。 */
     private ToolLoopKernel.Spec spec(Input input, ChatTools tools) {
         return ToolLoopKernel.Spec.builder()
                 .systemPrompt(promptRegistry.require(CHAT_TOOL_PROMPT))
@@ -137,12 +151,18 @@ public class ChatToolLoop {
                 .maxRounds(aiProperties.toolLoop().maxRounds())
                 .roundDecider(roundDecider())
                 .budgetExhausted(() -> budgetGuard.exhausted(attributedUserId(input)))
+                .deadlineExceeded(() -> deadlineExceeded(input.deadlineNanos()))
                 .decisionFailedFallback(() -> fallbackSearch(input, tools))
                 .sessionId(input.sessionId())
                 .userId(attributedUserId(input))
                 .streamHandler(input.streamHandler())
                 .listener(metrics)
                 .build();
+    }
+
+    /** {@code Long.MAX_VALUE} 是「不限」哨兵：nanoTime 可以取负，不能拿 0 当未设置。 */
+    private static boolean deadlineExceeded(long deadlineNanos) {
+        return deadlineNanos != Long.MAX_VALUE && System.nanoTime() > deadlineNanos;
     }
 
     @Nullable

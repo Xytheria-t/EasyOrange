@@ -48,4 +48,12 @@ public final class ToolLoopTranscript {
         messages.add(AssistantMessage.builder().content("").toolCalls(rawCalls).build());
         messages.add(ToolResponseMessage.builder().responses(responses).build());
     }
+
+    /**
+     * 追加一条循环提示（末轮收敛）— 用 user 角色是因为协议允许 tool 观察之后跟 user 消息，而 system 消息放对话
+     * 中段并非所有供应商都接受。只在末尾追加、不重写已有消息：跨轮前缀逐字不变，KV cache 折扣仍然吃得到。
+     */
+    public void appendReminder(String reminder) {
+        messages.add(new UserMessage(reminder));
+    }
 }

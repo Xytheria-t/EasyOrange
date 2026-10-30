@@ -1,5 +1,6 @@
 package com.cartethyia.easyorange.ai.adapter.inbound.web.controller;
 
+import com.cartethyia.easyorange.ai.adapter.inbound.web.dto.request.AutoListingRequest;
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
 import com.cartethyia.easyorange.ai.application.listing.AutoListingAppService;
 import com.cartethyia.easyorange.ai.config.AiProperties;
@@ -16,11 +17,10 @@ import com.cartethyia.easyorange.common.result.Result;
 import com.cartethyia.easyorange.framework.util.SecurityContextUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
@@ -40,7 +40,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  */
 @Slf4j
 @SkipRateLimit
-@Tag(name = "AI 发布助手", description = "卖家发布助手：拍照识别单入口（视觉预识别 + 多步工具循环生成上架表单）")
+@Tag(name = "AI 发布助手", description = "卖家发布助手：拍照识别 + 可选卖家备注（视觉预识别 + 多步工具循环生成上架表单）")
 @Validated
 @RestController
 @RequestMapping("/api/ai")
@@ -66,21 +66,18 @@ public class ListingController {
     // 与 token 预算承担
     @SkipRepeatSubmit
     @PostMapping("/auto-listing")
-    @Operation(summary = "拍照识别生成上架表单（1-9 张图），身份取自登录态，非流式返回")
-    public Result<AutoListingResult> autoListing(
-            @RequestBody @NotEmpty(message = "请至少上传一张图片") @Size(max = 9, message = "图片数量不能超过 9 张")
-                    List<@NotBlank(message = "图片地址不能为空") String> imageUrls) {
+    @Operation(summary = "拍照识别生成上架表单（1-9 张图），可带卖家备注，身份取自登录态，非流式返回")
+    public Result<AutoListingResult> autoListing(@RequestBody @Valid AutoListingRequest request) {
         String userId = SecurityContextUtil.getUserContextOrThrow().userId();
-        return Result.success(autoListingService.generateListing(imageUrls, userId, null));
+        return Result.success(
+                autoListingService.generateListing(request.imageUrls(), request.sellerNote(), userId, null));
     }
 
     /** 流式识别 — 事件协议 step / outcome / done / error；身份在 servlet 线程解析后显式带进流式线程（与对话流式同型）。 */
     @SkipRepeatSubmit
     @PostMapping("/auto-listing/stream")
     @Operation(summary = "流式识别：只推 step / outcome / done / error 事件，预算尽转 error 不落 500")
-    public SseEmitter stream(
-            @RequestBody @NotEmpty(message = "请至少上传一张图片") @Size(max = 9, message = "图片数量不能超过 9 张")
-                    List<@NotBlank(message = "图片地址不能为空") String> imageUrls) {
+    public SseEmitter stream(@RequestBody @Valid AutoListingRequest request) {
         String userId = SecurityContextUtil.getUserContextOrThrow().userId();
         SseEmitter emitter = new SseEmitter(streamTimeoutMs);
         sseKeepalive.start(emitter);
@@ -89,7 +86,7 @@ public class ListingController {
             log.debug("sse emitter error, client gone", e);
             ChatController.completeQuietly(emitter);
         });
-        Runnable task = () -> runStream(emitter, imageUrls, userId);
+        Runnable task = () -> runStream(emitter, request.imageUrls(), request.sellerNote(), userId);
         var executor = taskExecutors.getIfAvailable();
         if (executor == null) {
             task.run();
@@ -100,9 +97,10 @@ public class ListingController {
     }
 
     /** 预算异常在切面（代理边界）抛出，进不了方法体，由这里转 error 事件而不是 500。 */
-    private void runStream(SseEmitter emitter, List<String> imageUrls, String userId) {
+    private void runStream(SseEmitter emitter, List<String> imageUrls, @Nullable String sellerNote, String userId) {
         try {
-            AutoListingResult result = autoListingService.generateListing(imageUrls, userId, listingHandler(emitter));
+            AutoListingResult result =
+                    autoListingService.generateListing(imageUrls, sellerNote, userId, listingHandler(emitter));
             ChatController.send(emitter, SseEmitter.event().name("done").data(result));
             ChatController.completeQuietly(emitter);
         } catch (ChatStreamAbortedException e) {

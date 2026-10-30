@@ -72,6 +72,12 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- 发布助手进模型前缩放图片 — 控制请求体与首 token 延迟 -->
+        <dependency>
+            <groupId>net.coobird</groupId>
+            <artifactId>thumbnailator</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-params</artifactId>

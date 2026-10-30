@@ -289,11 +289,12 @@ class GoldenSetEvaluatorTest {
                                 List.of(),
                                 List.of(ChatTools.TOOL_KNOWLEDGE_SEARCH, ChatTools.TOOL_FINISH)))));
         when(listingAppService.runToolLoop(isNull(), eq("索尼相机"), any(), isNull(), isNull()))
-                .thenReturn(new ListingLoopResult(List.of(), List.of(), ToolLoopOutcome.FINISHED, 4, fullPath));
+                .thenReturn(new ListingLoopResult(List.of(), List.of(), null, ToolLoopOutcome.FINISHED, 4, fullPath));
         when(listingAppService.runToolLoop(isNull(), eq("飞天茅台"), any(), isNull(), isNull()))
                 .thenReturn(new ListingLoopResult(
                         List.of(),
                         List.of(),
+                        null,
                         ToolLoopOutcome.FINISHED,
                         2,
                         List.of(ChatTools.TOOL_KNOWLEDGE_SEARCH, ChatTools.TOOL_FINISH)));
@@ -323,6 +324,7 @@ class GoldenSetEvaluatorTest {
                 .thenReturn(new ListingLoopResult(
                         List.of(),
                         List.of(),
+                        null,
                         ToolLoopOutcome.FINISHED,
                         3,
                         List.of(

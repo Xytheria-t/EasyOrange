@@ -4,16 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.ai.application.chat.ChatTools;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
+import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
+import com.cartethyia.easyorange.ai.domain.port.MarketPriceStatsPort;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,12 +34,13 @@ class ListingToolsTest {
     private final KnowledgeRetrievalAppService retrievalService = mock(KnowledgeRetrievalAppService.class);
     private final ProductRetrievalAppService productRetrievalService = mock(ProductRetrievalAppService.class);
     private final CategoryCatalogPort categoryCatalogPort = mock(CategoryCatalogPort.class);
+    private final MarketPriceStatsPort priceStatsPort = mock(MarketPriceStatsPort.class);
 
     private ListingTools tools;
 
     @BeforeEach
     void setUp() {
-        tools = new ListingTools(retrievalService, productRetrievalService, categoryCatalogPort);
+        tools = new ListingTools(retrievalService, productRetrievalService, categoryCatalogPort, priceStatsPort);
     }
 
     @Test
@@ -84,17 +90,28 @@ class ListingToolsTest {
     }
 
     @Test
-    @DisplayName("market_price_stats：召回前统计提示空集，召回后出行情")
-    void marketPriceStats_requiresRecallFirst() {
-        assertThat(tools.summarizeMarketPrice("看行情")).contains("暂无可统计的在售商品");
+    @DisplayName("market_price_stats：类目聚合优先；聚合查不到退回召回样本；两者皆空有明确观察")
+    void marketPriceStats_aggregatesByCategory_thenFallsBackToSample() {
+        // 类目聚合命中：不依赖召回
+        when(priceStatsPort.stats("手机数码"))
+                .thenReturn(Optional.of(PriceStats.fromAggregate(
+                                12, new BigDecimal("7000"), new BigDecimal("12000"), new BigDecimal("9500"))
+                        .orElseThrow()));
+        assertThat(tools.summarizeMarketPrice("看行情", "手机数码")).isEqualTo("当前 12 件在售，均价 ¥9500，价格区间 ¥7000-¥12000");
 
+        // 聚合查不到且无召回：明确空集
+        when(priceStatsPort.stats("相机")).thenReturn(Optional.empty());
+        assertThat(tools.summarizeMarketPrice("看行情", "相机")).contains("暂无可统计的在售商品");
+
+        // 聚合查不到但有召回：类目取自样本里出现最多者，退回样本统计
         when(productRetrievalService.search(anyString(), anyInt()))
                 .thenReturn(List.of(
                         new ProductHit("p-1", "索尼 A7M3", BigDecimal.valueOf(8000), "相机", "九五新", 0.9),
                         new ProductHit("p-2", "索尼 A7M3 套机", BigDecimal.valueOf(9000), "相机", "九五新", 0.8)));
         tools.searchProducts("召回同类", "索尼 A7M3");
-
-        assertThat(tools.summarizeMarketPrice("看行情")).isEqualTo("当前 2 件在售，均价 ¥8500，价格区间 ¥8000-¥9000");
+        assertThat(tools.summarizeMarketPrice("看行情", null)).isEqualTo("当前仅 2 件在售（样本不足，仅作参考），均价 ¥8500，价格区间 ¥8000-¥9000");
+        // 显式传参一次 + 样本推断一次
+        verify(priceStatsPort, times(2)).stats("相机");
     }
 
     @Test

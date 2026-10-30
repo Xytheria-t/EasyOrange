@@ -4,13 +4,21 @@ import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppS
 import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.support.RetrievalToolOutputs;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
+import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
+import com.cartethyia.easyorange.ai.domain.port.MarketPriceStatsPort;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
@@ -45,11 +53,14 @@ public class ListingTools {
     private final KnowledgeRetrievalAppService retrievalService;
     private final ProductRetrievalAppService productRetrievalService;
     private final CategoryCatalogPort categoryCatalogPort;
+    private final MarketPriceStatsPort priceStatsPort;
 
     /** 各轮召回物累加器 — 实例独占；读取走只读快照方法，不交出可变引用。 */
     private final List<KnowledgeHit> knowledgeHits = new ArrayList<>();
 
     private final List<ProductHit> productHits = new ArrayList<>();
+
+    private @Nullable PriceStats marketStats;
 
     List<KnowledgeHit> knowledgeHits() {
         return List.copyOf(knowledgeHits);
@@ -57,6 +68,12 @@ public class ListingTools {
 
     List<ProductHit> productHits() {
         return List.copyOf(productHits);
+    }
+
+    /** 最近一次行情统计 — 生成侧复用同一份数字，避免「决策看到的行情」与「生成写进 prompt 的行情」不一致。 */
+    @Nullable
+    PriceStats marketStats() {
+        return marketStats;
     }
 
     @Tool(
@@ -85,15 +102,38 @@ public class ListingTools {
         return turn.observation();
     }
 
-    // 顺序约束写进 schema 描述而不只写 system prompt：模型选工具时读的就是它，生成阶段才发现约束已晚一轮
-    /** 对商品累加器里的召回物算行情，零模型调用；累加器为空即统计到空集。 */
+    /**
+     * 行情统计 — 优先按类目查全量在售（总体口径），类目缺省或查不到时退回已召回样本；零模型调用。
+     * 与 product_search 解耦：模型拿到类目名即可直接统计，不必先召回一轮。
+     */
     @Tool(
             name = TOOL_MARKET_PRICE_STATS,
-            description = "对已召回的在售商品算行情（在售件数 / 均价 / 价格区间），作为建议售价的依据。"
-                    + "必须在 product_search 之后的轮次调用（同一轮里它会排在 product_search 前面而统计到空集）",
+            description = "统计平台在售同类商品的行情（在售件数 / 均价 / 价格区间），作为建议售价的依据。" + "传入平台类目名可统计该类目全量在售；不传则按此前召回的商品类目推断",
             resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
-    public String summarizeMarketPrice(@ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought) {
-        return RetrievalToolOutputs.priceStatsObservation(productHits);
+    public String summarizeMarketPrice(
+            @ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought,
+            @ToolParam(description = "平台类目名，取自 list_categories 或图片线索；不传则按已召回商品推断", required = false) @Nullable
+                    String categoryName) {
+        String category = categoryName == null || categoryName.isBlank() ? dominantCategory() : categoryName.trim();
+        Optional<PriceStats> stats = category == null ? Optional.empty() : priceStatsPort.stats(category);
+        if (stats.isEmpty()) {
+            stats = PriceStats.of(productHits);
+        }
+        marketStats = stats.orElse(null);
+        return stats.map(PriceStats::observation).orElse("暂无可统计的在售商品");
+    }
+
+    /** 已召回样本里出现次数最多的类目 — 模型没传类目时用它兜底，空集返回 null。 */
+    private @Nullable String dominantCategory() {
+        Map<String, Long> counts = productHits.stream()
+                .map(ProductHit::categoryName)
+                .filter(Objects::nonNull)
+                .filter(name -> !name.isBlank())
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+        return counts.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .orElse(null);
     }
 
     /** 取平台可用分类清单原样回给模型；平台没配分类时给空集提示。 */

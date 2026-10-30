@@ -12,6 +12,9 @@ const listingResult = {
     categoryName: '手机数码',
     conditionLevel: '2',
     location: '上海',
+    complianceStatus: 'ALLOWED',
+    complianceReason: '',
+    imageUsed: true,
 };
 
 /** SSE 桩 — hook 消费的是真流（fetch + ReadableStream），事件按帧序流入 */
@@ -50,6 +53,23 @@ describe('useAutoListing', () => {
         expect(result.current.result).toEqual(listingResult);
         expect(result.current.isLoading).toBe(false);
         expect(useUIStore.getState().toasts.at(-1)).toMatchObject({ type: 'success' });
+    });
+
+    it('卖家备注随请求体发送（照片看不出的信息要进决策上下文）', async () => {
+        let body: unknown;
+        server.use(
+            http.post('/api/ai/auto-listing/stream', async ({ request }) => {
+                body = await request.json();
+                return sseResponse(listingFrames);
+            })
+        );
+
+        const { result } = renderHook(() => useAutoListing());
+        await act(async () => {
+            await result.current.analyzeImages(['https://example.com/a.jpg'], '  快门两万次  ');
+        });
+
+        expect(body).toEqual({ imageUrls: ['https://example.com/a.jpg'], sellerNote: '快门两万次' });
     });
 
     it('后端返回业务错误码：错误提示直接采用后端文案（而不是零反馈或笼统兜底）', async () => {

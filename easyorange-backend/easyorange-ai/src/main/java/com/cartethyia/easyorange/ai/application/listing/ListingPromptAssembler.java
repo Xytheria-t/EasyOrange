@@ -3,7 +3,6 @@ package com.cartethyia.easyorange.ai.application.listing;
 import com.cartethyia.easyorange.ai.application.support.UntrustedText;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
-import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -22,22 +21,10 @@ final class ListingPromptAssembler {
             @Nullable ImageClues clues, @Nullable String sellerNote, List<String> categories) {
         var sb = new StringBuilder();
         if (clues != null) {
-            sb.append("""
-                    <image_clues>
-                    品名：%s
-                    品类候选：%s
-                    成色线索：%s
-                    可见细节：%s
-                    </image_clues>
-
-                    """.formatted(
-                            UntrustedText.stripTags(clues.itemName()),
-                            UntrustedText.stripTags(clues.categoryGuess()),
-                            UntrustedText.stripTags(clues.conditionHint()),
-                            UntrustedText.stripTags(String.join("；", clues.visibleDetails()))));
+            sb.append(clueBlock(clues)).append("\n\n");
         }
         if (sellerNote != null && !sellerNote.isBlank()) {
-            sb.append("<seller_note>\n%s\n</seller_note>\n\n".formatted(UntrustedText.stripTags(sellerNote)));
+            sb.append(noteBlock(sellerNote)).append("\n");
         }
         sb.append("""
                 <category_options>
@@ -47,10 +34,19 @@ final class ListingPromptAssembler {
         return sb.toString();
     }
 
-    /** 最终生成的 user 消息 — 观察块 + 分类块；行情与 market_price_stats 观察同源同值，空集写「无行情统计」对齐 price 置 null 的约束。 */
+    /**
+     * 最终生成的 user 消息 — 观察块 + 卖家备注（可缺省）+ 分类块；行情与 market_price_stats 观察同源，空集写
+     * 「无行情统计」。{@code clues} 只在视觉生成失败、退化为纯文本时传入——正常路径不吃二手转述。
+     */
     static String generatorUserText(
-            List<KnowledgeHit> knowledgeHits, List<ProductHit> productHits, List<String> categories) {
-        return """
+            List<KnowledgeHit> knowledgeHits,
+            @Nullable PriceStats priceStats,
+            @Nullable String sellerNote,
+            List<String> categories,
+            @Nullable ImageClues clues) {
+        String cluesBlock = clues == null ? "" : clueBlock(clues) + "\n\n";
+        return cluesBlock
+                + """
                 <observations>
                 平台规则结论：
                 %s
@@ -58,17 +54,32 @@ final class ListingPromptAssembler {
                 同类在售行情：
                 %s
                 </observations>
-
+                %s
                 <category_options>
                 %s
                 </category_options>
                 """.formatted(
-                        UntrustedText.stripTags(KnowledgeHit.format(knowledgeHits)),
-                        UntrustedText.stripTags(priceStatsText(productHits)),
-                        UntrustedText.stripTags(String.join("、", categories)));
+                                UntrustedText.stripTags(KnowledgeHit.format(knowledgeHits)),
+                                UntrustedText.stripTags(priceStats != null ? priceStats.observation() : "(无行情统计)"),
+                                sellerNote == null || sellerNote.isBlank() ? "" : "\n" + noteBlock(sellerNote) + "\n",
+                                UntrustedText.stripTags(String.join("、", categories)));
     }
 
-    private static String priceStatsText(List<ProductHit> productHits) {
-        return PriceStats.of(productHits).map(PriceStats::observation).orElse("(无行情统计)");
+    private static String clueBlock(ImageClues clues) {
+        return """
+                <image_clues>
+                品名：%s
+                品类候选：%s
+                成色线索：%s
+                可见细节：%s
+                </image_clues>""".formatted(
+                        UntrustedText.stripTags(clues.itemName()),
+                        UntrustedText.stripTags(clues.categoryGuess()),
+                        UntrustedText.stripTags(clues.conditionHint()),
+                        UntrustedText.stripTags(String.join("；", clues.visibleDetails())));
+    }
+
+    private static String noteBlock(String sellerNote) {
+        return "<seller_note>\n%s\n</seller_note>".formatted(UntrustedText.stripTags(sellerNote));
     }
 }

@@ -37,7 +37,7 @@ export function useAutoListing() {
     const addToast = useUIStore(s => s.addToast);
 
     const analyzeImages = useCallback(
-        async (imageUrls: string[]) => {
+        async (imageUrls: string[], sellerNote?: string) => {
             setIsLoading(true);
             setFailure(null);
             // 重试清空上一轮步骤：面板原位重新流入，新旧步骤不接在一起
@@ -50,7 +50,7 @@ export function useAutoListing() {
             };
 
             try {
-                await aiApi.autoListingStream(imageUrls, event => {
+                await aiApi.autoListingStream({ imageUrls, sellerNote: sellerNote?.trim() || undefined }, event => {
                     switch (event.type) {
                         case 'step':
                             setSteps(prev => [...prev, event.data]);

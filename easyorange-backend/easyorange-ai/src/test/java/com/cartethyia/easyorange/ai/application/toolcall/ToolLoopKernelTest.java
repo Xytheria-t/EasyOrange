@@ -149,7 +149,7 @@ class ToolLoopKernelTest {
         return new ToolCallStep(tool, "理由", null, rawCall.arguments(), rawCall);
     }
 
-    /** 规格底座 — 各测试按需覆盖 maxRounds / budgetExhausted / fallback / handler。 */
+    /** 规格底座 — 各测试按需覆盖 maxRounds / budgetExhausted / deadlineExceeded / fallback / handler。 */
     private ToolLoopKernel.Spec.SpecBuilder base(
             RoundDecider decider, List<ToolCallback> callbacks, ToolLoopListener listener) {
         return ToolLoopKernel.Spec.builder()
@@ -159,6 +159,7 @@ class ToolLoopKernelTest {
                 .maxRounds(3)
                 .roundDecider(decider)
                 .budgetExhausted(() -> false)
+                .deadlineExceeded(() -> false)
                 .decisionFailedFallback(() -> {})
                 .sessionId("s-1")
                 .userId("u-1")
@@ -234,6 +235,45 @@ class ToolLoopKernelTest {
         assertThat(result.rounds()).isEqualTo(1);
         assertThat(checks.get()).isEqualTo(1);
         assertThat(listener.events).containsExactly("tool:tool_a", "loop:budget:1");
+    }
+
+    @Test
+    @DisplayName("墙钟截止 — 首轮不问截止，第二次检查命中即从 budget 出口收口，已执行工具照常记账")
+    void deadlineExitSkipsFirstRoundCheck() {
+        var decider = new ScriptedDecider().decide(List.of(step("c-1", "tool_a")));
+        var listener = new RecordingListener();
+        AtomicInteger checks = new AtomicInteger();
+
+        var result = kernel().run(base(decider, List.of(tool("tool_a", "观察")), listener)
+                .deadlineExceeded(() -> checks.incrementAndGet() > 0)
+                .build());
+
+        assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.BUDGET);
+        assertThat(result.rounds()).isEqualTo(1);
+        assertThat(checks.get()).isEqualTo(1);
+        assertThat(listener.events).containsExactly("tool:tool_a", "loop:budget:1");
+    }
+
+    @Test
+    @DisplayName("末轮提示 — 只在最后一轮决策前追加一条 user 提示，前面消息逐字不变")
+    void lastRoundReminderIsAppendedBeforeFinalDecision() {
+        var decider =
+                new ScriptedDecider().decide(List.of(step("c-1", "tool_a"))).decide(List.of(step("c-2", "finish")));
+        var tools = List.of(tool("tool_a", "观察"), tool("finish", "finish"));
+
+        var result = kernel().run(base(decider, tools, new RecordingListener())
+                .maxRounds(2)
+                .build());
+
+        assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.FINISHED);
+        // 首轮只有固定的 system + user；末轮在「assistant tool_calls + tool 观察」之后再追加一条 user 提示
+        assertThat(decider.seenRounds.get(0)).hasSize(2);
+        List<Message> lastRound = decider.seenRounds.get(1);
+        assertThat(lastRound).hasSize(5);
+        assertThat(lastRound.get(0)).isInstanceOf(SystemMessage.class);
+        assertThat(lastRound.get(1)).isInstanceOf(UserMessage.class);
+        assertThat(lastRound.get(4)).isInstanceOf(UserMessage.class);
+        assertThat(lastRound.get(4).getText()).contains("最后一轮").contains("finish");
     }
 
     @Test

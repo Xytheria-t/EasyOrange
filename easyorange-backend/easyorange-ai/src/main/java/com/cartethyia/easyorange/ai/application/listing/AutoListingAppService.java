@@ -13,14 +13,15 @@ import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.annotation.TokenBudget;
 import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
+import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
+import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
 import com.cartethyia.easyorange.ai.domain.port.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.domain.port.PromptRegistryPort;
 import com.cartethyia.easyorange.common.exception.BusinessException;
-import com.cartethyia.easyorange.product.domain.enums.ConditionLevel;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -35,9 +36,10 @@ import org.springframework.stereotype.Service;
  * 注入的只有首轮上下文与降级口径。
  * <p>
  * 图片进轮：决策轮是纯文本快模型，图片先经一次多模态调用转成结构化线索（{@link ImageClues}）进首轮上下文；
- * 最终生成带原图调视觉模型——「只写图片中可见的内容」靠看真图，不吃二手转述。
+ * 最终生成带原图调视觉模型——「只写图片中可见的内容」靠看真图，不吃二手转述；卖家备注补型号 / 维修史 /
+ * 配件 / 心理价，同时是线索识别失败时的降级依据。
  * <p>
- * 失败口径：识别与生成失败一律显式报错（{@link AiResultCode#AI_UNAVAILABLE}），没有「部分可用」的表单；循环内降级不报错，已积累观察照常进生成，价格缺失由生成器置 null 留给卖家。
+ * 失败口径：无备注时识别 / 生成失败显式报错（{@link AiResultCode#AI_UNAVAILABLE}）；有备注时线索识别失败降级为纯文本，视觉生成失败且已有线索 / 备注时再换文本模型退一步，两步都不成才报错。
  */
 @Slf4j
 @Service
@@ -49,7 +51,7 @@ public class AutoListingAppService {
 
     private static final String CLUE_REQUEST_TEXT = "识别图片中的待售物品，返回结构化线索。";
 
-    /** 与 {@code @TokenBudget(scenario = "auto_listing")} 注解一致：配置缺失时循环中途的预算判定兜到同一组值（契约由测试反射锁死）。 */
+    /** 与 {@code @TokenBudget(scenario = "auto_listing")} 共用同一个值：注解直接引用，循环中途的预算判定兜到同一组值。 */
     static final int ANNOTATION_MAX_TOKENS_PER_CALL = 3000;
 
     static final int ANNOTATION_DAILY_TOKEN_LIMIT = 500_000;
@@ -65,50 +67,57 @@ public class AutoListingAppService {
     private final AiProperties aiProperties;
     private final ListingLoopMetrics metrics;
 
-    /** 非流式入口（无步骤事件）。 */
-    @TokenBudget(scenario = "auto_listing", maxTokensPerCall = 3000, dailyTokenLimit = 500_000)
-    public AutoListingResult generateListing(List<String> imageUrls) {
-        return generateListing(imageUrls, null, null);
-    }
-
     /**
-     * 拍照识别全链路 — {@code handler} 非空时逐步推送工具步事件（SSE 可视化）。流式路径的预算前置靠本注解的
-     * 切面检查：预算异常在代理边界抛出，由流式 Controller 转 error 事件；chat 的手动预留是为了方法体内的
-     * 会话锁与半截回答落盘，发布链路没有需要转发的事件。
+     * 拍照识别全链路 — {@code handler} 非空时逐步推送工具步事件（SSE 可视化）；流式路径的预算前置靠本注解的
+     * 切面检查：预算异常在代理边界抛出，由流式 Controller 转 error 事件。
      */
-    @TokenBudget(scenario = "auto_listing", maxTokensPerCall = 3000, dailyTokenLimit = 500_000)
+    @TokenBudget(
+            scenario = "auto_listing",
+            maxTokensPerCall = ANNOTATION_MAX_TOKENS_PER_CALL,
+            dailyTokenLimit = ANNOTATION_DAILY_TOKEN_LIMIT)
     public AutoListingResult generateListing(
-            List<String> imageUrls, @Nullable String attributedUserId, @Nullable ChatStreamHandler handler) {
+            List<String> imageUrls,
+            @Nullable String sellerNote,
+            @Nullable String attributedUserId,
+            @Nullable ChatStreamHandler handler) {
         try (var ignored = AiMdcContext.open(attributedUserId, null)) {
-            return generateListingInContext(imageUrls, attributedUserId, handler);
+            return generateListingInContext(imageUrls, sellerNote, attributedUserId, handler);
         }
     }
 
     private AutoListingResult generateListingInContext(
-            List<String> imageUrls, @Nullable String attributedUserId, @Nullable ChatStreamHandler handler) {
+            List<String> imageUrls,
+            @Nullable String sellerNote,
+            @Nullable String attributedUserId,
+            @Nullable ChatStreamHandler handler) {
         // 模板缺失是部署期配置错误，require 在最前：静默报「AI 暂时不可用」会藏起「prompt 没打进包」
         String cluePrompt = promptRegistry.require(CLUE_PROMPT);
         String generatorPrompt = promptRegistry.require(GENERATOR_PROMPT);
+        // 截止从请求进入起算（含视觉预识别）：循环再长也要给带图生成留出一次完整调用
+        long deadlineNanos = loopDeadlineNanos(handler);
+        // 类目清单一次请求取一次：决策上下文、生成上下文与净化校验必须是同一份快照
+        List<String> categories = availableCategories();
 
-        List<String> dataUrls;
-        ImageClues clues;
+        List<String> dataUrls = List.of();
+        ImageClues clues = null;
         try {
-            // 供应商抓不到 localhost/相对地址，图先经 loader 转 data URL 再进模型调用；任一失败即整体失败
+            // 供应商抓不到 localhost/相对地址，图先经 loader 转 data URL 再进模型调用
             dataUrls = visionImageLoader.toDataUrls(imageUrls);
             clues = recognizeClues(cluePrompt, dataUrls);
+        } catch (ChatStreamAbortedException e) {
+            throw e;
         } catch (Exception e) {
-            log.error("action=auto_listing_clue_failed, images={}", imageUrls.size(), e);
-            throw BusinessException.of(AiResultCode.AI_UNAVAILABLE);
+            if (isBlank(sellerNote)) {
+                log.error("action=auto_listing_clue_failed, images={}", imageUrls.size(), e);
+                throw BusinessException.of(AiResultCode.AI_UNAVAILABLE);
+            }
+            // 有备注就不把整单打死：图片/视觉不可用时退化成纯文本链路，仍产出可编辑表单
+            log.warn("action=auto_listing_clue_degraded, images={}, reason={}", imageUrls.size(), e.getMessage());
         }
 
-        ListingLoopResult loop = runToolLoop(clues, null, null, attributedUserId, handler);
-
-        try {
-            return generateListing(generatorPrompt, loop, dataUrls);
-        } catch (Exception e) {
-            log.error("action=auto_listing_generate_failed, images={}", imageUrls.size(), e);
-            throw BusinessException.of(AiResultCode.AI_UNAVAILABLE);
-        }
+        ListingLoopResult loop =
+                runToolLoop(clues, sellerNote, null, attributedUserId, handler, categories, deadlineNanos);
+        return generateListing(generatorPrompt, loop, clues, dataUrls, sellerNote, categories);
     }
 
     /**
@@ -121,16 +130,28 @@ public class AutoListingAppService {
             @Nullable String sessionId,
             @Nullable String attributedUserId,
             @Nullable ChatStreamHandler handler) {
+        return runToolLoop(
+                clues, sellerNote, sessionId, attributedUserId, handler, availableCategories(), Long.MAX_VALUE);
+    }
+
+    private ListingLoopResult runToolLoop(
+            @Nullable ImageClues clues,
+            @Nullable String sellerNote,
+            @Nullable String sessionId,
+            @Nullable String attributedUserId,
+            @Nullable ChatStreamHandler handler,
+            List<String> categories,
+            long deadlineNanos) {
         try (var ignored = AiMdcContext.open(attributedUserId, sessionId)) {
             ListingTools tools = toolsFactory.create();
             var spec = ToolLoopKernel.Spec.builder()
                     .systemPrompt(promptRegistry.require("auto_listing_tool_system"))
-                    .firstUserMessage(
-                            ListingPromptAssembler.firstDecisionMessage(clues, sellerNote, availableCategories()))
+                    .firstUserMessage(ListingPromptAssembler.firstDecisionMessage(clues, sellerNote, categories))
                     .toolCallbacks(List.of(ToolCallbacks.from(tools)))
                     .maxRounds(aiProperties.toolLoop().maxRounds())
                     .roundDecider(roundDecider())
                     .budgetExhausted(this::listingBudgetExhausted)
+                    .deadlineExceeded(() -> deadlineExceeded(deadlineNanos))
                     // 决策失败不补检索：发布链路的失败态就是「行情缺失 → price 置 null 留卖家」，
                     // 强塞一次猜测关键词的检索只会给生成喂噪声
                     .decisionFailedFallback(() -> {})
@@ -141,77 +162,116 @@ public class AutoListingAppService {
                     .build();
             ToolLoopKernel.Result result = loopKernel.run(spec);
             return new ListingLoopResult(
-                    tools.knowledgeHits(), tools.productHits(), result.outcome(), result.rounds(), result.toolPath());
+                    tools.knowledgeHits(),
+                    tools.productHits(),
+                    tools.marketStats(),
+                    result.outcome(),
+                    result.rounds(),
+                    result.toolPath());
         }
     }
 
-    /** 视觉预识别 — 循环前的一次多模态调用，产出决策轮线索；识别不出即显式失败，不给半张表。 */
+    /**
+     * 流式发布的循环截止 — 总流预算扣掉一次带图生成（vision 槽位超时），视觉预识别与循环共享剩下的部分。
+     * 非流式没有外层预算可继承（HTTP / 客户端超时各自承担），不设截止。
+     */
+    private long loopDeadlineNanos(@Nullable ChatStreamHandler handler) {
+        if (handler == null) {
+            return Long.MAX_VALUE;
+        }
+        long loopBudgetMs =
+                aiProperties.stream().timeoutMs() - aiProperties.vision().timeout();
+        return System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(loopBudgetMs);
+    }
+
+    /** {@code Long.MAX_VALUE} 是「不限」哨兵：nanoTime 可以取负，不能拿 0 当未设置。 */
+    private static boolean deadlineExceeded(long deadlineNanos) {
+        return deadlineNanos != Long.MAX_VALUE && System.nanoTime() > deadlineNanos;
+    }
+
+    /**
+     * 视觉预识别 — 循环前的一次多模态调用，产出决策轮线索；识别不出即显式失败，不给半张表。只喂前
+     * {@code clue-max-images} 张：线索是粗结构，不值得为全部原图付 input token。
+     */
     private ImageClues recognizeClues(String cluePrompt, List<String> dataUrls) {
+        List<String> clueImages =
+                dataUrls.stream().limit(aiProperties.listing().clueMaxImages()).toList();
         return modelCaller
                 .callJsonWithImages(
                         ModelRouter.ROLE_VISION,
                         ModelCallScope.AUTO_LISTING,
                         cluePrompt,
                         CLUE_REQUEST_TEXT,
-                        dataUrls,
+                        clueImages,
                         ImageClues.class)
                 .orElseThrow(() -> BusinessException.of(AiResultCode.AI_UNAVAILABLE));
     }
 
-    /** 生成上架表单 — 带原图调视觉模型；行情统计缺失时由生成器按 prompt 硬约束把 price 置 null。 */
-    private AutoListingResult generateListing(String generatorPrompt, ListingLoopResult loop, List<String> dataUrls) {
-        String userText = ListingPromptAssembler.generatorUserText(
-                loop.knowledgeHits(), loop.productHits(), availableCategories());
-        // clues 只服务决策轮，不进生成消息：生成器 prompt 的上下文只有 <observations> 与 <category_options>，
-        // 画面信息由随请求的原图承担
-        Optional<AutoListingResult> listing = modelCaller.callJsonWithImages(
-                ModelRouter.ROLE_VISION,
-                ModelCallScope.AUTO_LISTING,
-                generatorPrompt,
-                userText,
-                dataUrls,
-                AutoListingResult.class);
-        if (listing.isEmpty()) {
-            log.warn("action=auto_listing_empty_output, images={}, loop={}", dataUrls.size(), loop.outcome());
-            throw BusinessException.of(AiResultCode.AI_UNAVAILABLE);
-        }
-        return sanitize(listing.get());
-    }
-
     /**
-     * 字段级净化 — 越界输出（负价格 / 清单外类目 / 非法成色码）置空交给用户填，不整单拒绝：标题描述大概率
-     * 仍可用，脏值一旦随 ai_suggestion 快照落库就会污染采纳率（唯一不靠 LLM 评 LLM 的质量数字）。
-     * json_object 只保证「是合法 JSON」，不保证「合业务约束」。
+     * 生成上架表单 — 有图带原图调视觉模型；取图失败时直接走文本模型（没有图就不占视觉模型）。视觉生成失败
+     * 且手里还有线索或备注时换文本模型退一步再生成一次，仍失败才报错。
      */
-    private AutoListingResult sanitize(AutoListingResult listing) {
-        var available = Set.copyOf(categoryCatalogPort.listAvailableCategoryNames());
-        var sanitized = new AutoListingResult(
-                listing.title(),
-                listing.description(),
-                listing.price() != null && listing.price().signum() > 0 ? listing.price() : null,
-                available.contains(listing.categoryName()) ? listing.categoryName() : null,
-                isValidConditionLevel(listing.conditionLevel()) ? listing.conditionLevel() : null,
-                listing.location());
-        if (!sanitized.equals(listing)) {
-            log.warn(
-                    "action=auto_listing_sanitized, price={}, categoryName={}, conditionLevel={}",
-                    listing.price(),
-                    listing.categoryName(),
-                    listing.conditionLevel());
+    private AutoListingResult generateListing(
+            String generatorPrompt,
+            ListingLoopResult loop,
+            @Nullable ImageClues clues,
+            List<String> dataUrls,
+            @Nullable String sellerNote,
+            List<String> categories) {
+        // 工具按类目聚合失败时退回召回样本；prompt 与价格兜底共用这一份统计
+        PriceStats priceStats = loop.marketStats() != null
+                ? loop.marketStats()
+                : PriceStats.of(loop.productHits()).orElse(null);
+        String userText = ListingPromptAssembler.generatorUserText(
+                loop.knowledgeHits(), priceStats, sellerNote, categories, null);
+        Optional<AutoListingResult> listing = callGeneration(generatorPrompt, userText, dataUrls);
+        boolean imageUsed = !dataUrls.isEmpty() && listing.isPresent();
+        if (listing.isEmpty()) {
+            // 纯文本路径已经用过文本模型，重跑同一请求没有新信息；只有视觉生成失败才值得换模型再试一次。
+            // 进入本分支时 imageUsed 必然已是 false，重试成功也不需要改写
+            if (dataUrls.isEmpty() || (clues == null && isBlank(sellerNote))) {
+                throw BusinessException.of(AiResultCode.AI_UNAVAILABLE);
+            }
+            log.warn("action=auto_listing_generate_degraded, images={}, loop={}", dataUrls.size(), loop.outcome());
+            String degradedText = ListingPromptAssembler.generatorUserText(
+                    loop.knowledgeHits(), priceStats, sellerNote, categories, clues);
+            listing = callGeneration(generatorPrompt, degradedText, List.of());
+            if (listing.isEmpty()) {
+                throw BusinessException.of(AiResultCode.AI_UNAVAILABLE);
+            }
         }
+        AutoListingResult sanitized = ListingResultSanitizer.sanitize(listing.get(), priceStats, categories, imageUsed);
+        // 缺口指标在这里记：净化之后才是真正交付给卖家的价格与合规结论
+        metrics.recordGeneration(priceStats, listing.get().price(), sanitized);
         return sanitized;
     }
 
-    /** 成色码白名单复用 product 侧 {@link ConditionLevel}（code 1~4 的单一来源）；fromCode 对未知码 fail-fast，这里按「不合法」收敛。 */
-    private static boolean isValidConditionLevel(@Nullable String value) {
-        if (value == null) {
-            return false;
-        }
+    /** 生成调用的统一失败口径：供应商故障与空输出同归 empty，由调用方决定是否还能退一步。 */
+    private Optional<AutoListingResult> callGeneration(String generatorPrompt, String userText, List<String> dataUrls) {
         try {
-            ConditionLevel.fromCode(value);
-            return true;
-        } catch (IllegalArgumentException e) {
-            return false;
+            Optional<AutoListingResult> listing = dataUrls.isEmpty()
+                    ? modelCaller.callJson(
+                            ModelRouter.ROLE_TEXT,
+                            ModelCallScope.AUTO_LISTING,
+                            generatorPrompt,
+                            userText,
+                            AutoListingResult.class)
+                    : modelCaller.callJsonWithImages(
+                            ModelRouter.ROLE_VISION,
+                            ModelCallScope.AUTO_LISTING,
+                            generatorPrompt,
+                            userText,
+                            dataUrls,
+                            AutoListingResult.class);
+            if (listing.isEmpty()) {
+                log.warn("action=auto_listing_empty_output, images={}", dataUrls.size());
+            }
+            return listing;
+        } catch (ChatStreamAbortedException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("action=auto_listing_generate_failed, images={}, reason={}", dataUrls.size(), e.getMessage());
+            return Optional.empty();
         }
     }
 
@@ -240,5 +300,9 @@ public class AutoListingAppService {
                 ModelCallScope.AUTO_LISTING.budgetScenario(),
                 ANNOTATION_MAX_TOKENS_PER_CALL,
                 ANNOTATION_DAILY_TOKEN_LIMIT);
+    }
+
+    private static boolean isBlank(@Nullable String value) {
+        return value == null || value.isBlank();
     }
 }
