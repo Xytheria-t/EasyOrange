@@ -47,6 +47,26 @@ describe('streamChat (SSE 流式消费)', () => {
         ]);
     });
 
+    it('degraded 事件无载荷也派发（stale 复用对 UI 可见）', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi
+                .fn()
+                .mockResolvedValue(
+                    sseResponse([
+                        'event: degraded\ndata: true\n\n',
+                        'event: token\ndata: 旧回答\n\n',
+                        'event: done\ndata: 旧回答\n\n',
+                    ])
+                )
+        );
+
+        const types: string[] = [];
+        await streamChat('/ai/chat/stream', { question: '怎么退款？' }, event => types.push(event.type));
+
+        expect(types).toEqual(['degraded', 'token', 'done']);
+    });
+
     it('sources 载荷不是对象数组时降级为空数组（不把原始文本当来源渲染）', async () => {
         vi.stubGlobal(
             'fetch',

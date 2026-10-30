@@ -47,6 +47,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -424,6 +425,7 @@ class ChatAppServiceTest {
         AtomicReference<List<ChatSource>> sources = new AtomicReference<>();
         AtomicReference<String> done = new AtomicReference<>();
         AtomicReference<String> error = new AtomicReference<>();
+        AtomicInteger degraded = new AtomicInteger();
         List<ToolCallStepView> steps = new ArrayList<>();
         chatService.streamAnswer(
                 new ChatRequest("怎么退款？", "sess-1", false), AUTH_USER.userId(), new ChatStreamHandler() {
@@ -438,6 +440,11 @@ class ChatAppServiceTest {
                     @Override
                     public void onToken(String token) {
                         tokens.append(token);
+                    }
+
+                    @Override
+                    public void onDegraded() {
+                        degraded.incrementAndGet();
                     }
 
                     @Override
@@ -461,6 +468,8 @@ class ChatAppServiceTest {
         assertThat(sources.get()).containsExactly(new ChatSource(ChatSource.Type.KNOWLEDGE, "kb-0002", "退款规则"));
         assertThat(done.get()).isEqualTo("可以退款");
         assertThat(error.get()).isNull();
+        // 实时生成不是降级：不发 degraded 事件
+        assertThat(degraded.get()).isZero();
 
         // 流式工作在另一个线程上跑，身份只能靠入参带进来：这条断言锁住「Controller 传了 -> 循环用上了」，
         // 否则长期偏好不加载、remember_preference 写不进库、trace 的 userId 为空
@@ -492,6 +501,11 @@ class ChatAppServiceTest {
                     @Override
                     public void onToken(String token) {
                         events.add("token:" + token);
+                    }
+
+                    @Override
+                    public void onDegraded() {
+                        events.add("degraded");
                     }
 
                     @Override
@@ -529,6 +543,8 @@ class ChatAppServiceTest {
         assertThat(events.getLast()).isEqualTo("done");
         assertThat(events).noneMatch("step"::equals);
         assertThat(events).noneMatch(e -> e.startsWith("error"));
+        // 正常缓存命中不是降级：不能误发 degraded 事件
+        assertThat(events).doesNotContain("degraded");
         String tokens = events.stream()
                 .filter(e -> e.startsWith("token:"))
                 .map(e -> e.substring("token:".length()))
@@ -740,6 +756,11 @@ class ChatAppServiceTest {
             }
 
             @Override
+            public void onDegraded() {
+                events.add("degraded");
+            }
+
+            @Override
             public void onSources(List<ChatSource> sources) {
                 events.add("sources");
             }
@@ -755,6 +776,9 @@ class ChatAppServiceTest {
             }
         });
 
+        // stale 复用必须先声明降级再回放：流式没有返回值通道，这个事件是 UI 唯一能区分「旧回答」的地方
+        assertThat(events.getFirst()).isEqualTo("degraded");
+        assertThat(events).containsOnlyOnce("degraded");
         assertThat(events.getLast()).isEqualTo("done:旧回答");
         assertThat(events).noneMatch(e -> e.startsWith("error"));
         assertThat(meterRegistry
@@ -917,6 +941,20 @@ class ChatAppServiceTest {
     }
 
     @Test
+    @DisplayName("端到端延迟只统计成功轮 —— 失败轮不进 p95（指标口径与字段注释一致）")
+    void answer_turnTimerRecordsSuccessOnly() {
+        when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
+        when(semanticCache.lookUp(any(), any(), anyString(), anyList(), any())).thenReturn(Optional.empty());
+        when(modelCaller.callText(any(), any(), anyList())).thenReturn("回答").thenThrow(new RuntimeException("供应商超时"));
+
+        chatService.answer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId());
+        chatService.answer(new ChatRequest("问题", "sess-2", false), AUTH_USER.userId());
+
+        assertThat(meterRegistry.get("easyorange.ai.chat.turn.duration").timer().count())
+                .isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("业务异常（如预算超限）-> 照常上抛，不伪装成降级回答")
     void answer_businessExceptionPropagates() {
         when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
@@ -976,7 +1014,7 @@ class ChatAppServiceTest {
                 chatModel,
                 promptRegistry,
                 modelCaller,
-                semanticCache,
+                new ChatAnswerCache(semanticCache, staleCache, meterRegistry),
                 sessionStore,
                 preferenceRepository,
                 toolCallLoop,
@@ -985,7 +1023,6 @@ class ChatAppServiceTest {
                 new ChatContextTrimmer(aiProperties, meterRegistry),
                 lockPort,
                 aiProperties,
-                staleCache,
                 meterRegistry);
     }
 

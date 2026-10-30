@@ -290,6 +290,25 @@ describe('PlaygroundPage (AI 找货)', () => {
         expect(screen.getByText('AI 服务暂时不可用，请稍后重试')).toBeInTheDocument();
     });
 
+    it('degraded 事件 -> 回放历史回答并标注非实时生成', async () => {
+        renderWithProviders(<PlaygroundPage />);
+
+        fireEvent.change(screen.getByLabelText('问题输入'), { target: { value: '怎么退款？' } });
+        fireEvent.click(screen.getByRole('button', { name: '发送' }));
+        emit([
+            { type: 'degraded', data: true },
+            { type: 'token', data: '旧回答' },
+            { type: 'done', data: '旧回答' },
+        ]);
+
+        await waitFor(() => {
+            expect(screen.getByText('AI 服务降级，以下为历史回答')).toBeInTheDocument();
+        });
+        expect(screen.getByText('旧回答')).toBeInTheDocument();
+        // 降级不是失败：不出现重试按钮
+        expect(screen.queryByRole('button', { name: /重试/ })).not.toBeInTheDocument();
+    });
+
     it('流失败 -> 提供重试按钮，点击后重新发同一问题', async () => {
         mockedChatStream.mockResolvedValue(undefined);
         renderWithProviders(<PlaygroundPage />);

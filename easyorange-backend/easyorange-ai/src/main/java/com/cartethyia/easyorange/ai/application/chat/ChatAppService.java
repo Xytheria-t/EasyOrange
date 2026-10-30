@@ -1,6 +1,5 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
-import com.cartethyia.easyorange.ai.application.cache.SemanticCacheMetrics;
 import com.cartethyia.easyorange.ai.application.dto.ChatAnswer;
 import com.cartethyia.easyorange.ai.application.dto.ChatRequest;
 import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
@@ -16,13 +15,11 @@ import com.cartethyia.easyorange.ai.domain.model.UserPreference;
 import com.cartethyia.easyorange.ai.domain.port.ChatSessionPort;
 import com.cartethyia.easyorange.ai.domain.port.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.domain.port.PromptRegistryPort;
-import com.cartethyia.easyorange.ai.domain.port.SemanticCachePort;
 import com.cartethyia.easyorange.ai.domain.port.UserPreferenceRepository;
 import com.cartethyia.easyorange.common.exception.BaseBusinessException;
 import com.cartethyia.easyorange.common.exception.BusinessException;
 import com.cartethyia.easyorange.framework.lock.DistributedLockPort;
 import com.cartethyia.easyorange.framework.lock.LockAcquisitionException;
-import com.github.benmanes.caffeine.cache.Cache;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -42,6 +39,10 @@ import org.springframework.util.StringUtils;
  * 链路：记忆装配（Redis 会话窗口 + 用户偏好表，过 {@link ChatContextTrimmer} 裁 token）→ 工具循环（{@link ChatToolLoop}，
  * 轮数 / 预算超限用已积累观察直接生成、决策失败补检索一次）→ 生成回答（{@link ChatPromptAssembler}，末尾 [来源:标题] 溯源）；
  * 流式预算前置检查手动做，理由见 {@link ChatBudgetGuard}。
+ * <p>
+ * 流式与非流式共用 {@link #runTurn} 一条生命周期（缓存探查 → 预算预留 → 会话锁 → 生成 → 写回），差异只在结局的交付方式：
+ * 非流式映射成返回值 / 异常，流式映射成 SSE 事件。两套出口各写一遍会让「缓存命中、预算超限、锁冲突、故障兜底」四类结局
+ * 逐条分叉，改一处漏一处。
  */
 @Slf4j
 @Service
@@ -52,12 +53,14 @@ public class ChatAppService {
     private static final String DEGRADED_METRIC = "easyorange.ai.chat.degraded";
     private static final String SESSION_BUSY_METRIC = "easyorange.ai.chat.session.busy";
     private static final String STREAM_ABORTED_METRIC = "easyorange.ai.chat.stream.aborted";
-    /** 一次问答端到端耗时（循环 + 生成 + 落盘）— 对外引用的延迟数字只有这一处指标源；只圈跑通生成的请求，缓存命中与空问题不进分布，否则 p95 与真实生成延迟不可比。 */
+    /** 一次成功问答的端到端耗时（循环 + 生成 + 落盘）— 对外引用的延迟数字只有这一处指标源；缓存命中、空问题与失败轮不进分布，否则 p95 与真实生成延迟不可比。 */
     private static final String TURN_DURATION_METRIC = "easyorange.ai.chat.turn.duration";
 
     private static final String EMPTY_QUESTION_TEXT = "请描述你的问题";
 
     private static final String SESSION_BUSY_TEXT = "上一条消息还在处理中，请稍候再试";
+
+    private static final String BUDGET_EXHAUSTED_TEXT = "今日 AI 调用预算已用尽，请明天再试";
 
     /** 会话串行锁键前缀 —— 锁粒度 = 会话，后到请求排队到前一轮完整落盘之后。 */
     private static final String SESSION_LOCK_PREFIX = "eo:chat:session-lock:";
@@ -70,7 +73,7 @@ public class ChatAppService {
     private final ChatModel chatModel;
     private final PromptRegistryPort promptRegistry;
     private final ModelCaller modelCaller;
-    private final SemanticCachePort semanticCache;
+    private final ChatAnswerCache answerCache;
     private final ChatSessionPort sessionStore;
     private final UserPreferenceRepository preferenceRepository;
     private final ChatToolLoop toolCallLoop;
@@ -78,7 +81,6 @@ public class ChatAppService {
     private final ChatContextTrimmer contextTrimmer;
     private final DistributedLockPort distributedLockPort;
     private final AiProperties aiProperties;
-    private final Cache<String, ChatAnswer> staleCache;
 
     /**
      * 降级计数按原因各一字段 —— {@code reason} tag 值是时序契约（改字段名不改 tag），构造期注册、热路径零查找。
@@ -94,14 +96,11 @@ public class ChatAppService {
 
     private final Timer turnTimer;
 
-    /** forceFresh 绕过语义缓存的计数 — 由本服务直接记：绕过发生在调用缓存之前，缓存实现无从感知。 */
-    private final Counter semanticCacheBypassCounter;
-
     public ChatAppService(
             ChatModel chatModel,
             PromptRegistryPort promptRegistry,
             ModelCaller modelCaller,
-            SemanticCachePort semanticCache,
+            ChatAnswerCache answerCache,
             ChatSessionPort sessionStore,
             UserPreferenceRepository preferenceRepository,
             ChatToolLoop toolCallLoop,
@@ -109,12 +108,11 @@ public class ChatAppService {
             ChatContextTrimmer contextTrimmer,
             DistributedLockPort distributedLockPort,
             AiProperties aiProperties,
-            Cache<String, ChatAnswer> staleCache,
             MeterRegistry meterRegistry) {
         this.chatModel = chatModel;
         this.promptRegistry = promptRegistry;
         this.modelCaller = modelCaller;
-        this.semanticCache = semanticCache;
+        this.answerCache = answerCache;
         this.sessionStore = sessionStore;
         this.preferenceRepository = preferenceRepository;
         this.toolCallLoop = toolCallLoop;
@@ -122,17 +120,14 @@ public class ChatAppService {
         this.contextTrimmer = contextTrimmer;
         this.distributedLockPort = distributedLockPort;
         this.aiProperties = aiProperties;
-        this.staleCache = staleCache;
         this.staleDegradedCounter = meterRegistry.counter(DEGRADED_METRIC, "reason", "stale");
         this.unavailableDegradedCounter = meterRegistry.counter(DEGRADED_METRIC, "reason", "unavailable");
         this.sessionBusyCounter = meterRegistry.counter(SESSION_BUSY_METRIC);
         this.streamAbortedCounter = meterRegistry.counter(STREAM_ABORTED_METRIC);
         this.turnTimer = Timer.builder(TURN_DURATION_METRIC)
-                .description("一次问答端到端耗时（循环 + 生成 + 落盘，不含缓存命中与锁等待）")
+                .description("一次成功问答的端到端耗时（循环 + 生成 + 落盘，不含缓存命中、锁等待与失败轮）")
                 .publishPercentileHistogram()
                 .register(meterRegistry);
-        this.semanticCacheBypassCounter = meterRegistry.counter(
-                SemanticCacheMetrics.CACHE_METRIC, "outcome", SemanticCacheMetrics.Outcome.BYPASS.getTag());
     }
 
     /**
@@ -155,46 +150,15 @@ public class ChatAppService {
         }
         // 归属进 MDC：调用日志 / 工具 trace / Langfuse span 属性都从这一处读取，业务签名不被观测字段污染
         try (var ignored = AiMdcContext.open(userId, request.sessionId())) {
-            return answerInContext(request, userId, allowedTools);
-        }
-    }
-
-    private ChatAnswer answerInContext(ChatRequest request, String userId, @Nullable Set<String> allowedTools) {
-        try {
-            SemanticCacheProbe probe = probeSemanticCache(request, userId);
-            if (probe.hit() != null) {
-                return probe.hit().withSessionId(request.sessionId());
-            }
-            // 缓存之后才预留：预算耗尽时缓存命中仍然可服务 —— 命中不产生供应商生成费用，不该被预算闸门挡住
-            var reservation = budgetGuard.tryReserve(userId);
-            if (reservation == null) {
-                throw new TokenBudgetExceededException();
-            }
-            try {
-                ChatAnswer answer = answerWithSessionLock(request, userId, null, allowedTools);
-                storeInSemanticCache(request, userId, probe, answer);
-                staleCache.put(staleKey(userId, request.question()), answer);
-                return answer;
-            } finally {
-                reservation.release();
-            }
-        } catch (LockAcquisitionException e) {
-            recordSessionBusy(request.sessionId());
-            return new ChatAnswer(SESSION_BUSY_TEXT, List.of(), request.sessionId(), false);
-        } catch (BaseBusinessException e) {
-            throw e;
-        } catch (Exception e) {
-            ChatAnswer stale = staleCache.getIfPresent(staleKey(userId, request.question()));
-            if (stale != null) {
-                log.warn(
-                        "action=chat_degraded, reason=stale, question={}, cause={}",
-                        request.question(),
-                        e.getMessage());
-                staleDegradedCounter.increment();
-                return stale.asDegraded().withSessionId(request.sessionId());
-            }
-            recordUnavailableDegradation(request.question(), e);
-            return ChatAnswer.unavailable(request.sessionId());
+            return switch (runTurn(request, userId, null, allowedTools)) {
+                case TurnResult.Generated generated -> generated.answer();
+                case TurnResult.Replayed replayed -> replayed.answer();
+                case TurnResult.BudgetExhausted ignoredBudget -> throw new TokenBudgetExceededException();
+                case TurnResult.SessionBusy ignoredBusy ->
+                    new ChatAnswer(SESSION_BUSY_TEXT, List.of(), request.sessionId(), false);
+                case TurnResult.BusinessFailed failed -> throw failed.cause();
+                case TurnResult.Unavailable ignoredUnavailable -> ChatAnswer.unavailable(request.sessionId());
+            };
         }
     }
 
@@ -214,96 +178,109 @@ public class ChatAppService {
             return;
         }
         try (var ignored = AiMdcContext.open(userId, request.sessionId())) {
-            streamAnswerInContext(request, userId, handler);
+            try {
+                switch (runTurn(request, userId, handler, null)) {
+                    case TurnResult.Generated generated ->
+                        handler.onDone(generated.answer().answer());
+                    case TurnResult.Replayed replayed -> replayCached(replayed.answer(), handler);
+                    case TurnResult.BudgetExhausted ignoredBudget -> {
+                        log.warn("action=token_budget_exceeded, scenario={}", ModelCallScope.CHAT.budgetScenario());
+                        handler.onError(BUDGET_EXHAUSTED_TEXT);
+                    }
+                    case TurnResult.SessionBusy ignoredBusy -> handler.onError(SESSION_BUSY_TEXT);
+                    case TurnResult.BusinessFailed failed -> {
+                        // 业务异常（空回答等）不进 stale 兜底 —— 与非流式「业务异常照旧上抛、不伪装成降级」同一分野；
+                        // 流式没有异常通道，用户仍会拿到降级文案，所以照实计入 unavailable
+                        recordUnavailableDegradation(request.question(), failed.cause());
+                        handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
+                    }
+                    case TurnResult.Unavailable ignoredUnavailable -> handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
+                }
+            } catch (ChatStreamAbortedException e) {
+                // 客户端中途离开（刷新 / 关页）是正常中断而非模型故障：不打 ERROR、不计入 chat.degraded（否则每次刷新都虚高降级率）、不回 onError（事件已无听众）
+                log.debug("action=chat_stream_aborted, question={}", request.question());
+                streamAbortedCounter.increment();
+            }
         }
     }
 
-    private void streamAnswerInContext(ChatRequest request, String userId, ChatStreamHandler handler) {
+    /**
+     * 一次问答的完整生命周期 — 两条出口共用，差异只在结局怎么交付。
+     * <p>
+     * 顺序即口径：缓存探查在预算预留之前（命中不产生生成费用，不该被预算闸门挡住）；预留在会话锁之前（锁等待期间也占住
+     * 本次调用的额度）；stale 兜底只对非业务异常生效（业务异常是「模型给了不可用结果」，复用旧回答会掩盖问题）。
+     */
+    private TurnResult runTurn(
+            ChatRequest request,
+            String userId,
+            @Nullable ChatStreamHandler handler,
+            @Nullable Set<String> allowedTools) {
+        long deadlineNanos = loopDeadlineNanos();
         try {
-            SemanticCacheProbe probe = probeSemanticCache(request, userId);
+            ChatAnswerCache.Probe probe = answerCache.probe(request, userId);
             if (probe.hit() != null) {
-                replayCached(probe.hit(), handler);
-                return;
+                return new TurnResult.Replayed(probe.hit().withSessionId(request.sessionId()));
             }
-            // 流式链路绕过 @TokenBudget 切面，这里手动原子预留（与切面同一条 tryReserve 协议）；预留在 finally 释放，
-            // 真实用量仍由记账侧按供应商回报记 —— 请求结束后只留真实消耗，在途占用不滞留
             var reservation = budgetGuard.tryReserve(userId);
             if (reservation == null) {
-                log.warn("action=token_budget_exceeded, scenario={}", ModelCallScope.CHAT.budgetScenario());
-                handler.onError("今日 AI 调用预算已用尽，请明天再试");
-                return;
+                return new TurnResult.BudgetExhausted();
             }
             try {
-                ChatAnswer answer = answerWithSessionLock(request, userId, handler, null);
-                storeInSemanticCache(request, userId, probe, answer);
-                staleCache.put(staleKey(userId, request.question()), answer);
-                handler.onDone(answer.answer());
+                ChatAnswer answer = answerWithSessionLock(request, userId, handler, allowedTools, deadlineNanos);
+                answerCache.store(request, userId, probe, answer);
+                return new TurnResult.Generated(answer);
             } finally {
                 reservation.release();
             }
+        } catch (ChatStreamAbortedException e) {
+            // 客户端离开不是模型故障：原样交给流式入口静默收尾，不能被下面的兜底吞成「降级回答」
+            throw e;
         } catch (LockAcquisitionException e) {
             recordSessionBusy(request.sessionId());
-            handler.onError(SESSION_BUSY_TEXT);
-        } catch (ChatStreamAbortedException e) {
-            // 客户端中途离开（刷新 / 关页）是正常中断而非模型故障：不打 ERROR、不计入 chat.degraded（否则每次刷新都虚高降级率）、不回 onError（事件已无听众）
-            log.debug("action=chat_stream_aborted, question={}", request.question());
-            streamAbortedCounter.increment();
+            return new TurnResult.SessionBusy();
         } catch (BaseBusinessException e) {
-            // 业务异常（空回答等）不进 stale 兜底 —— 与非流式「业务异常照旧上抛、不伪装成降级」同一分野
-            recordUnavailableDegradation(request.question(), e);
-            handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
+            return new TurnResult.BusinessFailed(e);
         } catch (Exception e) {
-            ChatAnswer stale = staleCache.getIfPresent(staleKey(userId, request.question()));
+            ChatAnswer stale = answerCache.stale(userId, request.question());
             if (stale != null) {
                 log.warn(
                         "action=chat_degraded, reason=stale, question={}, cause={}",
                         request.question(),
                         e.getMessage());
                 staleDegradedCounter.increment();
-                replayCached(stale.asDegraded(), handler);
-                return;
+                return new TurnResult.Replayed(stale.asDegraded().withSessionId(request.sessionId()));
             }
             recordUnavailableDegradation(request.question(), e);
-            handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
+            return new TurnResult.Unavailable();
         }
     }
 
-    /**
-     * 语义缓存的一次探查 — 向量与命中打在一起：向量只算一次，未命中的写回复用同一个向量。向量为空同时覆盖 forceFresh
-     * 绕过与 embedding 不可用：查找与写入一起跳过，不会把不可用写成脏缓存。
-     */
-    private record SemanticCacheProbe(
-            List<Float> queryEmbedding, @Nullable ChatAnswer hit) {}
+    /** 一次问答的结局 — 两条出口各自把它映射成返回值 / 异常 / SSE 事件；sealed 让新增出口时编译器点名所有待改处。 */
+    private sealed interface TurnResult {
 
-    private SemanticCacheProbe probeSemanticCache(ChatRequest request, String userId) {
-        if (request.forceFresh()) {
-            semanticCacheBypassCounter.increment();
-            return new SemanticCacheProbe(List.of(), null);
-        }
-        List<Float> queryEmbedding = semanticCache.embedQuery(request.question());
-        if (queryEmbedding.isEmpty()) {
-            return new SemanticCacheProbe(List.of(), null);
-        }
-        return new SemanticCacheProbe(
-                queryEmbedding,
-                semanticCache
-                        .lookUp(ModelCallScope.CHAT, userId, request.question(), queryEmbedding, ChatAnswer.class)
-                        .orElse(null));
-    }
+        /** 实时生成完成：token / sources 已在生成过程中推送，只差收尾。 */
+        record Generated(ChatAnswer answer) implements TurnResult {}
 
-    private void storeInSemanticCache(ChatRequest request, String userId, SemanticCacheProbe probe, ChatAnswer answer) {
-        if (!probe.queryEmbedding().isEmpty()) {
-            semanticCache.store(ModelCallScope.CHAT, userId, request.question(), probe.queryEmbedding(), answer);
-        }
-    }
+        /** 缓存命中或 stale 兜底：内容已定稿，需要按块回放（degraded 标记随回答带回）。 */
+        record Replayed(ChatAnswer answer) implements TurnResult {}
 
-    /** stale 缓存键 — 与语义缓存同一分桶口径（都按 userId），否则故障兜底会把一个人的旧回答返给另一个人。 */
-    private static String staleKey(String userId, String question) {
-        return ModelCallScope.CHAT.cacheKeyPrefix() + userId + ':' + question;
+        record BudgetExhausted() implements TurnResult {}
+
+        record SessionBusy() implements TurnResult {}
+
+        /** 业务异常（空回答等）：非流式照旧上抛 4xx，流式转降级文案。 */
+        record BusinessFailed(BaseBusinessException cause) implements TurnResult {}
+
+        /** 非业务故障且无旧回答可复用：已计入 degraded/unavailable，调用方只需交付统一文案。 */
+        record Unavailable() implements TurnResult {}
     }
 
     /** 缓存命中回放 — sources 先行（与实时生成的事件顺序一致），按固定块推 token；不补人为延迟，缓存命中的价值就是快。 */
     private void replayCached(ChatAnswer cached, ChatStreamHandler handler) {
+        if (cached.degraded()) {
+            // 流式没有返回值通道，degraded 只能走事件；非流式由 ChatAnswer.degraded 带回
+            handler.onDegraded();
+        }
         if (!cached.sources().isEmpty()) {
             handler.onSources(cached.sources());
         }
@@ -324,29 +301,41 @@ public class ChatAppService {
         unavailableDegradedCounter.increment();
     }
 
+    /**
+     * 工具循环的墙钟截止 — 从请求进入起算，先扣掉一次收尾生成的槽位超时：循环跑满后降级动作本身还要有整次生成的
+     * 时间，否则「先降级再生成」依旧会撞上流预算。锁等待与缓存探查都吃这同一份预算。
+     */
+    private long loopDeadlineNanos() {
+        long loopBudgetMs =
+                aiProperties.stream().timeoutMs() - aiProperties.text().timeout();
+        return System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(loopBudgetMs);
+    }
+
     private ChatAnswer answerWithSessionLock(
             ChatRequest request,
             String userId,
             @Nullable ChatStreamHandler handler,
-            @Nullable Set<String> allowedTools) {
+            @Nullable Set<String> allowedTools,
+            long deadlineNanos) {
         String sessionId = request.sessionId();
         if (!StringUtils.hasText(sessionId)) {
             // 无会话即无共享状态，没有需要串行化的 load→save，直接执行
-            return generateWithToolLoop(request, userId, handler, allowedTools);
+            return generateWithToolLoop(request, userId, handler, allowedTools, deadlineNanos);
         }
         // 同会话串行：load→loop→save 非原子，并发请求会互相串写历史（读到半轮、写丢轮）；per-session
         // 锁把后到请求排队到前一轮完整落盘之后，等待超时按业务提示返回不伪装成降级；无事务上下文，锁在方法返回即释放
         return distributedLockPort.executeWithLocks(
                 List.of(SESSION_LOCK_PREFIX + userId + ":" + sessionId),
                 aiProperties.chat().sessionLockWaitSeconds(),
-                () -> generateWithToolLoop(request, userId, handler, allowedTools));
+                () -> generateWithToolLoop(request, userId, handler, allowedTools, deadlineNanos));
     }
 
     private ChatAnswer generateWithToolLoop(
             ChatRequest request,
             String userId,
             @Nullable ChatStreamHandler handler,
-            @Nullable Set<String> allowedTools) {
+            @Nullable Set<String> allowedTools,
+            long deadlineNanos) {
         long start = System.nanoTime();
         try {
             // token 级上下文治理：轮数窗口（存储侧）之上再按 token 预算裁注入窗口，一处裁、决策与生成两处生效
@@ -355,7 +344,14 @@ public class ChatAppService {
             List<UserPreference> prefs = preferenceRepository.findByUserId(userId);
 
             ChatToolLoop.Result loopResult = toolCallLoop.run(new ChatToolLoop.Input(
-                    request.question(), request.sessionId(), userId, history, prefs, handler, allowedTools));
+                    request.question(),
+                    request.sessionId(),
+                    userId,
+                    history,
+                    prefs,
+                    handler,
+                    allowedTools,
+                    deadlineNanos));
 
             List<ChatSource> sources =
                     ChatSource.merge(loopResult.knowledgeHits(), loopResult.productHits(), SOURCE_LIMIT);
@@ -378,6 +374,8 @@ public class ChatAppService {
                     userId,
                     request.sessionId(),
                     List.of(ChatTurn.user(request.question()), ChatTurn.assistant(answer)));
+            // 只圈跑通生成的请求：失败轮（含超时 / 断流）不进 p95，否则分布被故障样本拖偏
+            turnTimer.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
             return new ChatAnswer(answer, sources, request.sessionId(), false);
         } catch (ChatStreamAbortedException e) {
             // 中断轮照落历史：预算已花、半截回答用户已看到，不落盘则刷新后追问「继续」丢上下文；
@@ -391,8 +389,6 @@ public class ChatAppService {
                         List.of(ChatTurn.user(request.question()), ChatTurn.assistant(partial)));
             }
             throw e;
-        } finally {
-            turnTimer.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
         }
     }
 }

@@ -314,6 +314,10 @@ export default function PlaygroundPage() {
                 case 'sources':
                     setMessage(assistantId, { sources: event.data });
                     break;
+                case 'degraded':
+                    // stale 复用：正文照常回放，但必须标明不是本次实时生成
+                    setMessage(assistantId, { note: 'AI 服务降级，以下为历史回答' });
+                    break;
                 case 'done':
                     // done 自带完整回答直接覆盖；缓冲里未上屏的片段是旧内容的一部分，丢弃防二次追加
                     if (tokenFlushTimerRef.current !== null) {

@@ -78,5 +78,7 @@ export type ChatStreamEvent =
     | { type: 'outcome'; data: AgentLoopOutcome }
     | { type: 'token'; data: string }
     | { type: 'sources'; data: ChatSource[] }
+    /** data 恒为 true：事件本身即「本次回答是 stale 复用、非实时生成」的信号 */
+    | { type: 'degraded'; data: true }
     | { type: 'done'; data: string }
     | { type: 'error'; data: string };

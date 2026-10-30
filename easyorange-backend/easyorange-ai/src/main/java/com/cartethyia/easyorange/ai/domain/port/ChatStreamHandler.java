@@ -28,6 +28,9 @@ public interface ChatStreamHandler {
 
     void onToken(String token);
 
+    /** stale 复用开始回放前推一次 —— 流式没有返回值通道，前端靠它把旧回答标成非实时生成；无旧回答的降级走 {@link #onError}。 */
+    default void onDegraded() {}
+
     /**
      * 引用来源（在生成开始前推送，前端可先渲染来源区）。
      * <p>

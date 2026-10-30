@@ -32,7 +32,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * AI 对话端点 — 非流式（语义缓存 + Judge 回归同源）与 SSE 流式（打字机效果）。
  * <p>
  * SSE 走 POST + SseEmitter（前端 fetch + ReadableStream 消费，可带 Authorization 头）；事件协议：step（工具循环
- * 每步：工具 + 决策理由 + 观察摘要）/ token（逐字）/ sources / done / error（降级文案）。
+ * 每步：工具 + 决策理由 + 观察摘要）/ token（逐字）/ sources / degraded（stale 复用，非实时生成）/ done / error（降级文案）。
  * <p>
  * 流式工作提交到 {@code applicationTaskExecutor}（虚拟线程）而非裸 {@code Thread.ofVirtual()}：后者不继承
  * ThreadLocal，SecurityContext / Observation / MDC 全丢，偏好与 Langfuse 父 trace 在唯一流式路径上静默失效；
@@ -109,6 +109,12 @@ public class ChatController {
                 @Override
                 public void onLoopOutcome(ToolLoopOutcomeView outcome) {
                     send(emitter, SseEmitter.event().name("outcome").data(outcome));
+                }
+
+                @Override
+                public void onDegraded() {
+                    // stale 复用不是实时生成：正文照常回放，前端据此标注，别把旧回答当成本次模型输出
+                    send(emitter, SseEmitter.event().name("degraded").data(true));
                 }
 
                 @Override
