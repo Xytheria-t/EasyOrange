@@ -5,10 +5,7 @@ import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunk;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunkHit;
-import com.cartethyia.easyorange.ai.domain.model.RrfFusion;
 import com.cartethyia.easyorange.ai.domain.port.KnowledgeIndexPort;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -89,26 +86,12 @@ public class KnowledgeElasticsearchAdapter implements KnowledgeIndexPort {
         int candidateK = topK * CANDIDATE_MULTIPLIER;
         var legs = new RecallLegs<>(
                 elasticsearchOperations, legMetrics, SearchLegMetrics.Source.KNOWLEDGE, KnowledgeChunkDocument.class);
-        var docsById = new LinkedHashMap<String, KnowledgeChunkDocument>();
-        var rankedLists = new ArrayList<List<String>>();
-
-        if (queryEmbedding != null && !queryEmbedding.isEmpty()) {
-            var knnLeg = legs.run(SearchLegMetrics.Leg.KNN, knnQuery(queryEmbedding, candidateK));
-            docsById.putAll(knnLeg.docs());
-            rankedLists.add(knnLeg.ids());
-        }
-        if (query != null && !query.isBlank()) {
-            var bm25Leg = legs.run(SearchLegMetrics.Leg.BM25, bm25Query(query, candidateK));
-            docsById.putAll(bm25Leg.docs());
-            rankedLists.add(bm25Leg.ids());
-        }
-        if (rankedLists.isEmpty()) {
-            return List.of();
-        }
-
-        return RrfFusion.fuse(RrfFusion.DEFAULT_K, rankedLists).stream()
-                .limit(topK)
-                .map(fused -> toMatch(docsById.get(fused.id()), fused.score()))
+        var recall = legs.recall(
+                topK,
+                queryEmbedding == null || queryEmbedding.isEmpty() ? null : knnQuery(queryEmbedding, candidateK),
+                query == null || query.isBlank() ? null : bm25Query(query, candidateK));
+        return recall.ranked().stream()
+                .map(fused -> toMatch(recall.doc(fused.id()), fused.score()))
                 .filter(Objects::nonNull)
                 .toList();
     }

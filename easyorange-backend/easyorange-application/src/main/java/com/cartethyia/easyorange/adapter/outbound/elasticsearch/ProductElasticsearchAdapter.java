@@ -3,11 +3,8 @@ package com.cartethyia.easyorange.adapter.outbound.elasticsearch;
 import co.elastic.clients.elasticsearch._types.SortOptions;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
-import com.cartethyia.easyorange.ai.domain.model.RrfFusion;
 import com.cartethyia.easyorange.ai.domain.port.ProductRetrievalPort;
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +28,7 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>
  * <b>与 {@link KnowledgeElasticsearchAdapter} 刻意对称：两路独立召回 + RRF 排名融合。</b>
  * kNN（{@code nameEmbedding}，dense_vector）与 BM25（{@code multi_match name^3/description}）各查一次，
- * 再用 {@link RrfFusion} 按排名融合。同请求里「knn + query」不行 —— ES 会把两路分数按内部规则合成
+ * 再用 {@link RecallLegs#recall} 按排名融合。同请求里「knn + query」不行 —— ES 会把两路分数按内部规则合成
  * 一个分值，拿不到各自排名；而余弦相似度与 BM25 分值量纲不可比，只有排名能融。
  * <p>
  * <b>只召回 {@code ONLINE} 商品</b>：对话里推荐的每一条都得当下可下单，把草稿 / 待审核 / 已售商品
@@ -70,26 +67,12 @@ public class ProductElasticsearchAdapter implements ProductRetrievalPort {
         int candidateK = topK * CANDIDATE_MULTIPLIER;
         var legs = new RecallLegs<>(
                 elasticsearchOperations, legMetrics, SearchLegMetrics.Source.CHAT, ProductDocument.class);
-        var docsById = new LinkedHashMap<String, ProductDocument>();
-        var rankedLists = new ArrayList<List<String>>();
-
-        if (queryEmbedding != null && !queryEmbedding.isEmpty()) {
-            var knnLeg = legs.run(SearchLegMetrics.Leg.KNN, knnQuery(queryEmbedding, candidateK));
-            docsById.putAll(knnLeg.docs());
-            rankedLists.add(knnLeg.ids());
-        }
-        if (query != null && !query.isBlank()) {
-            var bm25Leg = legs.run(SearchLegMetrics.Leg.BM25, bm25Query(query, candidateK));
-            docsById.putAll(bm25Leg.docs());
-            rankedLists.add(bm25Leg.ids());
-        }
-        if (rankedLists.isEmpty()) {
-            return List.of();
-        }
-
-        return RrfFusion.fuse(RrfFusion.DEFAULT_K, rankedLists).stream()
-                .limit(topK)
-                .map(fused -> toHit(docsById.get(fused.id()), fused.score()))
+        var recall = legs.recall(
+                topK,
+                queryEmbedding == null || queryEmbedding.isEmpty() ? null : knnQuery(queryEmbedding, candidateK),
+                query == null || query.isBlank() ? null : bm25Query(query, candidateK));
+        return recall.ranked().stream()
+                .map(fused -> toHit(recall.doc(fused.id()), fused.score()))
                 .filter(Objects::nonNull)
                 .toList();
     }
@@ -104,7 +87,7 @@ public class ProductElasticsearchAdapter implements ProductRetrievalPort {
      * 实测（2026-09-23，scripts/repro-td-020-knn-threshold.py 同源探针）：顶层 query 与 kNN 是纯并集
      * ——kNN 候选完全不受 query 过滤，DRAFT/REJECTED 会带着向量分进候选池；且一旦补
      * {@code knn.similarity}，顶层 query 会把阈值整个架空（TD-020 g3：乱码返全库）。
-     * 商品腿同一形态见 {@link ElasticsearchProductSearchQueryAdapter#knnQuery}。
+     * 商品腿同一形态见 {@link ElasticsearchProductSearchQueryAdapter}。
      */
     private NativeQuery knnQuery(List<Float> queryEmbedding, int k) {
         return NativeQuery.builder()

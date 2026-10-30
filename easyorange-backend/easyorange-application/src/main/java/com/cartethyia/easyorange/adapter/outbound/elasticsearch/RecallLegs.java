@@ -1,5 +1,6 @@
 package com.cartethyia.easyorange.adapter.outbound.elasticsearch;
 
+import com.cartethyia.easyorange.ai.domain.model.RrfFusion;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -43,6 +44,39 @@ final class RecallLegs<T> {
         this.metrics = metrics;
         this.source = source;
         this.documentType = documentType;
+    }
+
+    /** 两路召回 + RRF 融合的结果：融合排名（已截到 topK）+ 命中文档（按 id 回捞正文）。 */
+    record Recall<T>(List<RrfFusion.Fused> ranked, Map<String, T> docs) {
+
+        T doc(String id) {
+            return docs.get(id);
+        }
+    }
+
+    /** 跑两路召回并按 RRF 排名融合，取前 {@code topK} 条；某一路查询传 null 即跳过该路。 */
+    Recall<T> recall(int topK, NativeQuery knnQuery, NativeQuery bm25Query) {
+        var docsById = new LinkedHashMap<String, T>();
+        var rankedLists = new ArrayList<List<String>>();
+        if (knnQuery != null) {
+            addLeg(SearchLegMetrics.Leg.KNN, knnQuery, docsById, rankedLists);
+        }
+        if (bm25Query != null) {
+            addLeg(SearchLegMetrics.Leg.BM25, bm25Query, docsById, rankedLists);
+        }
+        var ranked = RrfFusion.fuse(RrfFusion.DEFAULT_K, rankedLists).stream()
+                .limit(topK)
+                .toList();
+        return new Recall<>(ranked, docsById);
+    }
+
+    private void addLeg(
+            SearchLegMetrics.Leg leg, NativeQuery query, Map<String, T> docsById, List<List<String>> rankedLists) {
+        var result = run(leg, query);
+        docsById.putAll(result.docs());
+        if (!result.ids().isEmpty()) {
+            rankedLists.add(result.ids());
+        }
     }
 
     Leg<T> run(SearchLegMetrics.Leg leg, NativeQuery esQuery) {
