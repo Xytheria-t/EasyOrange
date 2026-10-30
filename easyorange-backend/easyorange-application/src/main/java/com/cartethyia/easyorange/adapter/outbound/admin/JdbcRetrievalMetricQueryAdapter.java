@@ -73,7 +73,7 @@ public class JdbcRetrievalMetricQueryAdapter implements RetrievalMetricQueryPort
                                             .toLocalDateTime()
                                             .toString());
                 },
-                line.caseIdPrefix() + "%",
+                line.getCaseIdPrefix() + "%",
                 limit);
     }
 

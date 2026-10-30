@@ -2,6 +2,7 @@ package com.cartethyia.easyorange.ai.domain.model;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 对话轮次 — 短期记忆的最小单元（Redis 会话窗口内按序存取）。角色用 {@link Role} 枚举而非自由字符串：
@@ -11,20 +12,13 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public record ChatTurn(Role role, String content) {
 
     /** 会话窗口里的两个角色；JSON 形态是小写 code（与既有 Redis 数据同形）。 */
+    @RequiredArgsConstructor
     public enum Role {
         USER("user"),
         ASSISTANT("assistant");
 
-        private final String code;
-
-        Role(String code) {
-            this.code = code;
-        }
-
         @JsonValue
-        public String code() {
-            return code;
-        }
+        private final String code;
 
         public boolean isUser() {
             return this == USER;

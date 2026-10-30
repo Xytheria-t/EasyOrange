@@ -24,7 +24,7 @@ public final class RetrievalEvalAssembler {
         return new RetrievalEvalRunVO(
                 run.runId(),
                 run.line().name(),
-                run.line().label(),
+                run.line().getLabel(),
                 run.caseCount(),
                 run.hitCount(),
                 run.hitRateAt5(),

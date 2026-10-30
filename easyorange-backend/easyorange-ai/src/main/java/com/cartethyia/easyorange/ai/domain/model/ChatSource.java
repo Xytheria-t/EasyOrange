@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 引用来源 — 前端按 {@link #id()} 决定这条引用能点什么：商品引用拉真实商品卡、规则引用按文档展示，
@@ -17,6 +18,7 @@ public record ChatSource(Type type, String id, String title) {
      * 来源类型 —— 与前端 {@code types/ai.ts} 的 {@code ChatSource['type']} 字面量对齐；{@code @JsonValue} 是必需手段：
      * 枚举名默认下发大写，前端 {@code parseSources} 判小写字面量，缺了它商品引用会被全判成知识库来源、渲染成点不动的胶囊。
      */
+    @RequiredArgsConstructor
     public enum Type {
         /** 平台规则知识库片段，可展开看原文。 */
         KNOWLEDGE("knowledge"),
@@ -25,10 +27,6 @@ public record ChatSource(Type type, String id, String title) {
 
         @JsonValue
         private final String code;
-
-        Type(String code) {
-            this.code = code;
-        }
 
         @JsonCreator
         public static Type fromCode(String code) {

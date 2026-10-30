@@ -6,6 +6,8 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,51 +22,33 @@ public class SearchLegMetrics {
 
     /** source tag 封闭集 — 与三个共用 adapter 一一对应（搜索页商品 / 知识库 RAG / 对话找货）；
      * PRODUCT 与 CHAT 是两条调用路径而不是两个语料库，两者都读 {@code eo_product} 索引。 */
+    @Getter
+    @RequiredArgsConstructor
     public enum Source {
         PRODUCT("product"),
         KNOWLEDGE("knowledge"),
         CHAT("chat");
 
         private final String tag;
-
-        Source(String tag) {
-            this.tag = tag;
-        }
-
-        String tag() {
-            return tag;
-        }
     }
 
     /** leg tag 封闭集 — 双路召回的两条腿。 */
+    @Getter
+    @RequiredArgsConstructor
     public enum Leg {
         KNN("knn"),
         BM25("bm25");
 
         private final String tag;
-
-        Leg(String tag) {
-            this.tag = tag;
-        }
-
-        String tag() {
-            return tag;
-        }
     }
 
+    @Getter
+    @RequiredArgsConstructor
     private enum Outcome {
         SUCCESS("success"),
         FAILURE("failure");
 
         private final String tag;
-
-        Outcome(String tag) {
-            this.tag = tag;
-        }
-
-        String tag() {
-            return tag;
-        }
     }
 
     /** 单个 (source, leg) 组合的全套 meter —— success/failure 各一对，构造期注册。 */
@@ -103,14 +87,14 @@ public class SearchLegMetrics {
     private static Counter counter(MeterRegistry registry, Source source, Leg leg, Outcome outcome) {
         return Counter.builder("easyorange.search.leg.calls")
                 .description("Search recall leg invocations by source/leg/outcome")
-                .tags("source", source.tag(), "leg", leg.tag(), "outcome", outcome.tag())
+                .tags("source", source.getTag(), "leg", leg.getTag(), "outcome", outcome.getTag())
                 .register(registry);
     }
 
     private static Timer timer(MeterRegistry registry, Source source, Leg leg, Outcome outcome) {
         return Timer.builder("easyorange.search.leg.duration")
                 .description("Search recall leg latency by source/leg/outcome")
-                .tags("source", source.tag(), "leg", leg.tag(), "outcome", outcome.tag())
+                .tags("source", source.getTag(), "leg", leg.getTag(), "outcome", outcome.getTag())
                 .publishPercentiles(0.5, 0.95, 0.99)
                 .register(registry);
     }

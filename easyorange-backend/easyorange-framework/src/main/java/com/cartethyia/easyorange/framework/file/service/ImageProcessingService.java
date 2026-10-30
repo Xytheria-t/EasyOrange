@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
 import javax.imageio.ImageIO;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.coobird.thumbnailator.Thumbnails;
@@ -20,6 +21,8 @@ public class ImageProcessingService {
 
     public record ImageDimensions(int width, int height) {}
 
+    @Getter
+    @RequiredArgsConstructor
     public enum ImageFormat {
         WEBP("webp", "image/webp"),
         AVIF("avif", "image/avif"),
@@ -28,19 +31,6 @@ public class ImageProcessingService {
 
         private final String extension;
         private final String mimeType;
-
-        ImageFormat(String extension, String mimeType) {
-            this.extension = extension;
-            this.mimeType = mimeType;
-        }
-
-        public String extension() {
-            return extension;
-        }
-
-        public String mimeType() {
-            return mimeType;
-        }
     }
 
     public record ProcessedImage(File file, String mimeType, long size) {}
@@ -74,15 +64,15 @@ public class ImageProcessingService {
             log.debug("webp writer unavailable, degrade output to jpeg");
             format = ImageFormat.JPEG;
         }
-        var output = createTempFile("processed_", format.extension());
+        var output = createTempFile("processed_", format.getExtension());
         try {
             var builder = Thumbnails.of(source)
                     .size(width, height)
                     .outputQuality(quality)
-                    .outputFormat(format.extension());
+                    .outputFormat(format.getExtension());
             if (width > 0 && height > 0) builder.crop(Positions.CENTER);
             builder.toFile(output);
-            return new ProcessedImage(output, format.mimeType(), output.length());
+            return new ProcessedImage(output, format.getMimeType(), output.length());
         } catch (IOException e) {
             Files.deleteIfExists(output.toPath());
             throw e;
