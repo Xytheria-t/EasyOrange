@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,7 +48,8 @@ public class OrderQueryRepositoryImpl extends BaseRepository<OrderMapper, OrderD
         Page<OrderDO> page = new Page<>(condition.pageNum(), condition.pageSize());
         var wrapper = lambdaQuery();
 
-        wrapper.eq(StringUtils.isNotBlank(condition.orderNo()), OrderDO::getOrderNo, condition.orderNo());
+        String orderNo = condition.orderNo();
+        wrapper.eq(orderNo != null && !orderNo.isBlank(), OrderDO::getOrderNo, orderNo);
         wrapper.eq(condition.status() != null, OrderDO::getStatus, condition.status());
         wrapper.eq(condition.buyerId() != null, OrderDO::getBuyerId, condition.buyerId());
         wrapper.eq(condition.sellerId() != null, OrderDO::getSellerId, condition.sellerId());

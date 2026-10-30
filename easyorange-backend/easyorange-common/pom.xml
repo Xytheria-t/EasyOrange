@@ -22,11 +22,6 @@
             <optional>true</optional>
         </dependency>
 
-        <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-lang3</artifactId>
-        </dependency>
-
         <!-- Jackson Annotations - 仅注解(@JsonValue/@JsonIgnore 等);databind 由各 web 模块经 Spring Boot 引入 -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
