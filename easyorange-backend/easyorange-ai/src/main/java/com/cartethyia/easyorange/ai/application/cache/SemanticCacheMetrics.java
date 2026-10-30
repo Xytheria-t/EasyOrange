@@ -4,6 +4,8 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
 import java.util.Map;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,6 +24,8 @@ public class SemanticCacheMetrics {
     public static final String CACHE_METRIC = "easyorange.ai.semantic.cache";
 
     /** 一次语义缓存查找的结局 — tag 取值即 {@link #getTag()}，改名会断掉历史序列。 */
+    @Getter
+    @RequiredArgsConstructor
     public enum Outcome {
         HIT("hit"),
         MISS("miss"),
@@ -30,14 +34,6 @@ public class SemanticCacheMetrics {
         ERROR("error");
 
         private final String tag;
-
-        Outcome(String tag) {
-            this.tag = tag;
-        }
-
-        public String getTag() {
-            return tag;
-        }
     }
 
     private final Map<Outcome, Counter> counters;
