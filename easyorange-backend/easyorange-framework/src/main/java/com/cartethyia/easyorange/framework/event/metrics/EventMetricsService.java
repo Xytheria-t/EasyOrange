@@ -2,6 +2,7 @@ package com.cartethyia.easyorange.framework.event.metrics;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Component;
  * </ul>
  */
 @Component
+@RequiredArgsConstructor
 public class EventMetricsService {
 
     private static final String METRIC_RECEIVED = "easyorange.events.received";
@@ -26,10 +28,6 @@ public class EventMetricsService {
     private static final String METRIC_DLQ = "easyorange.events.dlq";
 
     private final MeterRegistry meterRegistry;
-
-    public EventMetricsService(MeterRegistry meterRegistry) {
-        this.meterRegistry = meterRegistry;
-    }
 
     /** 事件接收 +1，outcome: success / failure / duplicate / concurrent_skip */
     public void recordReceived(String eventType, String outcome) {

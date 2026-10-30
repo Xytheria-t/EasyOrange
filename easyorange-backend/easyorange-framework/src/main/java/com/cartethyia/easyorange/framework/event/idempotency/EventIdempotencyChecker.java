@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.framework.event.idempotency;
 
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -20,16 +21,13 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class EventIdempotencyChecker {
 
     private static final String EVENT_DONE_PREFIX = "eo:event:done:";
     private static final long DONE_TTL_HOURS = 24;
 
     private final StringRedisTemplate redisTemplate;
-
-    public EventIdempotencyChecker(StringRedisTemplate redisTemplate) {
-        this.redisTemplate = redisTemplate;
-    }
 
     /**
      * 尝试领取事件处理权：{@code true}=本消费者获得处理权，{@code false}=已处理或他人处理中（重复）。

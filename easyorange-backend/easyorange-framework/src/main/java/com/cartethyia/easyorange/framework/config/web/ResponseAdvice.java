@@ -3,6 +3,7 @@ package com.cartethyia.easyorange.framework.config.web;
 import com.cartethyia.easyorange.common.result.Result;
 import jakarta.annotation.Nullable;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.ResolvableType;
@@ -17,13 +18,10 @@ import tools.jackson.databind.ObjectMapper;
 
 @AutoConfiguration
 @RestControllerAdvice(basePackages = "com.cartethyia.easyorange")
+@RequiredArgsConstructor
 public class ResponseAdvice implements ResponseBodyAdvice<Object> {
 
     private final ObjectMapper objectMapper;
-
-    public ResponseAdvice(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-    }
 
     @Override
     public boolean supports(

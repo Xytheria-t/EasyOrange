@@ -11,21 +11,19 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.concurrent.ThreadLocalRandom;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class LocalFileStorage implements FileStoragePort {
 
     private static final DateTimeFormatter DATE_PATH_FORMATTER = DateTimeFormatter.ofPattern("yyyy/MM/dd");
 
     private final FileUploadProperties fileUploadProperties;
     private Path basePath;
-
-    public LocalFileStorage(FileUploadProperties fileUploadProperties) {
-        this.fileUploadProperties = fileUploadProperties;
-    }
 
     @PostConstruct
     void init() {

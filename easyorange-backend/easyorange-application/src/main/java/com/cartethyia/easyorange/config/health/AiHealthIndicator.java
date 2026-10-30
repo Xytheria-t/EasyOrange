@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.config.health;
 
 import com.cartethyia.easyorange.ai.config.AiProperties;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
@@ -18,13 +19,10 @@ import org.springframework.stereotype.Component;
  * 若需实时连通性探测，可在 readiness 探针之外另建专项巡检任务。
  */
 @Component
+@RequiredArgsConstructor
 public class AiHealthIndicator implements HealthIndicator {
 
     private final AiProperties properties;
-
-    public AiHealthIndicator(AiProperties properties) {
-        this.properties = properties;
-    }
 
     @Override
     public Health health() {

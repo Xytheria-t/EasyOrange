@@ -16,17 +16,15 @@ import com.cartethyia.easyorange.order.domain.valueobject.OrderNo;
 import com.cartethyia.easyorange.order.domain.valueobject.Phone;
 import com.cartethyia.easyorange.order.domain.valueobject.UserId;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
+@RequiredArgsConstructor
 public class OrderConverter {
 
     private final ObjectMapper objectMapper;
-
-    public OrderConverter(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-    }
 
     // ── DO → 聚合根（读路径） ──
 

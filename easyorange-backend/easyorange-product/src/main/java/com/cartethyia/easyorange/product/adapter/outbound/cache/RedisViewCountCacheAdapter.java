@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
@@ -13,15 +14,12 @@ import org.springframework.stereotype.Component;
 /** 浏览量计数适配器 — Redis hash 缓冲（key: {@value #VIEW_COUNT_KEY}）。 */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RedisViewCountCacheAdapter implements ViewCountPort {
 
     private static final String VIEW_COUNT_KEY = "eo:product:views:pending";
 
     private final RedisTemplate<Object, Object> redisTemplate;
-
-    public RedisViewCountCacheAdapter(RedisTemplate<Object, Object> redisTemplate) {
-        this.redisTemplate = redisTemplate;
-    }
 
     @Override
     public void increment(String productId) {

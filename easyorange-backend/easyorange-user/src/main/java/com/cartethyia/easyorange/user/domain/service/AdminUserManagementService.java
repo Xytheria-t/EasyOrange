@@ -5,6 +5,7 @@ import com.cartethyia.easyorange.user.domain.aggregate.User;
 import com.cartethyia.easyorange.user.domain.enums.UserStatus;
 import com.cartethyia.easyorange.user.domain.enums.UserType;
 import com.cartethyia.easyorange.user.domain.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 
 /**
  * 管理端用户写操作领域服务 — 持有状态/角色/密码变更的业务规则（用户存在性、解锁前置、
@@ -14,13 +15,10 @@ import com.cartethyia.easyorange.user.domain.repository.UserRepository;
  * 「谁、为什么」—— 前者落 {@code eo_user.remark}，后者落 {@code audit_info.update_by}。
  * {@code reason} 为 null（系统自身发起）时只记操作人，不覆盖已有备注。
  */
+@RequiredArgsConstructor
 public class AdminUserManagementService {
 
     private final UserRepository userRepository;
-
-    public AdminUserManagementService(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
 
     /** 更新用户状态，用户不存在或已删除时抛出业务异常。 */
     public User updateStatus(String userId, UserStatus newStatus, String reason, String operatorId) {

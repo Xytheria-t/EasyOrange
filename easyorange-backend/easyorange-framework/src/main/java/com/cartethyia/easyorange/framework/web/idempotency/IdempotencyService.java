@@ -2,6 +2,7 @@ package com.cartethyia.easyorange.framework.web.idempotency;
 
 import com.cartethyia.easyorange.framework.config.properties.IdempotencyProperties;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -22,17 +23,13 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @ConditionalOnClass(RedisTemplate.class)
+@RequiredArgsConstructor
 public class IdempotencyService {
 
     private static final String LOCK_MARKER = "1";
 
     private final RedisTemplate<Object, Object> redisTemplate;
     private final IdempotencyProperties properties;
-
-    public IdempotencyService(RedisTemplate<Object, Object> redisTemplate, IdempotencyProperties properties) {
-        this.redisTemplate = redisTemplate;
-        this.properties = properties;
-    }
 
     @SuppressWarnings("unchecked")
     public <T> T execute(String key, long ttlSeconds, IdempotentOperation<T> operation) throws Exception {
