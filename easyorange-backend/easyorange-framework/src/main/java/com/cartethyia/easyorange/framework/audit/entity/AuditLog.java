@@ -8,8 +8,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * 审计日志实体
@@ -18,7 +19,8 @@ import lombok.NoArgsConstructor;
  * 通过 {@link com.cartethyia.easyorange.framework.audit.aspect.AuditLogAspect} 自动拦截记录。
  * </p>
  */
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
