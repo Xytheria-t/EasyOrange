@@ -63,7 +63,7 @@ describe('NotFoundPage', () => {
             </MemoryRouter>
         );
         expect(screen.getByText('浏览首页')).toBeInTheDocument();
-        expect(screen.getByText('搜索商品')).toBeInTheDocument();
+        expect(screen.getByText('AI 找货')).toBeInTheDocument();
         expect(screen.getByText('热门商品')).toBeInTheDocument();
     });
 
