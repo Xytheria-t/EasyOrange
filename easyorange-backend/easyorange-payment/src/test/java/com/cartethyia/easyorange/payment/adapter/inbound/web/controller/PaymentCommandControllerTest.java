@@ -68,7 +68,7 @@ class PaymentCommandControllerTest {
             Result<PaymentResponse> result = controller.createPayment(currentUser(), request);
 
             assertThat(result.isSuccess()).isTrue();
-            assertThat(result.data().getId()).isEqualTo("1001");
+            assertThat(result.data().id()).isEqualTo("1001");
         }
     }
 
@@ -79,11 +79,7 @@ class PaymentCommandControllerTest {
         @Test
         @DisplayName("回调验签通过后直接确认支付成功")
         void paymentCallback_verifiesAndHandles() {
-            PaymentCallback callback = PaymentCallback.builder()
-                    .paymentNo("PAY123")
-                    .transactionId("TXN_1")
-                    .sign("sign")
-                    .build();
+            PaymentCallback callback = new PaymentCallback("PAY123", "TXN_1", null, null, null, "sign");
 
             Result<Void> result = controller.paymentCallback(callback);
 

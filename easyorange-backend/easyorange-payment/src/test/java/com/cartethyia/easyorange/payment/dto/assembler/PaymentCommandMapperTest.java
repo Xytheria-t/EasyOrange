@@ -42,12 +42,8 @@ class PaymentCommandMapperTest {
         @Test
         @DisplayName("回调转支付确认命令")
         void toCallbackCommand_mapsCallback() {
-            PaymentCallback callback = PaymentCallback.builder()
-                    .paymentNo("PAY123")
-                    .transactionId("TXN_1")
-                    .amount(new BigDecimal("100.00"))
-                    .attach("attach")
-                    .build();
+            PaymentCallback callback =
+                    new PaymentCallback("PAY123", "TXN_1", new BigDecimal("100.00"), null, "attach", null);
 
             PaymentCallbackCommand command = PaymentCommandMapper.toCallbackCommand(callback);
 

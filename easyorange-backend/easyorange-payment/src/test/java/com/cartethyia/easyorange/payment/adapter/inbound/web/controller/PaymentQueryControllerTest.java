@@ -81,8 +81,8 @@ class PaymentQueryControllerTest {
 
             Result<PaymentResponse> result = controller.getById(currentUser(), "1001");
 
-            assertThat(result.data().getId()).isEqualTo("1001");
-            assertThat(result.data().getStatus()).isEqualTo("SUCCESS");
+            assertThat(result.data().id()).isEqualTo("1001");
+            assertThat(result.data().status()).isEqualTo("SUCCESS");
         }
     }
 
@@ -97,7 +97,7 @@ class PaymentQueryControllerTest {
 
             Result<PaymentResponse> result = controller.getByOrderId(currentUser(), "2001");
 
-            assertThat(result.data().getOrderId()).isEqualTo("2001");
+            assertThat(result.data().orderId()).isEqualTo("2001");
         }
     }
 

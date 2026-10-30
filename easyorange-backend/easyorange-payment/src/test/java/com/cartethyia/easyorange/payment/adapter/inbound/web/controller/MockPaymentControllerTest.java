@@ -83,7 +83,7 @@ class MockPaymentControllerTest {
 
             verify(paymentRepository).save(any(Payment.class));
             assertThat(result.isSuccess()).isTrue();
-            assertThat(result.data().getId()).isEqualTo("1001");
+            assertThat(result.data().id()).isEqualTo("1001");
         }
     }
 
@@ -102,7 +102,7 @@ class MockPaymentControllerTest {
             Result<PaymentResponse> result = controller.processMockPayment(new MockPaymentRequest("1001", true));
 
             assertThat(result.isSuccess()).isTrue();
-            assertThat(result.data().getStatus()).isEqualTo("SUCCESS");
+            assertThat(result.data().status()).isEqualTo("SUCCESS");
             verify(paymentCommandHandler)
                     .pay(argThat((PayCommand cmd) -> cmd.paymentNo().equals("PAY123")));
         }
@@ -118,7 +118,7 @@ class MockPaymentControllerTest {
             Result<PaymentResponse> result = controller.processMockPayment(new MockPaymentRequest("1001", false));
 
             assertThat(result.isSuccess()).isTrue();
-            assertThat(result.data().getStatus()).isEqualTo("FAILED");
+            assertThat(result.data().status()).isEqualTo("FAILED");
         }
     }
 
@@ -136,7 +136,7 @@ class MockPaymentControllerTest {
 
             Result<PaymentResponse> result = controller.mockPaymentSuccess("1001");
 
-            assertThat(result.data().getStatus()).isEqualTo("SUCCESS");
+            assertThat(result.data().status()).isEqualTo("SUCCESS");
             verify(paymentCommandHandler)
                     .pay(argThat((PayCommand cmd) -> cmd.paymentNo().equals("PAY123")));
         }
@@ -151,7 +151,7 @@ class MockPaymentControllerTest {
 
             Result<PaymentResponse> result = controller.mockPaymentFail("1001");
 
-            assertThat(result.data().getStatus()).isEqualTo("FAILED");
+            assertThat(result.data().status()).isEqualTo("FAILED");
         }
     }
 

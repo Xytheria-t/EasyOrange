@@ -50,20 +50,20 @@ class PaymentViewAssemblerTest {
         void toPaymentResponse_mapsFields() {
             PaymentResponse response = assembler.toPaymentResponse(aggregate());
 
-            assertThat(response.getId()).isEqualTo("1001");
-            assertThat(response.getPaymentNo()).isEqualTo("PAY123");
-            assertThat(response.getOrderId()).isEqualTo("2001");
-            assertThat(response.getUserId()).isEqualTo("3001");
-            assertThat(response.getAmount()).isEqualByComparingTo("100.00");
-            assertThat(response.getPaymentMethod()).isEqualTo("WECHAT");
-            assertThat(response.getPaymentMethodDesc()).isNotBlank();
-            assertThat(response.getStatus()).isEqualTo("SUCCESS");
-            assertThat(response.getStatusDesc()).isNotBlank();
-            assertThat(response.getTransactionId()).isEqualTo("TXN_1");
-            assertThat(response.getRefundReason()).isEqualTo("用户退款");
-            assertThat(response.getRefundTime()).isNotNull();
-            assertThat(response.getCreateTime()).isNotNull();
-            assertThat(response.getUpdateTime()).isNotNull();
+            assertThat(response.id()).isEqualTo("1001");
+            assertThat(response.paymentNo()).isEqualTo("PAY123");
+            assertThat(response.orderId()).isEqualTo("2001");
+            assertThat(response.userId()).isEqualTo("3001");
+            assertThat(response.amount()).isEqualByComparingTo("100.00");
+            assertThat(response.paymentMethod()).isEqualTo("WECHAT");
+            assertThat(response.paymentMethodDesc()).isNotBlank();
+            assertThat(response.status()).isEqualTo("SUCCESS");
+            assertThat(response.statusDesc()).isNotBlank();
+            assertThat(response.transactionId()).isEqualTo("TXN_1");
+            assertThat(response.refundReason()).isEqualTo("用户退款");
+            assertThat(response.refundTime()).isNotNull();
+            assertThat(response.createTime()).isNotNull();
+            assertThat(response.updateTime()).isNotNull();
         }
 
         @Test
@@ -85,7 +85,7 @@ class PaymentViewAssemblerTest {
             PageResult<PaymentResponse> result = assembler.toPageResult(page);
 
             assertThat(result.records()).hasSize(1);
-            assertThat(result.records().get(0).getId()).isEqualTo("1001");
+            assertThat(result.records().get(0).id()).isEqualTo("1001");
             assertThat(result.total()).isEqualTo(25L);
             assertThat(result.current()).isEqualTo(2);
             assertThat(result.size()).isEqualTo(10);

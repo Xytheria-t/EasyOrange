@@ -38,7 +38,7 @@ public class PaymentCommandController {
     @PostMapping("/callback")
     @Operation(summary = "网关回调：匿名可达，HMAC-SHA256 验签 + 金额比对后确认支付")
     public Result<Void> paymentCallback(@Valid @RequestBody PaymentCallback callback) {
-        signatureVerifier.verify(callback.getPaymentNo(), callback.getTransactionId(), callback.getSign());
+        signatureVerifier.verify(callback.paymentNo(), callback.transactionId(), callback.sign());
         commandHandler.processCallback(PaymentCommandMapper.toCallbackCommand(callback));
         return Result.success();
     }

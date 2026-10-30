@@ -20,7 +20,7 @@ public final class PaymentCommandMapper {
     }
 
     public static PaymentCallbackCommand toCallbackCommand(PaymentCallback callback) {
-        return new PaymentCallbackCommand(callback.getPaymentNo(), callback.getTransactionId(), callback.getAmount());
+        return new PaymentCallbackCommand(callback.paymentNo(), callback.transactionId(), callback.amount());
     }
 
     public static RefundPaymentCommand toRefundCommand(String paymentId, String userId, RefundRequest request) {

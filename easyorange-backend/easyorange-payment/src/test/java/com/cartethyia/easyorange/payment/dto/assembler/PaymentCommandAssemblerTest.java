@@ -41,12 +41,8 @@ class PaymentCommandAssemblerTest {
         @Test
         @DisplayName("正确转换 PaymentCallback 到 PaymentCallbackCommand")
         void toCallbackCommand_convertsCorrectly() {
-            PaymentCallback callback = PaymentCallback.builder()
-                    .paymentNo("PAY123")
-                    .transactionId("TXN456")
-                    .amount(new BigDecimal("100.00"))
-                    .attach("test_attach")
-                    .build();
+            PaymentCallback callback =
+                    new PaymentCallback("PAY123", "TXN456", new BigDecimal("100.00"), null, "test_attach", null);
 
             PaymentCallbackCommand command = PaymentCommandMapper.toCallbackCommand(callback);
 
