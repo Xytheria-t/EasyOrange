@@ -133,9 +133,9 @@ class OrderQueryHandlerTest {
             OrderVO result = handler.getOrderDetailForOwner(BUYER_ID, "1");
 
             assertThat(result).isNotNull();
-            assertThat(result.getId()).isEqualTo("1");
-            assertThat(result.getOrderNo()).isEqualTo("ORD001");
-            assertThat(result.getTotalAmount()).isEqualByComparingTo(new BigDecimal("99.99"));
+            assertThat(result.id()).isEqualTo("1");
+            assertThat(result.orderNo()).isEqualTo("ORD001");
+            assertThat(result.totalAmount()).isEqualByComparingTo(new BigDecimal("99.99"));
             verify(readModelAssembler).toOrderVO(eq(testOrderReadModel), anyMap(), eq(false));
         }
 

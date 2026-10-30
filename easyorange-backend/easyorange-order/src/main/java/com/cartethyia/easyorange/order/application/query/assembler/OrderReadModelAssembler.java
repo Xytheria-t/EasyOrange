@@ -41,7 +41,7 @@ public class OrderReadModelAssembler {
                 .sellerUsername(usernames.get(order.sellerId()))
                 .items(itemVOs)
                 .totalAmount(order.totalAmount())
-                .singleItem(itemVOs.size() == 1 && itemVOs.getFirst().getQuantity() == 1)
+                .singleItem(itemVOs.size() == 1 && itemVOs.getFirst().quantity() == 1)
                 .status(order.status())
                 .statusDesc(order.statusDesc())
                 .remark(order.remark())

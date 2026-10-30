@@ -92,32 +92,32 @@ class OrderReadModelAssemblerTest {
         void toOrderVO_withMaskSensitive_shouldMapAllFields() {
             OrderVO vo = assembler.toOrderVO(createOrder(), usernames(), true);
 
-            assertThat(vo.getId()).isEqualTo(ORDER_ID);
-            assertThat(vo.getOrderNo()).isEqualTo(ORDER_NO);
-            assertThat(vo.getBuyerId()).isEqualTo(BUYER_ID);
-            assertThat(vo.getBuyerUsername()).isEqualTo("买家小明");
-            assertThat(vo.getSellerId()).isEqualTo(SELLER_ID);
-            assertThat(vo.getSellerUsername()).isEqualTo("卖家张三");
-            assertThat(vo.getTotalAmount()).isEqualByComparingTo(AMOUNT);
-            assertThat(vo.getSingleItem()).isTrue();
-            assertThat(vo.getStatus()).isEqualTo(STATUS);
-            assertThat(vo.getStatusDesc()).isEqualTo(STATUS_DESC);
-            assertThat(vo.getRemark()).isEqualTo(REMARK);
-            assertThat(vo.getCreateTime()).isEqualTo(CREATE_TIME);
-            assertThat(vo.getUpdateTime()).isEqualTo(UPDATE_TIME);
+            assertThat(vo.id()).isEqualTo(ORDER_ID);
+            assertThat(vo.orderNo()).isEqualTo(ORDER_NO);
+            assertThat(vo.buyerId()).isEqualTo(BUYER_ID);
+            assertThat(vo.buyerUsername()).isEqualTo("买家小明");
+            assertThat(vo.sellerId()).isEqualTo(SELLER_ID);
+            assertThat(vo.sellerUsername()).isEqualTo("卖家张三");
+            assertThat(vo.totalAmount()).isEqualByComparingTo(AMOUNT);
+            assertThat(vo.singleItem()).isTrue();
+            assertThat(vo.status()).isEqualTo(STATUS);
+            assertThat(vo.statusDesc()).isEqualTo(STATUS_DESC);
+            assertThat(vo.remark()).isEqualTo(REMARK);
+            assertThat(vo.createTime()).isEqualTo(CREATE_TIME);
+            assertThat(vo.updateTime()).isEqualTo(UPDATE_TIME);
 
             // items 的展示信息取自留痕快照
-            assertThat(vo.getItems()).hasSize(1);
-            assertThat(vo.getItems().get(0).getProductId()).isEqualTo(PRODUCT_ID);
-            assertThat(vo.getItems().get(0).getProductName()).isEqualTo(PRODUCT_TITLE);
-            assertThat(vo.getItems().get(0).getProductImage()).isEqualTo(PRODUCT_IMAGE);
-            assertThat(vo.getItems().get(0).getUnitPrice()).isEqualByComparingTo(AMOUNT);
-            assertThat(vo.getItems().get(0).getQuantity()).isEqualTo(1);
-            assertThat(vo.getItems().get(0).getSubtotal()).isEqualByComparingTo(AMOUNT);
+            assertThat(vo.items()).hasSize(1);
+            assertThat(vo.items().get(0).productId()).isEqualTo(PRODUCT_ID);
+            assertThat(vo.items().get(0).productName()).isEqualTo(PRODUCT_TITLE);
+            assertThat(vo.items().get(0).productImage()).isEqualTo(PRODUCT_IMAGE);
+            assertThat(vo.items().get(0).unitPrice()).isEqualByComparingTo(AMOUNT);
+            assertThat(vo.items().get(0).quantity()).isEqualTo(1);
+            assertThat(vo.items().get(0).subtotal()).isEqualByComparingTo(AMOUNT);
 
             // sensitive fields masked
-            assertThat(vo.getAddress()).contains("***");
-            assertThat(vo.getPhone()).contains("****");
+            assertThat(vo.address()).contains("***");
+            assertThat(vo.phone()).contains("****");
         }
 
         @Test
@@ -125,10 +125,10 @@ class OrderReadModelAssemblerTest {
         void toOrderVO_withoutMaskSensitive_shouldMapAllFields() {
             OrderVO vo = assembler.toOrderVO(createOrder(), usernames(), false);
 
-            assertThat(vo.getAddress()).isEqualTo(ADDRESS);
-            assertThat(vo.getPhone()).contains("****");
-            assertThat(vo.getItems()).hasSize(1);
-            assertThat(vo.getItems().get(0).getProductName()).isEqualTo(PRODUCT_TITLE);
+            assertThat(vo.address()).isEqualTo(ADDRESS);
+            assertThat(vo.phone()).contains("****");
+            assertThat(vo.items()).hasSize(1);
+            assertThat(vo.items().get(0).productName()).isEqualTo(PRODUCT_TITLE);
         }
 
         @Test
@@ -139,10 +139,10 @@ class OrderReadModelAssemblerTest {
 
             OrderVO vo = assembler.toOrderVO(order, usernames(), true);
 
-            assertThat(vo.getId()).isEqualTo(ORDER_ID);
-            assertThat(vo.getItems()).hasSize(1);
-            assertThat(vo.getItems().get(0).getProductName()).isEmpty();
-            assertThat(vo.getItems().get(0).getProductImage()).isNull();
+            assertThat(vo.id()).isEqualTo(ORDER_ID);
+            assertThat(vo.items()).hasSize(1);
+            assertThat(vo.items().get(0).productName()).isEmpty();
+            assertThat(vo.items().get(0).productImage()).isNull();
         }
 
         @Test
@@ -170,11 +170,11 @@ class OrderReadModelAssemblerTest {
 
             OrderVO vo = assembler.toOrderVO(order, usernames(), true);
 
-            assertThat(vo.getAddress()).isNull();
-            assertThat(vo.getPhone()).isNull();
-            assertThat(vo.getRemark()).isNull();
-            assertThat(vo.getItems()).hasSize(1);
-            assertThat(vo.getItems().get(0).getProductName()).isEqualTo(PRODUCT_TITLE);
+            assertThat(vo.address()).isNull();
+            assertThat(vo.phone()).isNull();
+            assertThat(vo.remark()).isNull();
+            assertThat(vo.items()).hasSize(1);
+            assertThat(vo.items().get(0).productName()).isEqualTo(PRODUCT_TITLE);
         }
     }
 
@@ -237,11 +237,11 @@ class OrderReadModelAssemblerTest {
             List<OrderVO> vos = assembler.toOrderVOs(List.of(order1, order2), usernames());
 
             assertThat(vos).hasSize(2);
-            assertThat(vos.get(0).getId()).isEqualTo(ORDER_ID);
-            assertThat(vos.get(0).getItems().get(0).getProductName()).isEqualTo(PRODUCT_TITLE);
-            assertThat(vos.get(1).getId()).isEqualTo("101");
-            assertThat(vos.get(1).getItems().get(0).getProductName()).isEqualTo("商品2");
-            assertThat(vos.get(1).getTotalAmount()).isEqualByComparingTo(new BigDecimal("49.99"));
+            assertThat(vos.get(0).id()).isEqualTo(ORDER_ID);
+            assertThat(vos.get(0).items().get(0).productName()).isEqualTo(PRODUCT_TITLE);
+            assertThat(vos.get(1).id()).isEqualTo("101");
+            assertThat(vos.get(1).items().get(0).productName()).isEqualTo("商品2");
+            assertThat(vos.get(1).totalAmount()).isEqualByComparingTo(new BigDecimal("49.99"));
         }
 
         @Test
