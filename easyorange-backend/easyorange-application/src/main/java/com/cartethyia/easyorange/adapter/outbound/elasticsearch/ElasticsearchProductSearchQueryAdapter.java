@@ -13,7 +13,6 @@ import com.cartethyia.easyorange.product.application.port.query.SearchResult;
 import com.cartethyia.easyorange.product.application.query.readmodel.ProductReadModel;
 import com.cartethyia.easyorange.product.application.query.readmodel.SellerReadModel;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -129,8 +128,10 @@ public class ElasticsearchProductSearchQueryAdapter implements ProductSearchQuer
     /** 两路召回 + RRF 融合：融合后按页切片，顺序由 RRF 排名决定而非 ES 分页。 */
     private SearchResult fusedSearch(ProductSearchQuery query, int page, int size) {
         int candidateK = Math.max(MIN_CANDIDATES, page * size * 2);
-        var knnLeg = runLeg(SearchLegMetrics.Leg.KNN, knnQuery(query, candidateK));
-        var bm25Leg = runLeg(SearchLegMetrics.Leg.BM25, bm25Query(query, candidateK));
+        var legs = new RecallLegs<>(
+                elasticsearchOperations, legMetrics, SearchLegMetrics.Source.PRODUCT, ProductDocument.class);
+        var knnLeg = legs.run(SearchLegMetrics.Leg.KNN, knnQuery(query, candidateK));
+        var bm25Leg = legs.run(SearchLegMetrics.Leg.BM25, bm25Query(query, candidateK));
 
         var docsById = new LinkedHashMap<String, ProductDocument>();
         var rankedLists = new ArrayList<List<String>>();
@@ -150,7 +151,7 @@ public class ElasticsearchProductSearchQueryAdapter implements ProductSearchQuer
 
         // BM25 路的总命中是「过滤 + 词面匹配」的完整计数（kNN 只返回候选池条数，不是匹配总数），
         // 但它不含语义路补进的召回，所以最终 total 取它与融合后条数的较大值
-        long bm25Total = bm25Leg.hits() != null ? bm25Leg.total() : 0L;
+        long bm25Total = bm25Leg.total();
 
         var fused = RrfFusion.fuse(RrfFusion.DEFAULT_K, rankedLists);
         int from = Math.min((page - 1) * size, fused.size());
@@ -228,29 +229,6 @@ public class ElasticsearchProductSearchQueryAdapter implements ProductSearchQuer
                             .build();
                 })
                 .toList();
-    }
-
-    /** 单路召回结果：有序 ID、id → 文档（融合后按 id 回捞字段）、总命中数；失败时为空路且 {@code hits} 为 null。 */
-    private record Leg(
-            List<String> ids, Map<String, ProductDocument> docs, long total, SearchHits<ProductDocument> hits) {}
-
-    private Leg runLeg(SearchLegMetrics.Leg leg, NativeQuery esQuery) {
-        long start = System.nanoTime();
-        try {
-            var hits = elasticsearchOperations.search(esQuery, ProductDocument.class);
-            var ids = new ArrayList<String>(hits.getSearchHits().size());
-            var docs = new LinkedHashMap<String, ProductDocument>();
-            for (SearchHit<ProductDocument> hit : hits.getSearchHits()) {
-                ids.add(hit.getId());
-                docs.put(hit.getId(), hit.getContent());
-            }
-            legMetrics.record(SearchLegMetrics.Source.PRODUCT, leg, Duration.ofNanos(System.nanoTime() - start), true);
-            return new Leg(ids, docs, hits.getTotalHits(), hits);
-        } catch (Exception e) {
-            log.warn("Product search leg failed, falling back to single-leg ranking", e);
-            legMetrics.record(SearchLegMetrics.Source.PRODUCT, leg, Duration.ofNanos(System.nanoTime() - start), false);
-            return new Leg(List.of(), Map.of(), 0L, null);
-        }
     }
 
     /**

@@ -474,7 +474,8 @@ class ElasticsearchProductSearchQueryAdapterTest {
     private static SearchHits<ProductDocument> hits(List<SearchHit<ProductDocument>> content, long total) {
         SearchHits<ProductDocument> searchHits = mock(SearchHits.class);
         when(searchHits.getSearchHits()).thenReturn(content);
-        when(searchHits.getTotalHits()).thenReturn(total);
+        // total 只被 BM25 腿消费（kNN 腿的候选池条数不是匹配总数），共享 helper 里两腿都会走到这一行
+        lenient().when(searchHits.getTotalHits()).thenReturn(total);
         return searchHits;
     }
 

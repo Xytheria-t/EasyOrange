@@ -1,6 +1,5 @@
 package com.cartethyia.easyorange.adapter.outbound.elasticsearch;
 
-import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.SortOptions;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
@@ -8,11 +7,9 @@ import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunk;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunkHit;
 import com.cartethyia.easyorange.ai.domain.model.RrfFusion;
 import com.cartethyia.easyorange.ai.domain.port.KnowledgeIndexPort;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,14 +19,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.client.elc.Queries;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
-import org.springframework.data.elasticsearch.core.SearchHit;
 import org.springframework.data.elasticsearch.core.query.DeleteQuery;
 import org.springframework.data.elasticsearch.core.query.FetchSourceFilterBuilder;
 import org.springframework.data.elasticsearch.core.query.SourceFilter;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 知识库向量索引（ES 适配器）— 实现 {@link KnowledgeIndexPort}，写入 best-effort（try-catch 只告警，索引失败
@@ -76,7 +71,7 @@ public class KnowledgeElasticsearchAdapter implements KnowledgeIndexPort {
         try {
             // 用类型化 term 查询构造，不拼 JSON 字符串：docId 目前由系统生成，
             // 但字符串拼接在调用方换成外部输入时会变成注入面
-            var termQuery = Query.of(q -> q.term(t -> t.field("docId").value(FieldValue.of(docId))));
+            var termQuery = Query.of(q -> q.term(t -> t.field("docId").value(docId)));
             var deleteQuery = DeleteQuery.builder(
                             NativeQuery.builder().withQuery(termQuery).build())
                     .build();
@@ -92,16 +87,18 @@ public class KnowledgeElasticsearchAdapter implements KnowledgeIndexPort {
             return List.of();
         }
         int candidateK = topK * CANDIDATE_MULTIPLIER;
+        var legs = new RecallLegs<>(
+                elasticsearchOperations, legMetrics, SearchLegMetrics.Source.KNOWLEDGE, KnowledgeChunkDocument.class);
         var docsById = new LinkedHashMap<String, KnowledgeChunkDocument>();
         var rankedLists = new ArrayList<List<String>>();
 
         if (queryEmbedding != null && !queryEmbedding.isEmpty()) {
-            var knnLeg = runLeg(SearchLegMetrics.Leg.KNN, knnQuery(queryEmbedding, candidateK));
+            var knnLeg = legs.run(SearchLegMetrics.Leg.KNN, knnQuery(queryEmbedding, candidateK));
             docsById.putAll(knnLeg.docs());
             rankedLists.add(knnLeg.ids());
         }
         if (query != null && !query.isBlank()) {
-            var bm25Leg = runLeg(SearchLegMetrics.Leg.BM25, bm25Query(query, candidateK));
+            var bm25Leg = legs.run(SearchLegMetrics.Leg.BM25, bm25Query(query, candidateK));
             docsById.putAll(bm25Leg.docs());
             rankedLists.add(bm25Leg.ids());
         }
@@ -119,31 +116,6 @@ public class KnowledgeElasticsearchAdapter implements KnowledgeIndexPort {
     @Override
     public boolean isAvailable() {
         return true;
-    }
-
-    /** 单路召回结果：有序 ID 列表 + id → 文档（融合后按 id 回捞正文）。 */
-    private record Leg(List<String> ids, Map<String, KnowledgeChunkDocument> docs) {}
-
-    private Leg runLeg(SearchLegMetrics.Leg leg, NativeQuery esQuery) {
-        long start = System.nanoTime();
-        try {
-            var hits = elasticsearchOperations.search(esQuery, KnowledgeChunkDocument.class);
-            var ids = new ArrayList<String>(hits.getSearchHits().size());
-            var docs = new LinkedHashMap<String, KnowledgeChunkDocument>();
-            for (SearchHit<KnowledgeChunkDocument> hit : hits.getSearchHits()) {
-                ids.add(hit.getId());
-                docs.put(hit.getId(), hit.getContent());
-            }
-            legMetrics.record(
-                    SearchLegMetrics.Source.KNOWLEDGE, leg, Duration.ofNanos(System.nanoTime() - start), true);
-            return new Leg(ids, docs);
-        } catch (Exception e) {
-            // 单路失败不影响另一路：退化为单路召回（语义检索优先于零结果）
-            log.warn("Knowledge retrieval leg failed, falling back to single-leg ranking", e);
-            legMetrics.record(
-                    SearchLegMetrics.Source.KNOWLEDGE, leg, Duration.ofNanos(System.nanoTime() - start), false);
-            return new Leg(List.of(), Map.of());
-        }
     }
 
     private NativeQuery knnQuery(List<Float> queryEmbedding, int k) {
@@ -169,23 +141,22 @@ public class KnowledgeElasticsearchAdapter implements KnowledgeIndexPort {
         return List.of(SortOptions.of(so -> so.score(s -> s.order(SortOrder.Desc))));
     }
 
+    /** BM25 子句（query 非空由 {@link #search} 保证）。 */
     private JsonNode buildBm25Query(String query) {
-        ObjectNode bool = objectMapper.createObjectNode();
-        var must = objectMapper.createArrayNode();
-        if (query != null && !query.isBlank()) {
-            var multiMatch = objectMapper.createObjectNode();
-            multiMatch.put("query", query);
-            multiMatch.put("type", "best_fields");
-            multiMatch.put("fuzziness", "AUTO");
-            var fields = multiMatch.putArray("fields");
-            fields.add("title^2");
-            fields.add("content");
-            must.add(objectMapper.createObjectNode().set("multi_match", multiMatch));
-        } else {
-            must.add(objectMapper.createObjectNode().set("match_all", objectMapper.createObjectNode()));
-        }
-        bool.set("must", must);
-        return objectMapper.createObjectNode().set("bool", bool);
+        var multiMatch = objectMapper.createObjectNode();
+        multiMatch.put("query", query);
+        multiMatch.put("type", "best_fields");
+        multiMatch.put("fuzziness", "AUTO");
+        var fields = multiMatch.putArray("fields");
+        fields.add("title^2");
+        fields.add("content");
+
+        var must = objectMapper
+                .createArrayNode()
+                .add(objectMapper.createObjectNode().set("multi_match", multiMatch));
+        return objectMapper
+                .createObjectNode()
+                .set("bool", objectMapper.createObjectNode().set("must", must));
     }
 
     private static KnowledgeChunkDocument toDocument(KnowledgeChunk chunk) {

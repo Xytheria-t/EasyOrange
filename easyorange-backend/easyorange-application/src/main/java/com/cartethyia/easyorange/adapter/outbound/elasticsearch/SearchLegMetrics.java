@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 /**
  * 检索双路（kNN / BM25）腿级打点 — 三个 ES 适配器共用一套指标名，改名只改这里。
  * <p>
- * {@code runLeg} 按设计吞掉单路异常（退化为另一路排名），腿挂掉时这里是<b>唯一可见面</b>：没有计数只表现为
+ * {@link RecallLegs#run} 按设计吞掉单路异常（退化为另一路排名），腿挂掉时这里是<b>唯一可见面</b>：没有计数只表现为
  * 「结果变少」，曾因此假通过。指标名 {@code easyorange.search.leg.calls} 与 {@code .duration}、tag 空间
  * source × leg × outcome（3 × 2 × 2）是时序契约，构造期按全集注册，热路径只查表。
  */
