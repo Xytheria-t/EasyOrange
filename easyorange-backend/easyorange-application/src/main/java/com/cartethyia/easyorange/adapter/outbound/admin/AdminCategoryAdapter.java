@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Admin 分类查询适配器 — 实现 {@link AdminCategoryPort}。
@@ -41,6 +42,7 @@ public class AdminCategoryAdapter implements AdminCategoryPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CategoryView> listCategories(String parentId) {
         String normalized = (parentId == null || parentId.isBlank()) ? null : parentId;
         // 不过滤禁用：后台要能看见并恢复被禁用的分类。端口曾留 includeDisabled 形参，

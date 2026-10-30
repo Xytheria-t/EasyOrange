@@ -8,6 +8,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Primary
 @Repository
@@ -28,6 +29,7 @@ public class StockLedgerRepositoryImpl implements StockLedgerRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<StockDrift> findDrifts(int limit) {
         return stockLedgerMapper.selectDrifts(limit);
     }

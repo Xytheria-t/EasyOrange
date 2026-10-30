@@ -20,6 +20,7 @@ public class CategoryQueryRepositoryImpl extends BaseRepository<CategoryMapper, 
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CategoryReadModel> findEnabledByParentId(String parentId) {
         // parentId 为空表示查一级分类：必须走 isNull()，eq(col, null) 生成的是
         // `parent_id = NULL` —— SQL 里恒不成立，一级分类会一条都查不出来。
@@ -35,6 +36,7 @@ public class CategoryQueryRepositoryImpl extends BaseRepository<CategoryMapper, 
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CategoryReadModel> findByIds(List<String> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();
@@ -43,6 +45,7 @@ public class CategoryQueryRepositoryImpl extends BaseRepository<CategoryMapper, 
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<String, Long> countAllProductsByCategoryIds(List<String> categoryIds) {
         if (categoryIds == null || categoryIds.isEmpty()) {
             return Map.of();
@@ -51,6 +54,7 @@ public class CategoryQueryRepositoryImpl extends BaseRepository<CategoryMapper, 
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<String, Long> countOnlineProductsByCategoryIdsWithChildren(List<String> categoryIds) {
         if (categoryIds == null || categoryIds.isEmpty()) {
             return Map.of();

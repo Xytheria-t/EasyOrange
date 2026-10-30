@@ -7,6 +7,7 @@ import com.cartethyia.easyorange.message.domain.repository.OfflineMessageReposit
 import java.util.List;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Primary
 @Repository
@@ -30,6 +31,7 @@ public class OfflineMessageRepositoryImpl extends BaseRepository<OfflineMessageM
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<OfflineMessage> findPendingByUserId(String userId) {
         // 命中表上 (user_id, push_status) 联合索引
         List<OfflineMessageDO> entities = lambdaQuery()

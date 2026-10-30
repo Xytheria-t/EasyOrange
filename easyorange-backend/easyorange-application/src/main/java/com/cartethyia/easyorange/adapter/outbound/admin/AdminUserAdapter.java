@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Admin 用户查询/操作适配器 — 纯翻译层。
@@ -35,24 +36,28 @@ public class AdminUserAdapter implements AdminUserPort {
     private final AdminUserManagementPort adminUserManagementPort;
 
     @Override
+    @Transactional(readOnly = true)
     public UserSummary getUserSummary(String userId) {
         AdminUserInfo info = adminUserManagementPort.getInfo(userId);
         return info != null ? toUserSummary(info) : null;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<String, UserSummary> getUserSummaries(List<String> userIds) {
         return adminUserManagementPort.getInfos(userIds).entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, e -> toUserSummary(e.getValue())));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public UserDetail getUserDetail(String userId) {
         AdminUserDetail detail = adminUserManagementPort.getDetail(userId);
         return detail != null ? toUserDetail(detail) : null;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public UserQueryResult queryUsers(UserQueryCondition condition) {
         AdminUserQuery query = new AdminUserQuery(
                 condition.keyword(),
@@ -71,6 +76,7 @@ public class AdminUserAdapter implements AdminUserPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public UserAuth getUserAuth(String userId) {
         var auth = adminUserManagementPort.getAuth(userId);
         return auth != null ? new UserAuth(auth.userType(), auth.status()) : null;
@@ -97,11 +103,13 @@ public class AdminUserAdapter implements AdminUserPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<String, Long> getCreateTrend(LocalDate since) {
         return adminUserManagementPort.getCreateTrend(since);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<RecentActivityRow> findRecentRegistrations(int limit) {
         return adminUserManagementPort.findRecentRegistrations(limit).stream()
                 .map(u -> new RecentActivityRow(u.id(), u.nickName(), u.createTime()))
@@ -109,6 +117,7 @@ public class AdminUserAdapter implements AdminUserPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public UserStats getUserStats() {
         var stats = adminUserManagementPort.getStats();
         return new UserStats(stats.totalUsers(), stats.todayNewUsers());

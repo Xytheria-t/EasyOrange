@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Primary
 @Repository
@@ -18,6 +19,7 @@ public class MessageRepositoryImpl extends BaseRepository<MessageMapper, Message
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Message> findById(String id) {
         MessageDO entity = mapper.selectById(id);
         return Optional.ofNullable(MessageConverter.toAggregate(entity));

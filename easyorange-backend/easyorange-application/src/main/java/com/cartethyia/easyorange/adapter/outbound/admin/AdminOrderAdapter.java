@@ -57,6 +57,7 @@ public class AdminOrderAdapter implements AdminOrderPort {
     private final DomainEventPublisher domainEventPublisher;
 
     @Override
+    @Transactional(readOnly = true)
     public OrderQueryResult queryOrders(AdminOrderQuery condition) {
         var wrapper = ChainWrappers.lambdaQueryChain(orderMapper).eq(OrderDO::getDelFlag, 0);
 
@@ -95,6 +96,7 @@ public class AdminOrderAdapter implements AdminOrderPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<String, List<OrderItemInfo>> getOrderItems(List<String> orderIds) {
         if (orderIds == null || orderIds.isEmpty()) {
             return Map.of();
@@ -108,6 +110,7 @@ public class AdminOrderAdapter implements AdminOrderPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<String, ProductInfo> getProducts(List<String> productIds) {
         if (productIds == null || productIds.isEmpty()) {
             return Map.of();
@@ -117,6 +120,7 @@ public class AdminOrderAdapter implements AdminOrderPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public OrderDetail getOrderDetail(String orderId) {
         return orderReadRepository
                 .findById(OrderId.of(orderId))
@@ -125,6 +129,7 @@ public class AdminOrderAdapter implements AdminOrderPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public OrderStats getOrderStats() {
         Map<String, Long> countsByStatus = orderMapper
                 .selectMaps(new QueryWrapper<OrderDO>()

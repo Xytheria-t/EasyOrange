@@ -60,6 +60,7 @@ public class OrderRepositoryImpl extends BaseRepository<OrderMapper, OrderDO> im
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Order> findExpiredOrders(int timeoutMinutes) {
         return scanByStatus(
                 OrderStatus.PENDING_PAYMENT,
@@ -68,6 +69,7 @@ public class OrderRepositoryImpl extends BaseRepository<OrderMapper, OrderDO> im
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Order> findShippedOrdersBefore(LocalDateTime threshold) {
         // 过滤与排序统一按 updateTime：发货时间才是确认的先后依据；若按 createTime 排序，
         // 「创建晚但发货早」的订单会被更老创建时间的订单持续挤出批次。

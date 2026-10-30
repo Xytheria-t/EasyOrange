@@ -32,11 +32,13 @@ public class MessageQueryRepositoryImpl extends BaseRepository<MessageMapper, Me
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Message findById(String id) {
         return MessageConverter.toAggregate(mapper.selectById(id));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResult<Message> findByReceiverId(MessageQuery query, String userId) {
         var pageReq = PageRequest.builder()
                 .pageNum(query.pageNum())
@@ -60,6 +62,7 @@ public class MessageQueryRepositoryImpl extends BaseRepository<MessageMapper, Me
     }
 
     @Override
+    @Transactional(readOnly = true)
     public UnreadCount countUnreadByReceiverId(String userId) {
         List<Map<String, Object>> counts =
                 mapper.countUnreadByType(userId, Integer.valueOf(ReadStatus.UNREAD.getCode()));
@@ -97,6 +100,7 @@ public class MessageQueryRepositoryImpl extends BaseRepository<MessageMapper, Me
     private static final String HISTORY_LIMIT_CLAUSE = "LIMIT " + CONVERSATION_HISTORY_LIMIT;
 
     @Override
+    @Transactional(readOnly = true)
     public List<Message> findConversation(String userId, String otherUserId) {
         List<MessageDO> recent = isSystemConversation(otherUserId)
                 ? lambdaQuery()
@@ -127,11 +131,13 @@ public class MessageQueryRepositoryImpl extends BaseRepository<MessageMapper, Me
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Message> findLatestPerConversation(String userId) {
         return MessageConverter.toAggregateList(mapper.selectLatestPerConversation(userId));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<String, Integer> countUnreadByConversation(String userId) {
         return mapper.countUnreadPerConversation(userId, Integer.valueOf(ReadStatus.UNREAD.getCode())).stream()
                 .collect(Collectors.toMap(

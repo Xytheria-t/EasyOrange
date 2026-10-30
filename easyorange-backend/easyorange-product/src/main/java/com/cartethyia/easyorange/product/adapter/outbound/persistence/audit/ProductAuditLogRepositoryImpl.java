@@ -7,6 +7,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Primary
 @Repository
@@ -25,6 +26,7 @@ public class ProductAuditLogRepositoryImpl implements ProductAuditLogRepository 
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ProductAuditLog> findByProductId(String productId) {
         return productAuditLogMapper.selectByProductId(productId).stream()
                 .map(dataMapper::toDomainEntity)

@@ -37,8 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Repository
-@RequiredArgsConstructor
 @Transactional(readOnly = true)
+@RequiredArgsConstructor
 public class ProductQueryRepositoryImpl implements ProductQueryRepository {
 
     private final ProductMapper productMapper;
@@ -55,6 +55,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     // ── 商品查询 ──
 
     @Override
+    @Transactional(readOnly = true)
     public PageResult<ProductReadModel> searchProducts(ProductSearchCriteria criteria) {
         var page = new Page<ProductDO>(criteria.effectivePageNum(), criteria.effectivePageSize());
 
@@ -101,6 +102,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResult<ProductReadModel> findProductsBySellerId(
             String sellerId, String status, Integer pageNum, Integer pageSize) {
         var wrapper = ChainWrappers.lambdaQueryChain(productMapper);
@@ -111,6 +113,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ProductReadModel> findProductsByIds(List<String> ids) {
         if (ids == null || ids.isEmpty()) return List.of();
         return ChainWrappers.lambdaQueryChain(productMapper).in(ProductDO::getId, ids).list().stream()
@@ -119,6 +122,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ProductReadModel findProductById(String id) {
         var product = productMapper.selectById(id);
         return product != null ? convertToReadModel(product) : null;
@@ -127,6 +131,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     // ── 关联数据查询 ──
 
     @Override
+    @Transactional(readOnly = true)
     public List<CategoryInfo> findCategoriesByIds(List<String> categoryIds) {
         if (categoryIds == null || categoryIds.isEmpty()) return List.of();
         return ChainWrappers.lambdaQueryChain(categoryMapper).in(CategoryDO::getId, categoryIds).list().stream()
@@ -135,6 +140,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ProductDetailInfo> findDetailsByProductIds(List<String> productIds) {
         if (productIds == null || productIds.isEmpty()) return List.of();
         return productDetailMapper.selectDetailsByProductIds(productIds).stream()
@@ -143,6 +149,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ProductImageInfo> findImagesByProductIds(List<String> productIds) {
         if (productIds == null || productIds.isEmpty()) return List.of();
         return ChainWrappers.lambdaQueryChain(productImageMapper)
@@ -156,6 +163,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<SellerReadModel> findSellersByIds(Set<String> sellerIds) {
         if (sellerIds == null || sellerIds.isEmpty()) return List.of();
         return productMapper.selectSellersByIds(sellerIds);
@@ -164,6 +172,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     // ── 搜索历史与热词 ──
 
     @Override
+    @Transactional(readOnly = true)
     public List<SearchHistoryReadModel> findSearchHistoryByUserId(String userId, Integer limit) {
         int lim = limit != null ? limit : ProductCacheConstant.SEARCH_HISTORY_MAX_SIZE;
         String key = ProductCacheConstant.SEARCH_HISTORY_KEY_PREFIX + userId;
@@ -189,6 +198,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<HotKeywordReadModel> findHotKeywords(Integer limit) {
         int lim = limit != null ? limit : 10;
         Set<Object> topKeywords =
@@ -217,6 +227,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<String> findSearchSuggestions(String keyword, Integer limit) {
         if (keyword == null || keyword.isBlank()) return List.of();
 
@@ -289,6 +300,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     // ── 统计 ──
 
     @Override
+    @Transactional(readOnly = true)
     public long countByStatus(String status) {
         // null = 不过滤状态（仪表盘总商品数）；直接 eq(null) 会拼出 status = NULL 恒假
         return ChainWrappers.lambdaQueryChain(productMapper)

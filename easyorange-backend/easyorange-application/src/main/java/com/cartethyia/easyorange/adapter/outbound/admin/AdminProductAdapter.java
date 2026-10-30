@@ -57,6 +57,7 @@ public class AdminProductAdapter implements AdminProductPort {
     private final DomainEventPublisher domainEventPublisher;
 
     @Override
+    @Transactional(readOnly = true)
     public ProductQueryResult queryProducts(ProductQueryCondition condition) {
         var wrapper = ChainWrappers.lambdaQueryChain(productMapper).eq(ProductDO::getDelFlag, 0);
 
@@ -101,6 +102,7 @@ public class AdminProductAdapter implements AdminProductPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ProductDetail getProductDetail(String productId) {
         ProductDO product = productMapper.selectById(productId);
         if (product == null || product.getDelFlag() != 0) {
@@ -132,6 +134,7 @@ public class AdminProductAdapter implements AdminProductPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<String, ProductDisplayProfile> getDisplayProfiles(List<String> productIds) {
         if (productIds == null || productIds.isEmpty()) {
             return Map.of();
@@ -168,6 +171,7 @@ public class AdminProductAdapter implements AdminProductPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<String, List<String>> getProductImages(List<String> productIds) {
         if (productIds == null || productIds.isEmpty()) {
             return Map.of();

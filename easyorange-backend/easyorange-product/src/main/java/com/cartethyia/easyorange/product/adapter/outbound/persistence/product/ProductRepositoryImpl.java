@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Primary
 @Repository
@@ -53,11 +54,13 @@ public class ProductRepositoryImpl extends BaseRepository<ProductMapper, Product
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Product> findById(ProductId id) {
         return findByIds(List.of(id)).stream().findFirst();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Product> findByIds(List<ProductId> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();

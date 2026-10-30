@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class CategoryRepositoryImpl extends BaseRepository<CategoryMapper, CategoryDO> implements CategoryRepository {
@@ -64,6 +65,7 @@ public class CategoryRepositoryImpl extends BaseRepository<CategoryMapper, Categ
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Category> findById(CategoryId id) {
         if (id == null) {
             return Optional.empty();
@@ -72,6 +74,7 @@ public class CategoryRepositoryImpl extends BaseRepository<CategoryMapper, Categ
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Category> findByIds(List<CategoryId> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();
@@ -82,6 +85,7 @@ public class CategoryRepositoryImpl extends BaseRepository<CategoryMapper, Categ
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Category> findChildren(CategoryId parentId) {
         return lambdaQuery()
                 .eq(parentId != null, CategoryDO::getParentId, parentId != null ? parentId.value() : null)
@@ -94,6 +98,7 @@ public class CategoryRepositoryImpl extends BaseRepository<CategoryMapper, Categ
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CategoryId> findSubtreeIds(CategoryId root) {
         if (root == null) {
             return lambdaQuery().orderByAsc(CategoryDO::getLevel).orderByAsc(CategoryDO::getSortOrder).list().stream()
@@ -107,6 +112,7 @@ public class CategoryRepositoryImpl extends BaseRepository<CategoryMapper, Categ
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Category> findSiblings(CategoryId parentId, String excludeId) {
         return lambdaQuery()
                 .eq(parentId != null, CategoryDO::getParentId, parentId != null ? parentId.value() : null)
@@ -119,6 +125,7 @@ public class CategoryRepositoryImpl extends BaseRepository<CategoryMapper, Categ
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Category> findAll() {
         return lambdaQuery().orderByAsc(CategoryDO::getSortOrder).list().stream()
                 .map(categoryConverter::toAggregate)

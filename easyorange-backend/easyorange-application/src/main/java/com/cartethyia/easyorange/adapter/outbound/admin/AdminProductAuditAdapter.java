@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
@@ -91,6 +92,7 @@ public class AdminProductAuditAdapter implements AdminProductAuditPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<AuditLogRecord> getAuditLogs(String productId) {
         return productAuditLogRepository.findByProductId(productId).stream()
                 .map(this::toAuditLogRecord)

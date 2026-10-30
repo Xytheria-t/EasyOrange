@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Primary
 @Component
@@ -23,6 +24,7 @@ public class ProductSnapshotAdapter implements ProductSnapshotPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<ProductSnapshot> findSnapshots(List<ProductId> productIds) {
         if (productIds == null || productIds.isEmpty()) {
             return List.of();

@@ -6,6 +6,7 @@ import com.cartethyia.easyorange.product.domain.enums.ProductStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Admin 仪表板查询适配器
@@ -20,6 +21,7 @@ public class AdminDashboardAdapter implements AdminDashboardPort {
     private final ProductQueryRepository productQueryRepository;
 
     @Override
+    @Transactional(readOnly = true)
     public ProductStats getProductStats() {
         return new ProductStats(
                 productQueryRepository.countByStatus(null),
