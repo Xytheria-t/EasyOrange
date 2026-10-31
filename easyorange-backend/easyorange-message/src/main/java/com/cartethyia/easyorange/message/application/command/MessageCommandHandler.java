@@ -131,7 +131,7 @@ public class MessageCommandHandler {
                 .findById(command.messageId())
                 .orElseThrow(() -> MessageDomainException.notFound(command.messageId()));
 
-        // 归属校验由聚合根 read(userId) 承担（同一不变量的唯一实现）
+        // 接收者校验由聚合根 read(userId) 承担（同一不变量的唯一实现）
         if (aggregate.isUnread()) {
             messageRepository.update(aggregate.read(userId));
         }
@@ -150,7 +150,7 @@ public class MessageCommandHandler {
         BizRequire.requireTrue(messageIds.size() <= 50, "单次最多标记 50 条消息");
 
         // 谓词（属于该接收者 + 仍为未读）下推为一条批量 UPDATE，避免逐条读+写 2N 次往返；
-        // 非本人 / 不存在 / 已读的 ID 由 SQL 谓词静默跳过，与原逐条语义等价
+        // 非本人 / 不存在 / 已读的 ID 由 SQL 谓词静默跳过，语义等同逐条处理
         messageRepository.markAsReadByIds(userId, messageIds);
 
         log.info("action=mark_batch_read userId={} count={}", userId, messageIds.size());

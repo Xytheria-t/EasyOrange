@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
  * 标题与内容存原始文本，XSS 防护由渲染端承担，写入不转义（避免渲染时双转义）。
  * <p>
  * 边界：系统消息（senderId 为 null）无会话概念，conversationId 恒 null；
- * 老数据（列接入前写入的行）同样为 null，只影响按会话查询。
+ * 存量数据（未回填会话 ID 的旧行）同样为 null，只影响按会话查询。
  */
 public record Message(
         String id,
@@ -66,7 +66,6 @@ public record Message(
                 LocalDateTime.now());
     }
 
-    /** 消息 ID 由应用层 {@code IdGenerator} 生成（{@code BaseDO.id} 为 {@code IdType.INPUT}，数据库不回填）。 */
     public static Message createSystem(
             String id, String receiverId, String title, String content, String businessId, MessageBizType bizType) {
         return new Message(
@@ -229,7 +228,7 @@ public record Message(
     }
 
     /**
-     * 判断用户是否为会话参与者 —— STOMP 订阅与 typing 帧的归属校验唯一判据。
+     * 判断用户是否为会话参与者 —— STOMP 订阅与 typing 帧的权限校验唯一判据。
      * UUID 不含下划线，剥掉 {@code conv_} 前缀按 {@code _} 拆分即得双参与者；
      * 格式不合法一律 false（fail-closed），不依赖 DB 查询即可裁决。
      */

@@ -4,10 +4,9 @@ import type { AgentLoopOutcome, AgentStep, ChatSource, ChatStreamEvent } from '@
 /**
  * 无进展超时：多久没收到任何新数据就判定流已死。
  *
- * 用「无进展」而非「总时长」：后端 SSE 的总预算是 120s，而 token 持续到达时
- * 单次回答本来就可能跑满一分钟以上 —— 按总时长掐会把正常的长回答腰斩。
- * 真正该超时的是「连接还在、但再也没有字节过来」：代理静默掐线、网关挂起、
- * 服务端线程卡死，这几种情况下不设上限界面会永远停在「生成中」。
+ * 用「无进展」而非「总时长」：后端 SSE 总预算 120s，token 持续到达时长回答本来就可能超过一分钟，
+ * 按总时长掐会把正常长回答腰斩；真正该超时的是「连接还在、但再也没有字节过来」（代理静默掐线、
+ * 网关挂起、服务端线程卡死），不设上限界面会永远停在「生成中」。
  */
 const STREAM_IDLE_TIMEOUT_MS = 45_000;
 
@@ -15,7 +14,7 @@ const STREAM_IDLE_TIMEOUT_MS = 45_000;
 const STREAM_TRUNCATED_MESSAGE = '连接中断，请重试';
 
 /**
- * 流式链路的用户可见错误基类：message 是可以直接展示给用户的文案。
+ * 流式请求的用户可见错误基类：message 是可以直接展示给用户的文案。
  * 调用方据此把「服务端说清了原因」与 TypeError 之类的技术异常分开 —— 后者只能回落到兜底话术。
  */
 export class StreamError extends Error {}
@@ -57,13 +56,11 @@ function abortError(): Error {
 }
 
 /**
- * SSE 流式消费（fetch + ReadableStream）— POST 请求可携带 Authorization 头，
- * 这是原生 EventSource（仅 GET、不能带头）无法满足的；逐帧解析 text/event-stream。
- * 事件协议与后端 SseEmitter 对齐：step / outcome / token / sources / degraded / done / error。
+ * SSE 流式消费（fetch + ReadableStream）— POST 请求可携带 Authorization 头，这是原生 EventSource
+ * （仅 GET、不能带头）无法满足的；事件协议与后端 SseEmitter 对齐：step / outcome / token / sources / degraded / done / error。
  *
- * 终止事件（done / error）缺失时抛错而不是静默 resolve：调用方靠 Promise 结束来
- * 解锁输入框，静默返回会让「流被中途掐断」和「回答正常结束」在界面上无法区分，
- * 前者会把输入框永久锁在禁用态。
+ * 终止事件（done / error）缺失时抛错而不是静默 resolve：调用方靠 Promise 结束来解锁输入框，静默返回
+ * 会让「流被中途掐断」和「回答正常结束」在界面上无法区分，前者会把输入框永久锁在禁用态。
  */
 export async function streamChat(
     endpoint: string,
@@ -94,11 +91,10 @@ export async function streamChat(
     let buffer = '';
     let terminated = false;
 
-    // 无进展超时用独立的 reject 句柄打断正在挂起的 reader.read()：
-    // fetch 已经带着调用方的 signal 发出去，流的存亡由那个 signal 决定；
-    // 这里只解决「连接还开着、但永远不再有字节」这一种情况（代理静默掐线、
-    // 网关挂起、服务端线程卡死）。超时与外部取消分流：前者报超时，后者原样
-    // 上抛 AbortError，调用方据此把「用户主动停止」和「故障」分开处理。
+    // 无进展超时用独立的 reject 句柄打断挂起的 reader.read()：fetch 已带着调用方的 signal 发出，流的存亡
+    // 由那个 signal 决定；这里只解决「连接还开着、但永远不再有字节」这一种情况（代理静默掐线、网关挂起、
+    // 服务端线程卡死）。超时与外部取消分流：前者报超时，后者原样上抛 AbortError，调用方据此把
+    // 「用户主动停止」和「故障」分开处理。
     let rejectRead: ((reason: Error) => void) | undefined;
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
     let timedOut = false;

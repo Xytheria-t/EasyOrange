@@ -181,7 +181,8 @@ public class PaymentCommandHandler {
     }
 
     /**
-     * 资源归属校验（越权防护）—— 不一致时按「记录不存在」处理（B4001 → 400），避免向调用方泄露支付单存在性。
+     * 操作者与支付单所有者的一致性校验（防越权）—— 不一致时按「记录不存在」处理（B4001 → 400），
+     * 避免向调用方泄露支付单存在性。
      */
     private Payment assertOwnership(String paymentId, String operatorId) {
         Payment aggregate = paymentRepository
