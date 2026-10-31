@@ -1,7 +1,7 @@
 package com.cartethyia.easyorange.ai.application.toolcall;
 
 import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
-import com.cartethyia.easyorange.ai.application.support.FailureText;
+import com.cartethyia.easyorange.ai.application.support.FailureMessages;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepTrace;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepView;
@@ -67,7 +67,7 @@ public class ToolLoopKernel {
             String firstUserMessage,
             List<ToolCallback> toolCallbacks,
             int maxRounds,
-            RoundDecider roundDecider,
+            RoundPlanner roundDecider,
             BooleanSupplier budgetExhausted,
             /* 时间上限由各主线按自己的外层预算算好（chat 扣掉锁等待与生成超时，listing 只在流式路径设），内核只问不认来源。 */
             BooleanSupplier deadlineExceeded,
@@ -313,7 +313,7 @@ public class ToolLoopKernel {
                 return new DispatchResult(true, callback.call(step.rawArguments()));
             } catch (Exception e) {
                 // MethodToolCallback 把「参数转换失败」与「方法体异常」统一包成 ToolExecutionException
-                String reason = FailureText.of(e.getCause() != null ? e.getCause() : e);
+                String reason = FailureMessages.of(e.getCause() != null ? e.getCause() : e);
                 log.warn(
                         "action=tool_call_failed, tool={}, input={}, reason={}", step.tool(), step.toolInput(), reason);
                 return new DispatchResult(false, reason);

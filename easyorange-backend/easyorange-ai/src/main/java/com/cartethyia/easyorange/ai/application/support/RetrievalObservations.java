@@ -18,7 +18,7 @@ import org.springframework.ai.tool.execution.ToolCallResultConverter;
  * 判重口径：保留本轮新增的召回物 —— 判据取 docId（商品按 productId），缺失时退回标题（兜底只为 LIKE 降级路径
  * 不因 null 误判成「全新增」）。收敛判据见 {@link #isRedundant}：完全没召回到不算冗余，那是空结果不是重复。
  */
-public final class RetrievalToolOutputs {
+public final class RetrievalObservations {
 
     /** 检索 topK —— 两条工具面共用同一取值（观察摘要与检索量同量级是收敛判据的隐含前提）。 */
     public static final int TOP_K = 5;
@@ -29,7 +29,7 @@ public final class RetrievalToolOutputs {
     /** 观察里列举的命中条数上限 —— 观察是给下一轮决策的摘要，召回多少条都只列举这么多。 */
     private static final int OBSERVATION_SUMMARY_LIMIT = 3;
 
-    private RetrievalToolOutputs() {}
+    private RetrievalObservations() {}
 
     /**
      * 判为「无新增」的重合比例阈值 —— 此前出现过的条目占比达到此值即收敛。只认「完全重复」不够：检索是 topK 截断的，
@@ -43,14 +43,14 @@ public final class RetrievalToolOutputs {
     /** 只留本轮新命中的知识（累加器里已有的滤掉）。 */
     public static List<KnowledgeHit> freshKnowledge(List<KnowledgeHit> accumulated, List<KnowledgeHit> found) {
         Set<String> seen =
-                accumulated.stream().map(RetrievalToolOutputs::knowledgeHitId).collect(Collectors.toSet());
+                accumulated.stream().map(RetrievalObservations::knowledgeHitId).collect(Collectors.toSet());
         return found.stream().filter(hit -> seen.add(knowledgeHitId(hit))).collect(Collectors.toList());
     }
 
     /** 只留本轮新命中的商品（累加器里已有的滤掉）。 */
     public static List<ProductHit> freshProducts(List<ProductHit> accumulated, List<ProductHit> found) {
         Set<String> seen =
-                accumulated.stream().map(RetrievalToolOutputs::productHitId).collect(Collectors.toSet());
+                accumulated.stream().map(RetrievalObservations::productHitId).collect(Collectors.toSet());
         return found.stream().filter(product -> seen.add(productHitId(product))).collect(Collectors.toList());
     }
 
@@ -125,14 +125,14 @@ public final class RetrievalToolOutputs {
     }
 
     /** 观察文本剥掉标签形态后原样返回 — 默认转换器会把 String 返回值 JSON 序列化（观察多一层引号）；观察是进下一轮
-     *  prompt 的纯文本，与标签块同过 {@link UntrustedText} 剥离器（卖家标题 / 描述这类不可信文本都经工具返回值走到
+     *  prompt 的纯文本，与标签块同过 {@link UntrustedTextSanitizer} 剥离器（卖家标题 / 描述这类不可信文本都经工具返回值走到
      *  这里）。finish 无执行体、不需要该转换器。 */
     @NullMarked
     public static final class ObservationTextConverter implements ToolCallResultConverter {
 
         @Override
         public String convert(@Nullable Object result, @Nullable Type returnType) {
-            return result == null ? "" : UntrustedText.stripTags(String.valueOf(result));
+            return result == null ? "" : UntrustedTextSanitizer.stripTags(String.valueOf(result));
         }
     }
 }

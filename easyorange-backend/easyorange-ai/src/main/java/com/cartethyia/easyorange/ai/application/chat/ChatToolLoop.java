@@ -1,9 +1,9 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
-import com.cartethyia.easyorange.ai.application.support.FailureText;
-import com.cartethyia.easyorange.ai.application.support.UntrustedText;
+import com.cartethyia.easyorange.ai.application.support.FailureMessages;
+import com.cartethyia.easyorange.ai.application.support.UntrustedTextSanitizer;
 import com.cartethyia.easyorange.ai.application.toolcall.ParsedToolCall;
-import com.cartethyia.easyorange.ai.application.toolcall.RoundDecider;
+import com.cartethyia.easyorange.ai.application.toolcall.RoundPlanner;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolCallArguments;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolCallDecider;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopKernel;
@@ -57,7 +57,7 @@ public class ChatToolLoop {
     private final ChatToolsFactory toolsFactory;
     private final ToolCallDecider decider;
     private final ToolLoopKernel loopKernel;
-    private final ChatBudgetGuard budgetGuard;
+    private final ChatTokenBudget budgetGuard;
     private final AiProperties aiProperties;
     private final ChatLoopMetrics metrics;
 
@@ -186,9 +186,9 @@ public class ChatToolLoop {
      * 用户文本仿写，剥掉后仿不出来。
      */
     private static String firstUserMessage(Input input) {
-        String history = UntrustedText.stripTags(formatHistory(input.history()));
-        String preferences = UntrustedText.stripTags(UserPreference.format(input.prefs()));
-        String question = UntrustedText.stripTags(input.question());
+        String history = UntrustedTextSanitizer.stripTags(formatHistory(input.history()));
+        String preferences = UntrustedTextSanitizer.stripTags(UserPreference.format(input.prefs()));
+        String question = UntrustedTextSanitizer.stripTags(input.question());
         return """
                 <history>
                 %s
@@ -216,7 +216,7 @@ public class ChatToolLoop {
     // ── 决策 ──
 
     /** 决策恒用快模型（路由角色 decision），记账进 chat 预算；入参摘要按本流程的工具集取。 */
-    private RoundDecider roundDecider() {
+    private RoundPlanner roundDecider() {
         return (sessionId, messages, callbacks) ->
                 decider.nextSteps(sessionId, messages, callbacks, ModelCallScope.CHAT, ChatToolLoop::toolInputOf);
     }
@@ -252,7 +252,7 @@ public class ChatToolLoop {
             log.warn(
                     "action=tool_call_fallback_search_failed, sessionId={}, reason={}",
                     input.sessionId(),
-                    FailureText.of(e));
+                    FailureMessages.of(e));
         }
     }
 }

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * 发布链路指标契约 — 买家侧 {@code ChatLoopMetricsTest} 已覆盖基类 {@code ToolLoopMetricsSupport} 的全部行为，
+ * 发布链路指标契约 — 买家侧 {@code ChatLoopMetricsTest} 已覆盖基类 {@code ToolLoopMetrics} 的全部行为，
  * 这里只钉发布侧自己的那份差异：{@code easyorange.ai.listing.*} 命名空间与 4 个可执行工具的 tag 封闭集。
  * 命名空间写错不会编译失败，只会让 Grafana 面板的查询静默落空，所以必须有断言。
  */

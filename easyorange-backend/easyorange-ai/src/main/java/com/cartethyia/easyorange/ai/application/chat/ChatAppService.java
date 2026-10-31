@@ -76,7 +76,7 @@ public class ChatAppService {
     private final ChatSessionPort sessionStore;
     private final UserPreferenceRepository preferenceRepository;
     private final ChatToolLoop toolCallLoop;
-    private final ChatBudgetGuard budgetGuard;
+    private final ChatTokenBudget budgetGuard;
     private final ChatContextTrimmer contextTrimmer;
     private final DistributedLockPort distributedLockPort;
     private final AiProperties aiProperties;
@@ -103,7 +103,7 @@ public class ChatAppService {
             ChatSessionPort sessionStore,
             UserPreferenceRepository preferenceRepository,
             ChatToolLoop toolCallLoop,
-            ChatBudgetGuard budgetGuard,
+            ChatTokenBudget budgetGuard,
             ChatContextTrimmer contextTrimmer,
             DistributedLockPort distributedLockPort,
             AiProperties aiProperties,

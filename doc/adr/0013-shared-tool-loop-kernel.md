@@ -28,8 +28,8 @@
 职责切分：
 
 - **内核只持机制**：for 循环与四条出口、协议回填（`ToolLoopTranscript`）、按名分发与失败观察收敛（`ToolDispatcher`）、步级 trace / SSE / `toolPath`、trace_id 取 OTel 上下文兜底自生成
-- **链路编排器只持口径**：[ChatToolLoop](../../easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/chat/ChatToolLoop.java) 与 [AutoListingAppService](../../easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/listing/AutoListingAppService.java) 各自组装首轮上下文、工具面、决策函数（`RoundDecider` 绑定记账场景后交内核）、预算判定、决策失败降级、用户 / 会话归属、流式回调与指标实现；链路包之间互不引用
-- **埋点属于链路不属于编排**：指标名与 tag 契约由各链路的 `ToolLoopListener` 实现自持，共用 `ToolLoopMetricsSupport` 的注册形状只换命名空间
+- **链路编排器只持口径**：[ChatToolLoop](../../easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/chat/ChatToolLoop.java) 与 [AutoListingAppService](../../easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/listing/AutoListingAppService.java) 各自组装首轮上下文、工具面、决策函数（`RoundPlanner` 绑定记账场景后交内核）、预算判定、决策失败降级、用户 / 会话归属、流式回调与指标实现；链路包之间互不引用
+- **埋点属于链路不属于编排**：指标名与 tag 契约由各链路的 `ToolLoopListener` 实现自持，共用 `ToolLoopMetrics` 的注册形状只换命名空间
 - **`Spec` 经 builder 按名装配**：两组相邻同型 String（systemPrompt / firstUserMessage、sessionId / userId）位置传参写反能编译，加字段也不该强迫调用点数位置
 
 与 ADR-0006 的边界：0006 拒绝的是**跨模块**共享领域实现细节（DO / Mapper 让模块边界退化为包边界）；本决策共享的是**同模块内**两条能力包共用的、无业务语义的编排机制，`toolcall` 包单向被链路包引用。两者不矛盾——共享的判据是「共享物是否携带一方的领域语义」。

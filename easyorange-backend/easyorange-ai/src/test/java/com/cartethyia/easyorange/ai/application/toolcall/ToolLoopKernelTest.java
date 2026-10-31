@@ -51,7 +51,7 @@ class ToolLoopKernelTest {
     // ── 桩 ──
 
     /** 脚本化决策桩 — 逐轮弹出预置步骤，脚本耗尽返回空列表（决策失败）；记录每轮收到的消息供协议断言。 */
-    private static final class ScriptedDecider implements RoundDecider {
+    private static final class ScriptedDecider implements RoundPlanner {
 
         private final ArrayDeque<List<ToolCallStep>> rounds = new ArrayDeque<>();
         private final List<List<Message>> seenRounds = new ArrayList<>();
@@ -151,7 +151,7 @@ class ToolLoopKernelTest {
 
     /** 规格底座 — 各测试按需覆盖 maxRounds / budgetExhausted / deadlineExceeded / fallback / handler。 */
     private ToolLoopKernel.Spec.SpecBuilder base(
-            RoundDecider decider, List<ToolCallback> callbacks, ToolLoopListener listener) {
+            RoundPlanner decider, List<ToolCallback> callbacks, ToolLoopListener listener) {
         return ToolLoopKernel.Spec.builder()
                 .systemPrompt("system")
                 .firstUserMessage("question")
@@ -414,7 +414,7 @@ class ToolLoopKernelTest {
     @Test
     @DisplayName("基础设施故障穿透 — 决策抛出 RuntimeException，记 error 哨兵后原样上抛")
     void infrastructureFailureCountsErrorOutcome() {
-        RoundDecider failing = (sessionId, messages, callbacks) -> {
+        RoundPlanner failing = (sessionId, messages, callbacks) -> {
             throw new IllegalStateException("redis down");
         };
         var listener = new RecordingListener();

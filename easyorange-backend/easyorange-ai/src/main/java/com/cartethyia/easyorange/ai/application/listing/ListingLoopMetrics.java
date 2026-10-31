@@ -2,7 +2,7 @@ package com.cartethyia.easyorange.ai.application.listing;
 
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopListener;
-import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopMetricsSupport;
+import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopMetrics;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -16,14 +16,14 @@ import org.springframework.stereotype.Component;
 
 /**
  * 发布链路指标 — {@code easyorange.ai.listing.*} 命名空间，与买家侧同构、不同命名空间（埋点形状见
- * {@link ToolLoopMetricsSupport}）。两条链路的轮数分布 / 降级率分开看：发布链路每轮都是定价与合规的必经查证，
+ * {@link ToolLoopMetrics}）。两条链路的轮数分布 / 降级率分开看：发布链路每轮都是定价与合规的必经查证，
  * 降级语义更重。{@code finish} 无执行体，不入工具名单（其分布由 {@code loop{outcome=finished}} 计）。
  * <p>
  * 另记产出缺口：price 缺失按归因分开计数、合规按四态分布，除以 {@code generation} 即「平台数据不够」的
  * 覆盖率口径 —— 没有这两条曲线，数据缺口只能靠翻日志猜。
  */
 @Component
-public class ListingLoopMetrics extends ToolLoopMetricsSupport implements ToolLoopListener {
+public class ListingLoopMetrics extends ToolLoopMetrics implements ToolLoopListener {
 
     private static final String METRIC_PREFIX = "easyorange.ai.listing";
 

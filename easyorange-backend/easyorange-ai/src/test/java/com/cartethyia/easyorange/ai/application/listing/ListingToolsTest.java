@@ -24,7 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * 发布链路工具面测试 — 检索观察 / 冗余收敛复用买家侧同一份机制（{@code RetrievalToolOutputs}），这里验
+ * 发布链路工具面测试 — 检索观察 / 冗余收敛复用买家侧同一份机制（{@code RetrievalObservations}），这里验
  * listing 侧接线与工具名契约：四个共享工具名须与 ChatTools 逐字相等，漂移会让 golden-set 的 expected_tools
  * 与前端 STEP_LABELS 失锚。
  */

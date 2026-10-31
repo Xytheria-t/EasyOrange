@@ -1,6 +1,6 @@
 package com.cartethyia.easyorange.ai.application.toolcall;
 
-import com.cartethyia.easyorange.ai.application.support.FailureText;
+import com.cartethyia.easyorange.ai.application.support.FailureMessages;
 import com.cartethyia.easyorange.ai.application.support.ModelCaller;
 import com.cartethyia.easyorange.ai.application.support.ModelRouter;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
@@ -19,7 +19,7 @@ import tools.jackson.databind.ObjectMapper;
  * 工具决策器 —— 一轮里「调哪个工具、参数是什么」的发起方：把当前全部消息与工具面交给模型，取回它选的原生
  * {@code tool_calls} 并反序列化成参数。
  * <p>
- * 在链路里的位置：{@link RoundDecider} 的实现（各链路 {@code roundDecider()}）把它绑上记账场景与入参摘要后交内核
+ * 在链路里的位置：{@link RoundPlanner} 的实现（各链路 {@code roundDecider()}）把它绑上记账场景与入参摘要后交内核
  * —— 内核每轮调一次，只认「这一轮要执行哪些调用」，不认背后是不是模型。模型调用 / 路由选型 / 参数反序列化都收在这里，
  * 免得「循环控制」与「一次模型调用的技术细节」共用依赖清单。
  * <p>
@@ -62,7 +62,7 @@ public class ToolCallDecider {
         try {
             return requestCalls(sessionId, messages, callbacks, scope);
         } catch (Exception first) {
-            log.warn("action=tool_call_decision_retry, sessionId={}, reason={}", sessionId, FailureText.of(first));
+            log.warn("action=tool_call_decision_retry, sessionId={}, reason={}", sessionId, FailureMessages.of(first));
         }
         try {
             return requestCalls(sessionId, messages, callbacks, scope);
@@ -70,7 +70,7 @@ public class ToolCallDecider {
             log.warn(
                     "action=tool_call_decision_failed, fallback=single_step, sessionId={}, reason={}",
                     sessionId,
-                    FailureText.of(second));
+                    FailureMessages.of(second));
             return List.of();
         }
     }

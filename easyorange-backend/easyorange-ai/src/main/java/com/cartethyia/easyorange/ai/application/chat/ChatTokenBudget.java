@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
-public class ChatBudgetGuard {
+public class ChatTokenBudget {
 
     /** 预算场景键取自 {@link ModelCallScope}（枚举名小写），与 yaml / 记账的场景键单点同源不重写。 */
     private static final String CHAT_SCENARIO = ModelCallScope.CHAT.budgetScenario();

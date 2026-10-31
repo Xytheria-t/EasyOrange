@@ -1,4 +1,4 @@
-package com.cartethyia.easyorange.ai.application.cache;
+package com.cartethyia.easyorange.ai.application.support;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;

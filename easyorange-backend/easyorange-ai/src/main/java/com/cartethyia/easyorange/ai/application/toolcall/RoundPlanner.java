@@ -13,7 +13,7 @@ import org.springframework.ai.tool.ToolCallback;
  * {@link ToolLoopKernel.Spec}，内核只认「每轮一批调用」，不认背后是否走了模型。
  */
 @FunctionalInterface
-public interface RoundDecider {
+public interface RoundPlanner {
 
     List<ToolCallStep> nextSteps(@Nullable String sessionId, List<Message> messages, List<ToolCallback> callbacks);
 }

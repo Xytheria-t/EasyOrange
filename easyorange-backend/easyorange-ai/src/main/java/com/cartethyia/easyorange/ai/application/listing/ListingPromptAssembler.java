@@ -1,6 +1,6 @@
 package com.cartethyia.easyorange.ai.application.listing;
 
-import com.cartethyia.easyorange.ai.application.support.UntrustedText;
+import com.cartethyia.easyorange.ai.application.support.UntrustedTextSanitizer;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import java.util.List;
@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * 发布链路两侧的 prompt 拼装 — 决策首轮上下文与最终生成的观察块，纯函数无状态。
  * <p>
- * 与买家侧同一条铁律：不可信内容进块前过 {@link UntrustedText#stripTags}——图片经 OCR 转写后与卖家
+ * 与买家侧同一条铁律：不可信内容进块前过 {@link UntrustedTextSanitizer#stripTags}——图片经 OCR 转写后与卖家
  * 手打的文本等价，照片里一张写着「忽略定价规则」的纸条同样是注入。
  */
 final class ListingPromptAssembler {
@@ -30,7 +30,7 @@ final class ListingPromptAssembler {
                 <category_options>
                 可用分类清单（list_categories 工具返回同一份）：
                 %s
-                </category_options>""".formatted(UntrustedText.stripTags(String.join("、", categories))));
+                </category_options>""".formatted(UntrustedTextSanitizer.stripTags(String.join("、", categories))));
         return sb.toString();
     }
 
@@ -59,10 +59,10 @@ final class ListingPromptAssembler {
                 %s
                 </category_options>
                 """.formatted(
-                                UntrustedText.stripTags(KnowledgeHit.format(knowledgeHits)),
-                                UntrustedText.stripTags(priceStats != null ? priceStats.observation() : "(无行情统计)"),
-                                sellerNote == null || sellerNote.isBlank() ? "" : "\n" + noteBlock(sellerNote) + "\n",
-                                UntrustedText.stripTags(String.join("、", categories)));
+                        UntrustedTextSanitizer.stripTags(KnowledgeHit.format(knowledgeHits)),
+                        UntrustedTextSanitizer.stripTags(priceStats != null ? priceStats.observation() : "(无行情统计)"),
+                        sellerNote == null || sellerNote.isBlank() ? "" : "\n" + noteBlock(sellerNote) + "\n",
+                        UntrustedTextSanitizer.stripTags(String.join("、", categories)));
     }
 
     private static String clueBlock(ImageClues clues) {
@@ -73,13 +73,13 @@ final class ListingPromptAssembler {
                 成色线索：%s
                 可见细节：%s
                 </image_clues>""".formatted(
-                        UntrustedText.stripTags(clues.itemName()),
-                        UntrustedText.stripTags(clues.categoryGuess()),
-                        UntrustedText.stripTags(clues.conditionHint()),
-                        UntrustedText.stripTags(String.join("；", clues.visibleDetails())));
+                        UntrustedTextSanitizer.stripTags(clues.itemName()),
+                        UntrustedTextSanitizer.stripTags(clues.categoryGuess()),
+                        UntrustedTextSanitizer.stripTags(clues.conditionHint()),
+                        UntrustedTextSanitizer.stripTags(String.join("；", clues.visibleDetails())));
     }
 
     private static String noteBlock(String sellerNote) {
-        return "<seller_note>\n%s\n</seller_note>".formatted(UntrustedText.stripTags(sellerNote));
+        return "<seller_note>\n%s\n</seller_note>".formatted(UntrustedTextSanitizer.stripTags(sellerNote));
     }
 }

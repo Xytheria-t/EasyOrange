@@ -6,7 +6,7 @@ import com.cartethyia.easyorange.ai.application.support.ModelCaller;
 import com.cartethyia.easyorange.ai.application.support.ModelRouter;
 import com.cartethyia.easyorange.ai.application.support.TokenBudgetGuard;
 import com.cartethyia.easyorange.ai.application.toolcall.ParsedToolCall;
-import com.cartethyia.easyorange.ai.application.toolcall.RoundDecider;
+import com.cartethyia.easyorange.ai.application.toolcall.RoundPlanner;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolCallDecider;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopKernel;
 import com.cartethyia.easyorange.ai.config.AiProperties;
@@ -281,7 +281,7 @@ public class AutoListingAppService {
     }
 
     /** 决策恒用 decision 快模型（纯路由任务，与买家侧同款），记账进 auto_listing 预算——账记在业务场景上，模型按职责选。 */
-    private RoundDecider roundDecider() {
+    private RoundPlanner roundDecider() {
         return (sessionId, messages, callbacks) -> decider.nextSteps(
                 sessionId, messages, callbacks, ModelCallScope.AUTO_LISTING, AutoListingAppService::toolInputOf);
     }

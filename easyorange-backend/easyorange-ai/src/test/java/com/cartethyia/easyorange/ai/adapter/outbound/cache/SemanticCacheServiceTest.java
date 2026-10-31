@@ -9,10 +9,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.cartethyia.easyorange.ai.application.cache.SemanticCacheMetrics;
-import com.cartethyia.easyorange.ai.application.cache.SemanticCacheMetrics.Outcome;
 import com.cartethyia.easyorange.ai.application.dto.ChatAnswer;
 import com.cartethyia.easyorange.ai.application.support.ModelCaller;
+import com.cartethyia.easyorange.ai.application.support.SemanticCacheMetrics;
+import com.cartethyia.easyorange.ai.application.support.SemanticCacheMetrics.Outcome;
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.model.ChatSource;

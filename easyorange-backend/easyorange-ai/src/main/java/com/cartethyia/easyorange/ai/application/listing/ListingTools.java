@@ -2,7 +2,7 @@ package com.cartethyia.easyorange.ai.application.listing;
 
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
-import com.cartethyia.easyorange.ai.application.support.RetrievalToolOutputs;
+import com.cartethyia.easyorange.ai.application.support.RetrievalObservations;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
@@ -79,12 +79,12 @@ public class ListingTools {
     @Tool(
             name = TOOL_KNOWLEDGE_SEARCH,
             description = "检索平台规则知识库（禁售品类 / 发布限制 / 交易规则）；上架前判断「能不能卖、有什么限制」必须先查这里",
-            resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
+            resultConverter = RetrievalObservations.ObservationTextConverter.class)
     public String searchKnowledge(
             @ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought,
             @ToolParam(description = "检索关键词，3-10 字（品类 + 禁售 / 限制）") String query) {
-        List<KnowledgeHit> found = retrievalService.search(query, RetrievalToolOutputs.TOP_K);
-        var turn = RetrievalToolOutputs.knowledgeTurn(knowledgeHits, found);
+        List<KnowledgeHit> found = retrievalService.search(query, RetrievalObservations.TOP_K);
+        var turn = RetrievalObservations.knowledgeTurn(knowledgeHits, found);
         knowledgeHits.addAll(turn.fresh());
         return turn.observation();
     }
@@ -92,12 +92,12 @@ public class ListingTools {
     @Tool(
             name = TOOL_PRODUCT_SEARCH,
             description = "按品类 / 品名召回在售商品，作为定价的同类参照",
-            resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
+            resultConverter = RetrievalObservations.ObservationTextConverter.class)
     public String searchProducts(
             @ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought,
             @ToolParam(description = "检索关键词，3-10 字，保留品类与型号") String query) {
-        List<ProductHit> found = productRetrievalService.search(query, RetrievalToolOutputs.TOP_K);
-        var turn = RetrievalToolOutputs.productTurn(productHits, found);
+        List<ProductHit> found = productRetrievalService.search(query, RetrievalObservations.TOP_K);
+        var turn = RetrievalObservations.productTurn(productHits, found);
         productHits.addAll(turn.fresh());
         return turn.observation();
     }
@@ -109,7 +109,7 @@ public class ListingTools {
     @Tool(
             name = TOOL_MARKET_PRICE_STATS,
             description = "统计平台在售同类商品的行情（在售件数 / 均价 / 价格区间），作为建议售价的依据。" + "传入平台类目名可统计该类目全量在售；不传则按此前召回的商品类目推断",
-            resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
+            resultConverter = RetrievalObservations.ObservationTextConverter.class)
     public String summarizeMarketPrice(
             @ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought,
             @ToolParam(description = "平台类目名，取自 list_categories 或图片线索；不传则按已召回商品推断", required = false) @Nullable
@@ -140,7 +140,7 @@ public class ListingTools {
     @Tool(
             name = TOOL_LIST_CATEGORIES,
             description = "取平台可用分类清单；产出上架信息时 categoryName 必须原样取自这份清单",
-            resultConverter = RetrievalToolOutputs.ObservationTextConverter.class)
+            resultConverter = RetrievalObservations.ObservationTextConverter.class)
     public String listCategories(@ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought) {
         List<String> categories = categoryCatalogPort.listAvailableCategoryNames();
         if (categories.isEmpty()) {

@@ -17,8 +17,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("ChatBudgetGuard (对话日预算前置判定) -> 测试")
-class ChatBudgetGuardTest {
+@DisplayName("ChatTokenBudget (对话日预算前置判定) -> 测试")
+class ChatTokenBudgetTest {
 
     @Mock
     private TokenBudgetStorePort budgetStore;
@@ -142,8 +142,8 @@ class ChatBudgetGuardTest {
         verify(budgetStore).tryReserve("chat", 1500, 300_000);
     }
 
-    private ChatBudgetGuard guard(AiProperties properties) {
-        return new ChatBudgetGuard(new TokenBudgetGuard(budgetStore, properties, meterRegistry));
+    private ChatTokenBudget guard(AiProperties properties) {
+        return new ChatTokenBudget(new TokenBudgetGuard(budgetStore, properties, meterRegistry));
     }
 
     private TokenBudgetStorePort.TokenUsage usage(int total) {

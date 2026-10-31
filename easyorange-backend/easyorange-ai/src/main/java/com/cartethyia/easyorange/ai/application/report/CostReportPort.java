@@ -1,4 +1,4 @@
-package com.cartethyia.easyorange.ai.application.port.query;
+package com.cartethyia.easyorange.ai.application.report;
 
 import com.cartethyia.easyorange.ai.application.dto.CostReportRow;
 import java.util.List;

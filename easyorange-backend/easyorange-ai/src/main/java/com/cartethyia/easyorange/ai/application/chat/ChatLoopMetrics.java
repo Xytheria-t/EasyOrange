@@ -1,7 +1,7 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopListener;
-import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopMetricsSupport;
+import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopMetrics;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -11,10 +11,10 @@ import org.springframework.stereotype.Component;
  * 各自与自身基线比较。
  * <p>
  * 在链路里的位置：实现 {@link ToolLoopListener}，由 {@code ChatToolLoop} 装配进内核的 Spec —— 内核在每次出口、
- * 每个工具步回调它。埋点形状与 tag 口径见 {@link ToolLoopMetricsSupport}。
+ * 每个工具步回调它。埋点形状与 tag 口径见 {@link ToolLoopMetrics}。
  */
 @Component
-public class ChatLoopMetrics extends ToolLoopMetricsSupport implements ToolLoopListener {
+public class ChatLoopMetrics extends ToolLoopMetrics implements ToolLoopListener {
 
     /**
      * 工具指标 tag 封闭集 — 名单即 {@link ChatTools} 的 6 个可执行 {@code @Tool} 名，名单外一律记 {@code unknown}

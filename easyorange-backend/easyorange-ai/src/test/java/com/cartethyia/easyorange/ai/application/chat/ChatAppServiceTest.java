@@ -95,7 +95,7 @@ class ChatAppServiceTest {
     private ChatToolLoop toolCallLoop;
 
     @Mock
-    private ChatBudgetGuard budgetGuard;
+    private ChatTokenBudget budgetGuard;
 
     private AiProperties aiProperties;
     private Cache<String, ChatAnswer> staleCache;

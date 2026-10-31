@@ -1,7 +1,6 @@
 package com.cartethyia.easyorange.ai.application.report;
 
 import com.cartethyia.easyorange.ai.application.dto.CostReportRow;
-import com.cartethyia.easyorange.ai.application.port.query.CostReportPort;
 import com.cartethyia.easyorange.ai.config.AiPricingProperties;
 import java.math.BigDecimal;
 import java.util.List;

@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit;
  * 而非 {@code publishPercentiles}：后者在 Prometheus 下是客户端算的 quantile gauge，跨副本不可聚合（生产多副本，直方图
  * 由 PromQL 按 {@code le} 分桶聚合）；观测失败绝不影响主链路 —— 调用方只传算好的结局与耗时，本类不抛异常、不反查配置。
  */
-public abstract class ToolLoopMetricsSupport implements ToolLoopListener {
+public abstract class ToolLoopMetrics implements ToolLoopListener {
 
     private static final String UNKNOWN_TAG = "unknown";
 
@@ -39,7 +39,7 @@ public abstract class ToolLoopMetricsSupport implements ToolLoopListener {
      *                     序列，其分布已由 {@code loop{outcome=finished}} 精确计数）
      * @param roundsDescription 轮数分布 description（两条链路的分位数语义不同，文案分开写）
      */
-    protected ToolLoopMetricsSupport(
+    protected ToolLoopMetrics(
             MeterRegistry meterRegistry, String metricPrefix, List<String> trackedTools, String roundsDescription) {
         this.loopCounters = new EnumMap<>(ToolLoopOutcome.class);
         for (ToolLoopOutcome outcome : ToolLoopOutcome.values()) {

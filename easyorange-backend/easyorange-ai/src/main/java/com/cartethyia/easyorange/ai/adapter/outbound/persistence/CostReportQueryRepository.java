@@ -1,7 +1,7 @@
 package com.cartethyia.easyorange.ai.adapter.outbound.persistence;
 
 import com.cartethyia.easyorange.ai.application.dto.CostReportRow;
-import com.cartethyia.easyorange.ai.application.port.query.CostReportPort;
+import com.cartethyia.easyorange.ai.application.report.CostReportPort;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;

@@ -1,6 +1,6 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
-import com.cartethyia.easyorange.ai.application.support.UntrustedText;
+import com.cartethyia.easyorange.ai.application.support.UntrustedTextSanitizer;
 import com.cartethyia.easyorange.ai.domain.model.ChatTurn;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
@@ -17,7 +17,7 @@ import org.springframework.ai.chat.messages.UserMessage;
  * 生成回答前的 prompt 装配 — 纯函数，只管「生成时消息长什么样」（什么时候生成、拿什么生成在 {@link ChatAppService}）。
  * <p>
  * 两条必须守住的约定：历史按原始角色传多消息 —— 跨轮前缀稳定，供应商的上下文缓存折扣才有效；不可信内容一律进标签块，
- * 且进块前过 {@link UntrustedText#stripTags}。
+ * 且进块前过 {@link UntrustedTextSanitizer#stripTags}。
  */
 final class ChatPromptAssembler {
 
@@ -40,11 +40,11 @@ final class ChatPromptAssembler {
 
     private static String buildCurrentUserMessage(
             String question, List<UserPreference> prefs, ChatToolLoop.Result run) {
-        String questionText = UntrustedText.stripTags(question);
-        String preferencesText = UntrustedText.stripTags(UserPreference.format(prefs));
-        String knowledgeText = UntrustedText.stripTags(KnowledgeHit.format(run.knowledgeHits()));
-        String productText = UntrustedText.stripTags(formatProductHits(run.productHits()));
-        String detailText = UntrustedText.stripTags(formatProductDetails(run.details()));
+        String questionText = UntrustedTextSanitizer.stripTags(question);
+        String preferencesText = UntrustedTextSanitizer.stripTags(UserPreference.format(prefs));
+        String knowledgeText = UntrustedTextSanitizer.stripTags(KnowledgeHit.format(run.knowledgeHits()));
+        String productText = UntrustedTextSanitizer.stripTags(formatProductHits(run.productHits()));
+        String detailText = UntrustedTextSanitizer.stripTags(formatProductDetails(run.details()));
         return """
                 <user_question>
                 %s

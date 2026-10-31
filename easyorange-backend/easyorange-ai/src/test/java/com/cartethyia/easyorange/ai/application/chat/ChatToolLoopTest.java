@@ -101,7 +101,7 @@ class ToolCallLoopTest {
 
     private AiProperties aiProperties;
     private SimpleMeterRegistry meterRegistry;
-    private ChatBudgetGuard budgetGuard;
+    private ChatTokenBudget budgetGuard;
     private ChatToolLoop toolCallLoop;
 
     @BeforeEach
@@ -109,7 +109,7 @@ class ToolCallLoopTest {
         aiProperties = PropertyBindings.bind(AiProperties.class);
         meterRegistry = new SimpleMeterRegistry();
         // 真实 guard：判定读同一个 budgetStore 桩，预算降级用例不用额外改写
-        budgetGuard = new ChatBudgetGuard(new TokenBudgetGuard(budgetStore, aiProperties, meterRegistry));
+        budgetGuard = new ChatTokenBudget(new TokenBudgetGuard(budgetStore, aiProperties, meterRegistry));
         toolCallLoop = newToolCallLoop();
         lenient().when(idGenerator.generateId()).thenReturn("trace-1");
         lenient().when(budgetStore.getTodayUsage("chat")).thenReturn(Optional.empty());
