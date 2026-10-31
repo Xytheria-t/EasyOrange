@@ -44,8 +44,7 @@ class KnowledgeElasticsearchAdapterTest {
                 new KnowledgeChunk("kb-1", 1, "标题", "块1", null)));
 
         // bulk 一次往返（逐条 save 是 N 次 ES 请求），与同族商品批量路径一致
-        @SuppressWarnings("unchecked")
-        var captor = org.mockito.ArgumentCaptor.forClass(Iterable.class);
+        org.mockito.ArgumentCaptor<Iterable<KnowledgeChunk>> captor = org.mockito.ArgumentCaptor.captor();
         verify(elasticsearchOperations).save(captor.capture());
         assertThat(captor.getValue()).hasSize(2);
     }

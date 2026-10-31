@@ -26,7 +26,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -65,7 +64,6 @@ class RateLimitFilterTest {
     private DistributedRateLimiter distributedRateLimiter;
 
     @Mock
-    @SuppressWarnings("rawtypes")
     private ObjectProvider<List<HandlerMapping>> handlerMappingsProvider;
 
     @Mock
@@ -111,7 +109,7 @@ class RateLimitFilterTest {
     }
 
     private void stubHandler(HandlerMethod handler) throws Exception {
-        when(handlerMappingsProvider.getIfAvailable(any(Supplier.class))).thenReturn(List.of(handlerMapping));
+        when(handlerMappingsProvider.getIfAvailable(any())).thenReturn(List.of(handlerMapping));
         when(handlerMapping.getHandler(any())).thenReturn(new HandlerExecutionChain(handler));
     }
 
@@ -131,7 +129,7 @@ class RateLimitFilterTest {
         filter.doFilter(req, res, (r, s) -> invoked.set(true));
 
         assertThat(invoked).isTrue();
-        verify(handlerMappingsProvider, never()).getIfAvailable(any(Supplier.class));
+        verify(handlerMappingsProvider, never()).getIfAvailable(any());
         verify(handlerMapping, never()).getHandler(any());
     }
 

@@ -13,7 +13,6 @@ import com.cartethyia.easyorange.user.domain.enums.UserStatus;
 import com.cartethyia.easyorange.user.domain.enums.UserType;
 import com.cartethyia.easyorange.user.domain.event.UserPasswordChangedEvent;
 import com.cartethyia.easyorange.user.domain.port.AdminUserManagementPort;
-import com.cartethyia.easyorange.user.domain.port.AdminUserManagementPort.RecentUser;
 import com.cartethyia.easyorange.user.domain.repository.UserRepository;
 import com.cartethyia.easyorange.user.domain.service.AdminUserManagementService;
 import java.time.LocalDate;

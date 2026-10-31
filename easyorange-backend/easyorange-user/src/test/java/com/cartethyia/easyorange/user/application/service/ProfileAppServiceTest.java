@@ -13,7 +13,6 @@ import com.cartethyia.easyorange.user.domain.enums.UserResultCode;
 import com.cartethyia.easyorange.user.domain.port.AvatarFilePort;
 import com.cartethyia.easyorange.user.domain.repository.UserRepository;
 import com.cartethyia.easyorange.user.domain.service.ProfileUpdateService;
-import com.cartethyia.easyorange.user.domain.valueobject.Avatar;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -127,8 +126,6 @@ class ProfileAppServiceTest {
         void success() {
             User user = UserTestFixture.normalUser();
             byte[] content = "image-data".getBytes();
-            Avatar avatar = Avatar.uploaded("/avatar/new.png", content, "image/png");
-            User updatedUser = user.changeAvatar(avatar, USER_ID);
 
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
             when(avatarFilePort.upload(content, "image/png", "avatar.png", USER_ID))

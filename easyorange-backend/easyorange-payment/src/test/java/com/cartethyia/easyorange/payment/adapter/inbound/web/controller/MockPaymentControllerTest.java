@@ -74,9 +74,8 @@ class MockPaymentControllerTest {
         @DisplayName("成功标记 - 经 PaymentCommandHandler 走两阶段支付（交易号由网关生成，不入命令）")
         void processMockPayment_success_confirms() {
             when(paymentRepository.findById("1001"))
-                    .thenReturn(
-                            Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)),
-                            Optional.of(TestPayments.withStatus(PaymentStatus.SUCCESS)));
+                    .thenReturn(Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)))
+                    .thenReturn(Optional.of(TestPayments.withStatus(PaymentStatus.SUCCESS)));
 
             Result<PaymentResponse> result = controller.processMockPayment(new MockPaymentRequest("1001", true));
 
@@ -90,9 +89,8 @@ class MockPaymentControllerTest {
         @DisplayName("失败标记 - 进入失败状态")
         void processMockPayment_failure_marksFailed() {
             when(paymentRepository.findById("1001"))
-                    .thenReturn(
-                            Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)),
-                            Optional.of(TestPayments.withStatus(PaymentStatus.FAILED)));
+                    .thenReturn(Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)))
+                    .thenReturn(Optional.of(TestPayments.withStatus(PaymentStatus.FAILED)));
 
             Result<PaymentResponse> result = controller.processMockPayment(new MockPaymentRequest("1001", false));
 
@@ -109,9 +107,8 @@ class MockPaymentControllerTest {
         @DisplayName("模拟支付成功 - 经 PaymentCommandHandler 走两阶段支付")
         void mockPaymentSuccess_confirms() {
             when(paymentRepository.findById("1001"))
-                    .thenReturn(
-                            Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)),
-                            Optional.of(TestPayments.withStatus(PaymentStatus.SUCCESS)));
+                    .thenReturn(Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)))
+                    .thenReturn(Optional.of(TestPayments.withStatus(PaymentStatus.SUCCESS)));
 
             Result<PaymentResponse> result = controller.mockPaymentSuccess("1001");
 
@@ -124,9 +121,8 @@ class MockPaymentControllerTest {
         @DisplayName("模拟支付失败")
         void mockPaymentFail_marksFailed() {
             when(paymentRepository.findById("1001"))
-                    .thenReturn(
-                            Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)),
-                            Optional.of(TestPayments.withStatus(PaymentStatus.FAILED)));
+                    .thenReturn(Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)))
+                    .thenReturn(Optional.of(TestPayments.withStatus(PaymentStatus.FAILED)));
 
             Result<PaymentResponse> result = controller.mockPaymentFail("1001");
 

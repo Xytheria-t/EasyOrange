@@ -39,7 +39,7 @@ public class ImageProcessCacheConfig {
     @ConditionalOnMissingBean(name = "imageProcessCache")
     public Cache<String, ImageProcessingCacheEntry> imageProcessCache() {
         var imageProps = cacheProperties.image();
-        return Caffeine.<String, ImageProcessingCacheEntry>newBuilder()
+        return Caffeine.newBuilder()
                 .maximumSize(imageProps.maxSize())
                 .expireAfterAccess(imageProps.expireHours(), TimeUnit.HOURS)
                 .recordStats()

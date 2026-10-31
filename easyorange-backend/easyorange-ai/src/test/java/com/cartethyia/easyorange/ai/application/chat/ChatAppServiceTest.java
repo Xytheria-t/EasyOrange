@@ -38,7 +38,6 @@ import com.cartethyia.easyorange.ai.testsupport.TestPromptRegistry;
 import com.cartethyia.easyorange.common.exception.BusinessException;
 import com.cartethyia.easyorange.common.security.AuthUser;
 import com.cartethyia.easyorange.framework.lock.DistributedLockPort;
-import com.cartethyia.easyorange.framework.lock.DistributedLockPort.LockOperation;
 import com.cartethyia.easyorange.framework.lock.LockAcquisitionException;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -413,13 +412,12 @@ class ChatAppServiceTest {
                     2,
                     List.of());
         });
-        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
-                .thenAnswer(invocation -> {
-                    Consumer<String> consumer = invocation.getArgument(3);
-                    consumer.accept("可以");
-                    consumer.accept("退款");
-                    return "可以退款";
-                });
+        when(modelCaller.callTextStream(any(), any(), anyList(), any())).thenAnswer(invocation -> {
+            Consumer<String> consumer = invocation.getArgument(3);
+            consumer.accept("可以");
+            consumer.accept("退款");
+            return "可以退款";
+        });
 
         var tokens = new StringBuilder();
         AtomicReference<List<ChatSource>> sources = new AtomicReference<>();
@@ -565,8 +563,7 @@ class ChatAppServiceTest {
                         ToolLoopOutcome.FINISHED,
                         1,
                         List.of()));
-        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
-                .thenReturn("生成的回答");
+        when(modelCaller.callTextStream(any(), any(), anyList(), any())).thenReturn("生成的回答");
 
         AtomicReference<String> done = new AtomicReference<>();
         chatService.streamAnswer(
@@ -593,7 +590,6 @@ class ChatAppServiceTest {
                 });
 
         assertThat(done.get()).isEqualTo("生成的回答");
-        @SuppressWarnings("unchecked")
         ArgumentCaptor<ChatAnswer> stored = ArgumentCaptor.forClass(ChatAnswer.class);
         verify(semanticCache)
                 .store(
@@ -611,8 +607,7 @@ class ChatAppServiceTest {
     @Test
     @DisplayName("流式 forceFresh -> 跳过语义缓存读写，连向量化都不做（与非流式同口径）")
     void stream_forceFresh_skipsCache() {
-        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
-                .thenReturn("回答");
+        when(modelCaller.callTextStream(any(), any(), anyList(), any())).thenReturn("回答");
 
         chatService.streamAnswer(new ChatRequest("问题", "sess-1", true), AUTH_USER.userId(), new StreamHandlerStub());
 
@@ -626,8 +621,7 @@ class ChatAppServiceTest {
     void stream_machineSubjectPassesThrough() {
         when(toolCallLoop.run(any()))
                 .thenReturn(new Result(List.of(), List.of(), List.of(), ToolLoopOutcome.FINISHED, 1, List.of()));
-        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
-                .thenReturn("回答");
+        when(modelCaller.callTextStream(any(), any(), anyList(), any())).thenReturn("回答");
 
         chatService.streamAnswer(
                 new ChatRequest("问题", "sess-1", false), ChatToolLoop.MACHINE_SUBJECT, new StreamHandlerStub());
@@ -714,7 +708,7 @@ class ChatAppServiceTest {
     @Test
     @DisplayName("生成阶段客户端断流 -> 半截回答照落会话历史后静默收尾（刷新后追问不丢上下文）")
     void stream_clientAbortedDuringGeneration_savesPartialTurn() {
-        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
+        when(modelCaller.callTextStream(any(), any(), anyList(), any()))
                 .thenThrow(new ChatStreamAbortedException("半截回答", new java.io.IOException("broken pipe")));
 
         chatService.streamAnswer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId(), noopHandler());
@@ -734,13 +728,11 @@ class ChatAppServiceTest {
         when(semanticCache.embedQuery(anyString())).thenReturn(List.of());
         when(toolCallLoop.run(any()))
                 .thenReturn(new Result(List.of(), List.of(), List.of(), ToolLoopOutcome.FINISHED, 1, List.of()));
-        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
-                .thenReturn("旧回答");
+        when(modelCaller.callTextStream(any(), any(), anyList(), any())).thenReturn("旧回答");
 
         // 先流式成功一次（写入 stale），再让生成故障 -> 回放旧回答而不是 error
         chatService.streamAnswer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId(), noopHandler());
-        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
-                .thenThrow(new RuntimeException("供应商超时"));
+        when(modelCaller.callTextStream(any(), any(), anyList(), any())).thenThrow(new RuntimeException("供应商超时"));
 
         List<String> events = new ArrayList<>();
         chatService.streamAnswer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId(), new ChatStreamHandler() {
@@ -800,8 +792,7 @@ class ChatAppServiceTest {
         // stale 有存货（非流式先成功一次写入），但本次故障是业务异常 —— 不回放
         when(modelCaller.callText(any(), any(), anyList())).thenReturn("旧回答");
         chatService.answer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId());
-        when(modelCaller.callTextStream(any(), any(), anyList(), any(Consumer.class)))
-                .thenReturn("");
+        when(modelCaller.callTextStream(any(), any(), anyList(), any())).thenReturn("");
 
         AtomicReference<String> error = new AtomicReference<>();
         chatService.streamAnswer(new ChatRequest("问题", "sess-1", false), AUTH_USER.userId(), new ChatStreamHandler() {

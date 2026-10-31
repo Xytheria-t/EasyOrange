@@ -1,6 +1,5 @@
 package com.cartethyia.easyorange.framework.file.service;
 
-import com.cartethyia.easyorange.framework.config.properties.ImageProcessingProperties;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -34,8 +33,6 @@ public class ImageProcessingService {
     }
 
     public record ProcessedImage(File file, String mimeType, long size) {}
-
-    private final ImageProcessingProperties properties;
 
     private static final Set<String> SUPPORTED_IMAGE_TYPES =
             Set.of("image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "image/bmp");

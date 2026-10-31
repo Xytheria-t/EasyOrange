@@ -61,7 +61,6 @@ class OrderCommandHandlerTest {
     private static final String BUYER_ID = "1";
     private static final String SELLER_ID = "2";
     private static final String ORDER_ID = "100";
-    private static final String PRODUCT_ID = "200";
 
     @Nested
     @DisplayName("payOrder(PayOrderCommand)")

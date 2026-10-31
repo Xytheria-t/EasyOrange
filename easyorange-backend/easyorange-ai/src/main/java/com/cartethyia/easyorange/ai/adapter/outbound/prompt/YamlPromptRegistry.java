@@ -113,7 +113,6 @@ public class YamlPromptRegistry implements PromptRegistryPort {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private PromptTemplate parseTemplate(Map<String, Object> data) {
         if (data == null) {
             throw new IllegalArgumentException("YAML 文件内容为空");

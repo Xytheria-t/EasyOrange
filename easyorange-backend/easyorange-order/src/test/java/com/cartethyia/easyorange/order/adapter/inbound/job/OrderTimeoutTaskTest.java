@@ -67,7 +67,7 @@ class OrderTimeoutTaskTest {
         when(lockPort.executeWithLocks(anyList(), anyLong(), any()))
                 .thenAnswer(inv -> ((DistributedLockPort.LockOperation<?>) inv.getArgument(2)).execute());
         // 事务模板直接执行回调（事务行为由真实事务路径的集成测试覆盖）
-        when(transactionTemplate.execute(any(TransactionCallback.class)))
+        when(transactionTemplate.execute(any()))
                 .thenAnswer(inv -> ((TransactionCallback<?>) inv.getArgument(0)).doInTransaction(null));
     }
 

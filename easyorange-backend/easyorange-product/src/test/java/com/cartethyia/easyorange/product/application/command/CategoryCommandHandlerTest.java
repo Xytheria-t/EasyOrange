@@ -225,7 +225,6 @@ class CategoryCommandHandlerTest {
         @Test
         @DisplayName("挂到同深度的另一个父下：层级差为 0，不产生多余的子孙更新")
         void moveToSameDepth_skipsDescendantWrites() {
-            Category rootA = category(ROOT_ID, "电子数码", null, 1);
             Category midA = category(MID_ID, "手机", ROOT_ID, 2);
             Category leafA = category(LEAF_ID, "折叠屏", MID_ID, 3);
             Category otherRoot = category("other-root", "书籍教材", null, 1);

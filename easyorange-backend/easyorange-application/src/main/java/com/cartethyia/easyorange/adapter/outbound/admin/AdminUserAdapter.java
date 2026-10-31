@@ -2,12 +2,6 @@ package com.cartethyia.easyorange.adapter.outbound.admin;
 
 import com.cartethyia.easyorange.admin.domain.model.RecentActivityRow;
 import com.cartethyia.easyorange.admin.domain.port.AdminUserPort;
-import com.cartethyia.easyorange.admin.domain.port.AdminUserPort.UserAuth;
-import com.cartethyia.easyorange.admin.domain.port.AdminUserPort.UserDetail;
-import com.cartethyia.easyorange.admin.domain.port.AdminUserPort.UserQueryCondition;
-import com.cartethyia.easyorange.admin.domain.port.AdminUserPort.UserQueryResult;
-import com.cartethyia.easyorange.admin.domain.port.AdminUserPort.UserStats;
-import com.cartethyia.easyorange.admin.domain.port.AdminUserPort.UserSummary;
 import com.cartethyia.easyorange.user.domain.port.AdminUserManagementPort;
 import com.cartethyia.easyorange.user.domain.port.AdminUserManagementPort.AdminUserDetail;
 import com.cartethyia.easyorange.user.domain.port.AdminUserManagementPort.AdminUserInfo;

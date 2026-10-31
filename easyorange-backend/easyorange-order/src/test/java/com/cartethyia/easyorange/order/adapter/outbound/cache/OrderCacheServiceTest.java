@@ -169,7 +169,7 @@ class OrderCacheServiceTest {
     void testEvictOrderCache_scansAndDeletesKeys() {
         String buyerId = "999111";
         // CALLS_REAL_METHODS 让 Iterator.forEachRemaining 走真实遍历（默认 mock 会把 default 方法 mock 成 no-op）
-        Cursor<Object> cursor = mock(Cursor.class, CALLS_REAL_METHODS);
+        Cursor<Object> cursor = mock(withSettings().defaultAnswer(CALLS_REAL_METHODS));
         when(cursor.hasNext()).thenReturn(true, true, false);
         when(cursor.next())
                 .thenReturn(
@@ -182,7 +182,7 @@ class OrderCacheServiceTest {
     }
 
     private Cursor<Object> emptyCursor() {
-        Cursor<Object> cursor = mock(Cursor.class);
+        Cursor<Object> cursor = mock();
         when(cursor.hasNext()).thenReturn(false);
         return cursor;
     }

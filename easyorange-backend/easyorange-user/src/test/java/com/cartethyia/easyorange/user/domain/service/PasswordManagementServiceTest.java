@@ -35,7 +35,6 @@ class PasswordManagementServiceTest {
 
     private PasswordManagementService service;
 
-    private static final String USER_ID = UserTestFixture.USER_ID;
     private static final String PHONE = UserTestFixture.PHONE;
     private static final String OLD_ENCODED = "encodedOld";
     private static final String NEW_ENCODED = "encodedNew";

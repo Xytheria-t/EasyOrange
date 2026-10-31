@@ -52,12 +52,14 @@ class JdbcRetrievalMetricQueryAdapterTest {
     @DisplayName("评测线按 case_id 前缀过滤 —— 两条线语料空间不同，混算均值不可解释")
     void recentRuns_filtersByLinePrefix() {
         var adapter = new JdbcRetrievalMetricQueryAdapter(jdbcTemplate);
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+        when(jdbcTemplate.query(
+                        anyString(), org.mockito.ArgumentMatchers.<RowMapper<Object>>any(), any(Object[].class)))
                 .thenReturn(List.of());
 
         adapter.recentRuns(RetrievalEvalLine.PRODUCT, 5);
 
-        verify(jdbcTemplate).query(anyString(), any(RowMapper.class), eq("product-%"), eq(5));
+        verify(jdbcTemplate)
+                .query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<Object>>any(), eq("product-%"), eq(5));
     }
 
     @Test
@@ -94,7 +96,8 @@ class JdbcRetrievalMetricQueryAdapterTest {
         when(rs.getInt("hit_count")).thenReturn(hitCount);
         when(rs.getDouble("rr_sum")).thenReturn(rrSum);
         when(rs.getTimestamp("created_at")).thenReturn(null);
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+        when(jdbcTemplate.query(
+                        anyString(), org.mockito.ArgumentMatchers.<RowMapper<Object>>any(), any(Object[].class)))
                 .thenAnswer(invocation -> {
                     RowMapper<?> mapper = invocation.getArgument(1);
                     return List.of(mapper.mapRow(rs, 0));

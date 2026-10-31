@@ -1,7 +1,6 @@
 package com.cartethyia.easyorange.ai.application.listing;
 
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
-import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopListener;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopMetrics;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import io.micrometer.core.instrument.Counter;
@@ -23,7 +22,7 @@ import org.springframework.stereotype.Component;
  * 覆盖率口径 —— 没有这两条曲线，数据缺口只能靠翻日志猜。
  */
 @Component
-public class ListingLoopMetrics extends ToolLoopMetrics implements ToolLoopListener {
+public class ListingLoopMetrics extends ToolLoopMetrics {
 
     private static final String METRIC_PREFIX = "easyorange.ai.listing";
 

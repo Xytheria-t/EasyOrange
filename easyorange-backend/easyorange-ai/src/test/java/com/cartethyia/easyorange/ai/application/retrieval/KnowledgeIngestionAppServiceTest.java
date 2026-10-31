@@ -114,12 +114,11 @@ class KnowledgeIngestionAppServiceTest {
         when(embeddingModelProvider.getIfAvailable()).thenReturn(embeddingModel);
         when(repository.save(any())).thenReturn("doc-1");
         when(embeddingModel.embedForResponse(anyList()))
-                .thenAnswer(
-                        inv -> embeddingResponse(new float[] {1f, 0f, 0f}, ((List<String>) inv.getArgument(0)).size()));
+                .thenAnswer(inv -> embeddingResponse(new float[] {1f, 0f, 0f}, ((List<?>) inv.getArgument(0)).size()));
 
         ingestionService.ingest("交易流程", "步骤".repeat(400), "平台规则");
 
-        ArgumentCaptor<List<KnowledgeChunk>> captor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<KnowledgeChunk>> captor = ArgumentCaptor.captor();
         // 重摄幂等：写入前先按 docId 清旧块（内容改版块数变少时不留孤儿）
         verify(indexPort).removeDoc("doc-1");
         verify(indexPort).ingestChunks(captor.capture());
@@ -168,8 +167,7 @@ class KnowledgeIngestionAppServiceTest {
         when(embeddingModelProvider.getIfAvailable()).thenReturn(embeddingModel);
         when(repository.save(any())).thenReturn("doc-1");
         when(embeddingModel.embedForResponse(anyList()))
-                .thenAnswer(
-                        inv -> embeddingResponse(new float[] {1f, 0f, 0f}, ((List<String>) inv.getArgument(0)).size()));
+                .thenAnswer(inv -> embeddingResponse(new float[] {1f, 0f, 0f}, ((List<?>) inv.getArgument(0)).size()));
         doThrow(new RuntimeException("es write failed")).when(indexPort).ingestChunks(any());
 
         ingestionService.ingest("标题", "内容", "来源");
@@ -191,13 +189,12 @@ class KnowledgeIngestionAppServiceTest {
         when(indexPort.isAvailable()).thenReturn(true);
         when(embeddingModelProvider.getIfAvailable()).thenReturn(embeddingModel);
         when(embeddingModel.embedForResponse(anyList()))
-                .thenAnswer(
-                        inv -> embeddingResponse(new float[] {1f, 0f, 0f}, ((List<String>) inv.getArgument(0)).size()));
+                .thenAnswer(inv -> embeddingResponse(new float[] {1f, 0f, 0f}, ((List<?>) inv.getArgument(0)).size()));
 
         ingestionService.reindexIfIncomplete("doc-1");
         ingestionService.reindexIfIncomplete("doc-2");
 
-        ArgumentCaptor<List<KnowledgeChunk>> captor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<KnowledgeChunk>> captor = ArgumentCaptor.captor();
         verify(indexPort).ingestChunks(captor.capture());
         assertThat(captor.getValue().getFirst().docId()).isEqualTo("doc-1");
         verify(repository).updateStatus("doc-1", KnowledgeDocStatus.INDEXED, 1);
@@ -214,8 +211,7 @@ class KnowledgeIngestionAppServiceTest {
         when(indexPort.isAvailable()).thenReturn(true);
         when(embeddingModelProvider.getIfAvailable()).thenReturn(embeddingModel);
         when(embeddingModel.embedForResponse(anyList()))
-                .thenAnswer(
-                        inv -> embeddingResponse(new float[] {1f, 0f, 0f}, ((List<String>) inv.getArgument(0)).size()));
+                .thenAnswer(inv -> embeddingResponse(new float[] {1f, 0f, 0f}, ((List<?>) inv.getArgument(0)).size()));
 
         ingestionService.reindexIfIncomplete("doc-1");
 

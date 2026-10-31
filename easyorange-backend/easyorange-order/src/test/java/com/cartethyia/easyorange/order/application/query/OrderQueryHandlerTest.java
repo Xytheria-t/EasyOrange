@@ -47,7 +47,7 @@ class OrderQueryHandlerTest {
     private OrderQueryRepository orderReadRepository;
 
     @Mock
-    private OrderCachePort orderCachePort;
+    private OrderCachePort<OrderVO> orderCachePort;
 
     @Mock
     private OrderReadModelAssembler readModelAssembler;

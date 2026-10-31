@@ -319,7 +319,7 @@ class SemanticCacheServiceTest {
     @DisplayName("Redis 不可用但向量已算好 -> 仍不动作（缓存 fail-open，问答继续）")
     void redisMissingIsFailOpen() {
         SemanticCacheService cacheNoRedis = new SemanticCacheService(
-                mock(ObjectProvider.class),
+                mock(),
                 embeddingModelProvider,
                 modelCaller,
                 PropertyBindings.bind(AiProperties.class),

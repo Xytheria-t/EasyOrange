@@ -3,7 +3,6 @@ package com.cartethyia.easyorange.product.adapter.outbound.persistence.product;
 import com.cartethyia.easyorange.common.domain.ProductId;
 import com.cartethyia.easyorange.product.domain.aggregate.Product;
 import com.cartethyia.easyorange.product.domain.port.ProductSnapshotPort;
-import com.cartethyia.easyorange.product.domain.port.ProductSnapshotPort.ProductSnapshot;
 import com.cartethyia.easyorange.product.domain.repository.ProductRepository;
 import com.cartethyia.easyorange.product.domain.valueobject.ImageSet;
 import com.cartethyia.easyorange.product.domain.valueobject.ImageUrl;

@@ -44,7 +44,6 @@ class RoutingRoleContractTest {
                 .isNotNull();
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<?, ?> routingScenarios() throws Exception {
         Object scenarios = routing("roles");
         assertThat(scenarios).as("easyorange.ai.routing.roles 段缺失").isInstanceOf(Map.class);

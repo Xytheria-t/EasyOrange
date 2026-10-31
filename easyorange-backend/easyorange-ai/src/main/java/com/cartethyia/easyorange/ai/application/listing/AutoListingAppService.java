@@ -80,7 +80,7 @@ public class AutoListingAppService {
             @Nullable String sellerNote,
             @Nullable String attributedUserId,
             @Nullable ChatStreamHandler handler) {
-        try (var ignored = AiMdcContext.open(attributedUserId, null)) {
+        try (var _ = AiMdcContext.open(attributedUserId, null)) {
             return generateListingInContext(imageUrls, sellerNote, attributedUserId, handler);
         }
     }
@@ -142,7 +142,7 @@ public class AutoListingAppService {
             @Nullable ChatStreamHandler handler,
             List<String> categories,
             long deadlineNanos) {
-        try (var ignored = AiMdcContext.open(attributedUserId, sessionId)) {
+        try (var _ = AiMdcContext.open(attributedUserId, sessionId)) {
             ListingTools tools = toolsFactory.create();
             var spec = ToolLoopKernel.Spec.builder()
                     .systemPrompt(promptRegistry.require("auto_listing_tool_system"))

@@ -2,8 +2,6 @@ package com.cartethyia.easyorange.framework.file.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.cartethyia.easyorange.framework.config.properties.ImageProcessingProperties;
-import com.cartethyia.easyorange.framework.testsupport.PropertyBindings;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Path;
@@ -14,8 +12,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ImageProcessingServiceTest {
 
-    private final ImageProcessingProperties properties = PropertyBindings.bind(ImageProcessingProperties.class);
-
     private ImageProcessingService service;
 
     @TempDir
@@ -23,7 +19,7 @@ class ImageProcessingServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ImageProcessingService(properties);
+        service = new ImageProcessingService();
     }
 
     @Test

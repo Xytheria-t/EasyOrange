@@ -161,11 +161,11 @@ public class DlqRetryScheduler {
      */
     private boolean isBackoffDue(Message message, int retryCount) {
         var headers = message.getMessageProperties().getHeaders();
-        var xDeath = (List<Map<String, Object>>) headers.get(X_DEATH_HEADER);
-        if (xDeath == null || xDeath.isEmpty()) {
+        var xDeath = headers.get(X_DEATH_HEADER);
+        if (!(xDeath instanceof List<?> retries) || retries.isEmpty()) {
             return true;
         }
-        Object time = xDeath.get(0).get("time");
+        Object time = retries.get(0) instanceof Map<?, ?> first ? first.get("time") : null;
         long deathMillis =
                 switch (time) {
                     case null -> -1;

@@ -149,15 +149,15 @@ public class ChatAppService {
         }
         // userId / sessionId 写进 MDC：调用日志、工具 trace、Langfuse span 属性都从这一处读取，
         // 方法签名不必为观测多带参数
-        try (var ignored = AiMdcContext.open(userId, request.sessionId())) {
+        try (var _ = AiMdcContext.open(userId, request.sessionId())) {
             return switch (runTurn(request, userId, null, allowedTools)) {
                 case TurnResult.Generated generated -> generated.answer();
                 case TurnResult.Replayed replayed -> replayed.answer();
-                case TurnResult.BudgetExhausted ignoredBudget -> throw new TokenBudgetExceededException();
-                case TurnResult.SessionBusy ignoredBusy ->
+                case TurnResult.BudgetExhausted _ -> throw new TokenBudgetExceededException();
+                case TurnResult.SessionBusy _ ->
                     new ChatAnswer(SESSION_BUSY_TEXT, List.of(), request.sessionId(), false);
                 case TurnResult.BusinessFailed failed -> throw failed.cause();
-                case TurnResult.Unavailable ignoredUnavailable -> ChatAnswer.unavailable(request.sessionId());
+                case TurnResult.Unavailable _ -> ChatAnswer.unavailable(request.sessionId());
             };
         }
     }
@@ -182,18 +182,18 @@ public class ChatAppService {
                     case TurnResult.Generated generated ->
                         handler.onDone(generated.answer().answer());
                     case TurnResult.Replayed replayed -> replayCached(replayed.answer(), handler);
-                    case TurnResult.BudgetExhausted ignoredBudget -> {
+                    case TurnResult.BudgetExhausted _ -> {
                         log.warn("action=token_budget_exceeded, scenario={}", ModelCallScope.CHAT.budgetScenario());
                         handler.onError(BUDGET_EXHAUSTED_TEXT);
                     }
-                    case TurnResult.SessionBusy ignoredBusy -> handler.onError(SESSION_BUSY_TEXT);
+                    case TurnResult.SessionBusy _ -> handler.onError(SESSION_BUSY_TEXT);
                     case TurnResult.BusinessFailed failed -> {
                         // 业务异常（空回答等）不进 stale 兜底 —— 与非流式「业务异常照旧上抛、不伪装成降级」同一分野；
                         // 流式没有异常通道，用户仍会拿到降级文案，所以照实计入 unavailable
                         recordUnavailableDegradation(request.question(), failed.cause());
                         handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
                     }
-                    case TurnResult.Unavailable ignoredUnavailable -> handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
+                    case TurnResult.Unavailable _ -> handler.onError(ChatAnswer.UNAVAILABLE_TEXT);
                 }
             } catch (ChatStreamAbortedException e) {
                 // 客户端中途离开（刷新 / 关页）是正常中断而非模型故障：不打 ERROR、不计入 chat.degraded（否则每次刷新都虚高降级率）、不回 onError（事件已无听众）

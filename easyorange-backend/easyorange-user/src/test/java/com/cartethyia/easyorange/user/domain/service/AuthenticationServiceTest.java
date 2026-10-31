@@ -42,8 +42,6 @@ class AuthenticationServiceTest {
     private static final String PASSWORD = "Password123";
     private static final String ENCODED_PW = UserTestFixture.ENCODED_PW;
     private static final String USER_ID = UserTestFixture.USER_ID;
-    private static final String PHONE = UserTestFixture.PHONE;
-    private static final String VERIFY_CODE = "123456";
 
     @BeforeEach
     void setUp() {

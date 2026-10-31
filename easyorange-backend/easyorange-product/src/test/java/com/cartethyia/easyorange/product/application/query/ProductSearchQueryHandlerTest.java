@@ -272,10 +272,8 @@ class ProductSearchQueryHandlerTest {
     void search_withoutEmbeddingPort_shouldDegradeToSingleLeg() {
         var handler = handlerWith(searchQueryPort, null);
         var criteria = new ProductSearchCriteria("手机", null, null, null, null, null, null, null, 1, 20);
-        when(searchQueryPort.search(any())).thenAnswer(inv -> {
-            var query = inv.getArgument(0, ProductSearchQueryPort.ProductSearchQuery.class);
-            return new SearchResult(List.of(testProduct), 1L, 1, 20, List.of(), List.of(), List.of());
-        });
+        when(searchQueryPort.search(any()))
+                .thenReturn(new SearchResult(List.of(testProduct), 1L, 1, 20, List.of(), List.of(), List.of()));
 
         var result = handler.search(criteria, false);
 

@@ -189,7 +189,6 @@ class ProductElasticsearchAdapterTest {
                 .build();
     }
 
-    @SuppressWarnings("unchecked")
     private static SearchHits<ProductDocument> hits(String... ids) {
         var docs = Arrays.stream(ids).map(ProductElasticsearchAdapterTest::doc).toArray(ProductDocument[]::new);
         return hits(docs);
@@ -198,13 +197,13 @@ class ProductElasticsearchAdapterTest {
     private static SearchHits<ProductDocument> hits(ProductDocument... docs) {
         List<SearchHit<ProductDocument>> searchHits = Arrays.stream(docs)
                 .map(d -> {
-                    SearchHit<ProductDocument> hit = mock(SearchHit.class);
+                    SearchHit<ProductDocument> hit = mock();
                     when(hit.getId()).thenReturn(d.getId());
                     when(hit.getContent()).thenReturn(d);
                     return hit;
                 })
                 .toList();
-        SearchHits<ProductDocument> result = mock(SearchHits.class);
+        SearchHits<ProductDocument> result = mock();
         when(result.getSearchHits()).thenReturn(searchHits);
         return result;
     }

@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.cartethyia.easyorange.common.security.AuthUser;
 import com.cartethyia.easyorange.order.adapter.inbound.web.assembler.OrderCommandAssembler;
-import com.cartethyia.easyorange.order.adapter.inbound.web.dto.request.CancelOrderRequest;
 import com.cartethyia.easyorange.order.application.command.CancelOrderCommand;
 import com.cartethyia.easyorange.order.application.command.ConfirmReceiptCommand;
 import com.cartethyia.easyorange.order.application.command.CreateOrderCommand;
@@ -151,7 +150,6 @@ class OrderCommandControllerTest {
         @Test
         @DisplayName("带取消原因应传递到命令")
         void cancelOrder_withReason_shouldPassReason() throws Exception {
-            var request = new CancelOrderRequest("不想要了");
             when(assembler.toCancelCommand(eq(ORDER_ID), any())).thenReturn(new CancelOrderCommand(ORDER_ID, "不想要了"));
 
             mockMvc.perform(put("/api/orders/{id}/cancel", ORDER_ID)

@@ -42,7 +42,7 @@ class ProductViewCountServiceTest {
 
             batchProcessor.flush();
 
-            var captor = ArgumentCaptor.forClass(List.class);
+            ArgumentCaptor<List<ViewCountEntry>> captor = ArgumentCaptor.captor();
             verify(productRepository).batchAddViewCounts(captor.capture());
             assertThat(captor.getValue())
                     .hasSize(2)

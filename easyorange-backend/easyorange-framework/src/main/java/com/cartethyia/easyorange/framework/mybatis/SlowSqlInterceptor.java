@@ -189,8 +189,8 @@ public class SlowSqlInterceptor implements Interceptor {
             case Date d ->
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
                         .format(d);
-            case Number ignored -> value.toString();
-            case Boolean ignored -> value.toString();
+            case Number _ -> value.toString();
+            case Boolean _ -> value.toString();
             default -> "'" + value + "'";
         };
     }

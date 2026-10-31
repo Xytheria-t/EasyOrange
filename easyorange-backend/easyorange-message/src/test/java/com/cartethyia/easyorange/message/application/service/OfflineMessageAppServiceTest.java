@@ -118,7 +118,7 @@ class OfflineMessageAppServiceTest {
 
             offlineMessageAppService.replayPending(USER_ID);
 
-            ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
+            ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.captor();
             verify(messageNotifier).sendNotification(eq(USER_ID), payloadCaptor.capture());
             assertThat(payloadCaptor.getValue()).containsEntry("title", "收藏降价提醒");
             assertThat(payloadCaptor.getValue()).containsEntry("type", 1);

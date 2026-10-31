@@ -65,7 +65,7 @@ class OrderAutoConfirmTaskTest {
         shippedOrder1 = orderWithStatus(ORDER_ID_1, OrderStatus.SHIPPED, OrderPaymentStatus.PAID);
         shippedOrder2 = orderWithStatus(ORDER_ID_2, OrderStatus.SHIPPED, OrderPaymentStatus.PAID);
         // 事务模板直接执行回调（事务行为由真实事务路径的集成测试覆盖）
-        when(transactionTemplate.execute(any(TransactionCallback.class)))
+        when(transactionTemplate.execute(any()))
                 .thenAnswer(inv -> ((TransactionCallback<?>) inv.getArgument(0)).doInTransaction(null));
         // 默认锁端口正常：直接执行锁内操作
         when(lockPort.executeWithLocks(anyList(), anyLong(), any()))

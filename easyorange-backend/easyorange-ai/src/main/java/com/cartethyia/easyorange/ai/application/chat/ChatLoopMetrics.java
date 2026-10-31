@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * 每个工具步回调它。埋点形状与 tag 口径见 {@link ToolLoopMetrics}。
  */
 @Component
-public class ChatLoopMetrics extends ToolLoopMetrics implements ToolLoopListener {
+public class ChatLoopMetrics extends ToolLoopMetrics {
 
     /**
      * 工具指标 tag 封闭集 — 名单即 {@link ChatTools} 的 6 个可执行 {@code @Tool} 名，名单外一律记 {@code unknown}

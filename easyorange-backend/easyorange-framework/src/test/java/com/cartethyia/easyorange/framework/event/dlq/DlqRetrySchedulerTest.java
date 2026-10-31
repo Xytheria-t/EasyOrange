@@ -39,7 +39,6 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 @DisplayName("DlqRetryScheduler DLQ 分级重试调度器")
 class DlqRetrySchedulerTest {
 
-    private static final String DLQ_QUEUE = RabbitMQConfig.QUEUE_PRODUCT_CQRS + ".dlq";
     private static final String ORIGINAL_QUEUE = RabbitMQConfig.QUEUE_PRODUCT_CQRS;
     private static final String ROUTING_KEY = "product.created";
 
@@ -92,7 +91,7 @@ class DlqRetrySchedulerTest {
      */
     private void mockQueue(GetResponse... responses) {
         AtomicInteger index = new AtomicInteger();
-        when(rabbitTemplate.execute(any(ChannelCallback.class))).thenAnswer(inv -> {
+        when(rabbitTemplate.execute(any())).thenAnswer(inv -> {
             Channel channel = mock(Channel.class);
             if (channelHolder[0] == null) {
                 // 只捕获实际拉取到消息的（第一个）channel，用于断言 ack/nack
@@ -286,7 +285,7 @@ class DlqRetrySchedulerTest {
         void retryFromDlq_singleQueueBatchLimit() throws Exception {
             var response = buildGetResponse(1L, 0, ROUTING_KEY, System.currentTimeMillis() - 10 * 60_000);
             // 模拟 basicGet 始终返回消息（不返回 null），BATCH_SIZE 应截断
-            when(rabbitTemplate.execute(any(ChannelCallback.class))).thenAnswer(inv -> {
+            when(rabbitTemplate.execute(any())).thenAnswer(inv -> {
                 Channel channel = mock(Channel.class);
                 channelHolder[0] = channel;
                 when(channel.basicGet(anyString(), eq(false))).thenReturn(response);
