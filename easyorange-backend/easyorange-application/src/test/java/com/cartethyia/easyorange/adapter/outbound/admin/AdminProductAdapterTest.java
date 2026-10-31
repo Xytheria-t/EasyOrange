@@ -12,7 +12,6 @@ import com.baomidou.mybatisplus.core.MybatisMapperBuilderAssistant;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cartethyia.easyorange.admin.domain.port.AdminProductPort;
-import com.cartethyia.easyorange.common.domain.Money;
 import com.cartethyia.easyorange.common.domain.ProductId;
 import com.cartethyia.easyorange.common.event.DomainEventPublisher;
 import com.cartethyia.easyorange.common.exception.BusinessException;
@@ -22,21 +21,11 @@ import com.cartethyia.easyorange.product.adapter.outbound.persistence.product.Pr
 import com.cartethyia.easyorange.product.adapter.outbound.persistence.product.ProductImageMapper;
 import com.cartethyia.easyorange.product.adapter.outbound.persistence.product.ProductMapper;
 import com.cartethyia.easyorange.product.domain.aggregate.Product;
-import com.cartethyia.easyorange.product.domain.aggregate.ProductCreateSpec;
-import com.cartethyia.easyorange.product.domain.enums.ConditionLevel;
 import com.cartethyia.easyorange.product.domain.enums.ProductStatus;
 import com.cartethyia.easyorange.product.domain.port.ProductCacheEvictionPort;
 import com.cartethyia.easyorange.product.domain.repository.ProductRepository;
-import com.cartethyia.easyorange.product.domain.valueobject.CategoryId;
-import com.cartethyia.easyorange.product.domain.valueobject.ContactMethod;
-import com.cartethyia.easyorange.product.domain.valueobject.ImageSet;
-import com.cartethyia.easyorange.product.domain.valueobject.ProductDescription;
-import com.cartethyia.easyorange.product.domain.valueobject.ProductTitle;
-import com.cartethyia.easyorange.product.domain.valueobject.SellerId;
-import com.cartethyia.easyorange.product.domain.valueobject.StockQuantity;
-import com.cartethyia.easyorange.product.domain.valueobject.TradeLocation;
+import com.cartethyia.easyorange.test.ProductFixtures;
 import com.cartethyia.easyorange.user.adapter.outbound.persistence.UserMapper;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeAll;
@@ -78,9 +67,6 @@ class AdminProductAdapterTest {
 
     private AdminProductAdapter adapter;
 
-    private static final String PRODUCT_ID = "100";
-    private static final String SELLER_ID = "1";
-
     @BeforeEach
     void setUp() {
         adapter = new AdminProductAdapter(
@@ -94,29 +80,6 @@ class AdminProductAdapterTest {
                 domainEventPublisher);
     }
 
-    private Product createProductWithStatus(ProductStatus status) {
-        var t = Product.create(new ProductCreateSpec(
-                SellerId.of(SELLER_ID),
-                CategoryId.of("1"),
-                ProductTitle.of("测试商品"),
-                Money.of(new BigDecimal("99.99")),
-                null,
-                StockQuantity.of(10),
-                ConditionLevel.GOOD,
-                TradeLocation.of("北京"),
-                ContactMethod.of("微信"),
-                ProductDescription.of("描述"),
-                ImageSet.of(List.of("http://img/1.jpg")),
-                null));
-        var p = t.aggregate().assignId(PRODUCT_ID);
-        return switch (status) {
-            case PENDING_REVIEW -> p.submitForReview(SELLER_ID).aggregate();
-            case ONLINE ->
-                p.submitForReview(SELLER_ID).aggregate().approve(null).aggregate();
-            default -> p;
-        };
-    }
-
     @Nested
     @DisplayName("applyProductStatus")
     class ApplyProductStatusTests {
@@ -124,23 +87,23 @@ class AdminProductAdapterTest {
         @Test
         @DisplayName("草稿商品直接上架")
         void draft_toOnline() {
-            when(productRepository.findById(ProductId.of(PRODUCT_ID)))
-                    .thenReturn(Optional.of(createProductWithStatus(ProductStatus.DRAFT)));
+            when(productRepository.findById(ProductId.of(ProductFixtures.PRODUCT_ID)))
+                    .thenReturn(Optional.of(ProductFixtures.createWithStatus(ProductStatus.DRAFT)));
 
-            adapter.applyProductStatus(PRODUCT_ID, "ONLINE");
+            adapter.applyProductStatus(ProductFixtures.PRODUCT_ID, "ONLINE");
 
             verify(productRepository).save(any(Product.class));
             verify(domainEventPublisher).publish(any());
-            verify(productCacheEvictionPort).evictProductCache(PRODUCT_ID);
+            verify(productCacheEvictionPort).evictProductCache(ProductFixtures.PRODUCT_ID);
         }
 
         @Test
         @DisplayName("上架商品下架")
         void online_toOffline() {
-            when(productRepository.findById(ProductId.of(PRODUCT_ID)))
-                    .thenReturn(Optional.of(createProductWithStatus(ProductStatus.ONLINE)));
+            when(productRepository.findById(ProductId.of(ProductFixtures.PRODUCT_ID)))
+                    .thenReturn(Optional.of(ProductFixtures.createWithStatus(ProductStatus.ONLINE)));
 
-            adapter.applyProductStatus(PRODUCT_ID, "OFFLINE");
+            adapter.applyProductStatus(ProductFixtures.PRODUCT_ID, "OFFLINE");
 
             verify(productRepository).save(any(Product.class));
         }
@@ -148,10 +111,10 @@ class AdminProductAdapterTest {
         @Test
         @DisplayName("上架商品标记售出")
         void online_toSold() {
-            when(productRepository.findById(ProductId.of(PRODUCT_ID)))
-                    .thenReturn(Optional.of(createProductWithStatus(ProductStatus.ONLINE)));
+            when(productRepository.findById(ProductId.of(ProductFixtures.PRODUCT_ID)))
+                    .thenReturn(Optional.of(ProductFixtures.createWithStatus(ProductStatus.ONLINE)));
 
-            adapter.applyProductStatus(PRODUCT_ID, "SOLD");
+            adapter.applyProductStatus(ProductFixtures.PRODUCT_ID, "SOLD");
 
             verify(productRepository).save(any(Product.class));
         }
@@ -159,7 +122,7 @@ class AdminProductAdapterTest {
         @Test
         @DisplayName("无效状态码抛出业务异常")
         void invalidStatus_throws() {
-            assertThatThrownBy(() -> adapter.applyProductStatus(PRODUCT_ID, "999"))
+            assertThatThrownBy(() -> adapter.applyProductStatus(ProductFixtures.PRODUCT_ID, "999"))
                     .isInstanceOf(BusinessException.class)
                     .hasMessageContaining("无效的商品状态");
         }
@@ -167,10 +130,10 @@ class AdminProductAdapterTest {
         @Test
         @DisplayName("不支持的状态抛出业务异常")
         void unsupportedStatus_throws() {
-            when(productRepository.findById(ProductId.of(PRODUCT_ID)))
-                    .thenReturn(Optional.of(createProductWithStatus(ProductStatus.DRAFT)));
+            when(productRepository.findById(ProductId.of(ProductFixtures.PRODUCT_ID)))
+                    .thenReturn(Optional.of(ProductFixtures.createWithStatus(ProductStatus.DRAFT)));
 
-            assertThatThrownBy(() -> adapter.applyProductStatus(PRODUCT_ID, "PENDING_REVIEW"))
+            assertThatThrownBy(() -> adapter.applyProductStatus(ProductFixtures.PRODUCT_ID, "PENDING_REVIEW"))
                     .isInstanceOf(BusinessException.class)
                     .hasMessageContaining("不支持");
         }
@@ -178,9 +141,10 @@ class AdminProductAdapterTest {
         @Test
         @DisplayName("商品不存在抛出业务异常")
         void productNotFound_throws() {
-            when(productRepository.findById(ProductId.of(PRODUCT_ID))).thenReturn(Optional.empty());
+            when(productRepository.findById(ProductId.of(ProductFixtures.PRODUCT_ID)))
+                    .thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> adapter.applyProductStatus(PRODUCT_ID, "ONLINE"))
+            assertThatThrownBy(() -> adapter.applyProductStatus(ProductFixtures.PRODUCT_ID, "ONLINE"))
                     .isInstanceOf(BusinessException.class)
                     .hasMessageContaining("商品不存在");
         }

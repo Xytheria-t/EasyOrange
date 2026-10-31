@@ -72,7 +72,7 @@ class EmbeddingDimensionsConsistencyTest {
                 }
             }
             assertThat(root).as("application.yaml 首个文档解析为空").isNotNull();
-            Object dimensions = dig(root, "easyorange", "ai", "embedding", "dimensions");
+            Object dimensions = TestYamls.dig(root, "easyorange", "ai", "embedding", "dimensions");
             assertThat(dimensions)
                     .as("%s 必须显式配值 —— 它是两个 ES 映射的对齐基准，不能靠 Spring 占位符默认值兜", DIMENSIONS_PROPERTY)
                     .isNotNull();
@@ -81,16 +81,6 @@ class EmbeddingDimensionsConsistencyTest {
     }
 
     /** 逐层取嵌套 map 的键值，缺失即 null（不抛 NPE，让断言去报「哪里缺了」而不是一个无信息的栈）。 */
-    private static Object dig(Object root, String... keys) {
-        Object current = root;
-        for (String key : keys) {
-            if (!(current instanceof java.util.Map<?, ?> map)) {
-                return null;
-            }
-            current = map.get(key);
-        }
-        return current;
-    }
 
     /**
      * 取 mapping 里 dense_vector 字段的 dims —— 只认 dense_vector 字段，避免改到无关数值字段时误报。

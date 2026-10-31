@@ -60,7 +60,7 @@ class RoutingRoleContractTest {
                 if (document == null) {
                     continue;
                 }
-                Object routing = dig(document, "easyorange", "ai", "routing");
+                Object routing = TestYamls.dig(document, "easyorange", "ai", "routing");
                 if (routing != null) {
                     return ((Map<?, ?>) routing).get(key);
                 }
@@ -70,14 +70,4 @@ class RoutingRoleContractTest {
     }
 
     /** 逐层取嵌套 map 的键值，缺失即 null（让断言报「哪里缺了」而不是 NPE）。 */
-    private static Object dig(Object root, String... keys) {
-        Object current = root;
-        for (String key : keys) {
-            if (!(current instanceof Map<?, ?> map)) {
-                return null;
-            }
-            current = map.get(key);
-        }
-        return current;
-    }
 }
