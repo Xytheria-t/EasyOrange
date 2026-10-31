@@ -2,6 +2,7 @@ package com.cartethyia.easyorange.user.adapter.outbound.admin;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.toolkit.ChainWrappers;
+import com.cartethyia.easyorange.common.enums.BaseCodeEnum;
 import com.cartethyia.easyorange.common.event.DomainEventPublisher;
 import com.cartethyia.easyorange.common.exception.BusinessException;
 import com.cartethyia.easyorange.common.idgen.UuidV7;
@@ -93,11 +94,11 @@ public class AdminUserManagementAdapter implements AdminUserManagementPort {
         }
 
         if (StringUtils.hasText(query.userType())) {
-            wrapper.eq(UserDO::getUserType, parseUserType(query.userType()));
+            wrapper.eq(UserDO::getUserType, parseCode(query.userType(), UserType.class, "无效的用户角色"));
         }
 
         if (StringUtils.hasText(query.status())) {
-            wrapper.eq(UserDO::getStatus, parseStatus(query.status()));
+            wrapper.eq(UserDO::getStatus, parseCode(query.status(), UserStatus.class, "无效的用户状态"));
         }
 
         if (query.startTime() != null) {
@@ -132,8 +133,8 @@ public class AdminUserManagementAdapter implements AdminUserManagementPort {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateStatus(String userId, String statusCode, String reason, String operatorId) {
-        userRepository.update(
-                adminUserManagementService.updateStatus(userId, parseStatus(statusCode), reason, operatorId));
+        userRepository.update(adminUserManagementService.updateStatus(
+                userId, parseCode(statusCode, UserStatus.class, "无效的用户状态"), reason, operatorId));
     }
 
     @Override
@@ -145,8 +146,8 @@ public class AdminUserManagementAdapter implements AdminUserManagementPort {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void setUserType(String userId, String typeCode, String reason, String operatorId) {
-        userRepository.update(
-                adminUserManagementService.changeUserType(userId, parseUserType(typeCode), reason, operatorId));
+        userRepository.update(adminUserManagementService.changeUserType(
+                userId, parseCode(typeCode, UserType.class, "无效的用户角色"), reason, operatorId));
     }
 
     @Override
@@ -238,21 +239,12 @@ public class AdminUserManagementAdapter implements AdminUserManagementPort {
         return user;
     }
 
-    /** 前端契约：状态以枚举 code（'NORMAL'/'DISABLED'/'LOCKED'）传输，非法值抛出业务异常。 */
-    private UserStatus parseStatus(String status) {
+    /** 前端契约：状态以枚举 code（'NORMAL'/'DISABLED'/'LOCKED'）、角色以 code（'00'/'01'/'02'）传输，非法值统一抛业务异常。 */
+    private static <E extends Enum<E> & BaseCodeEnum> E parseCode(String code, Class<E> type, String invalidMessage) {
         try {
-            return UserStatus.fromCode(status);
+            return BaseCodeEnum.fromCode(type, code);
         } catch (IllegalArgumentException ex) {
-            throw BusinessException.of("无效的用户状态");
-        }
-    }
-
-    /** 前端契约：角色以枚举 code（'00'/'01'/'02'）传输，非法值抛出业务异常。 */
-    private UserType parseUserType(String typeCode) {
-        try {
-            return UserType.fromCode(typeCode);
-        } catch (IllegalArgumentException ex) {
-            throw BusinessException.of("无效的用户角色");
+            throw BusinessException.of(invalidMessage);
         }
     }
 }

@@ -7,9 +7,4 @@ import com.cartethyia.easyorange.message.domain.enums.MessageBizType;
  * 读侧据此决定点击跳转目标；缺省按 {@link MessageBizType#NONE} 收敛（不给跳转入口）。
  */
 public record SendSystemMessageCommand(
-        String receiverId, String title, String content, String businessId, MessageBizType bizType) {
-
-    public SendSystemMessageCommand {
-        bizType = bizType == null ? MessageBizType.NONE : bizType;
-    }
-}
+        String receiverId, String title, String content, String businessId, MessageBizType bizType) {}
