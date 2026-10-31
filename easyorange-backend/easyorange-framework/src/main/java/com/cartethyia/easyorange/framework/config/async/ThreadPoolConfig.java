@@ -7,7 +7,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /**
  * 线程池配置 — 仅保留 @Scheduled 定时任务的调度器；IO 密集型异步任务（@Async、领域事件发布、
- * WebSocket、AI 搜索等）已迁到 Java 21+ 虚拟线程，不再需要自定义 ThreadPoolTaskExecutor。
+ * WebSocket、AI 搜索等）走 Java 21+ 虚拟线程（平台托管），无需自定义 ThreadPoolTaskExecutor。
  * <p>
  * 此 bean 必须由框架声明而非依赖 Boot 的 TaskSchedulingAutoConfiguration：虚拟线程开启时 Boot 会构建
  * {@code SimpleAsyncTaskScheduler}（同名 {@code taskScheduler}），与 WebSocketConfig 注入的

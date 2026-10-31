@@ -9,9 +9,6 @@ import type { AdminOrderDetail } from '../../types/admin';
 /**
  * 订单干预入口 —— 取消 / 强制完成 / 退款。
  *
- * <p>此前三个 mutation（useAdminCancelOrder / useForceCompleteOrder / useAdminRefundOrder）与
- * 后端三个 PUT 端点都已就绪，但详情弹窗是纯只读的，管理端没有任何入口能触发它们。
- *
  * <p>可用动作直接对齐后端 {@code OrderAction} 的前置状态集与支付守卫：
  * 取消限待付款、强制取消覆盖待付款与已付款、退款限已付款与已发货且支付状态为已付。
  * 前端据此隐藏入口，后端状态机仍是唯一裁决方 —— 两边判据同源，改状态机时不会漏改 UI。

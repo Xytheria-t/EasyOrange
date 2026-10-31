@@ -12,8 +12,7 @@ import lombok.Getter;
  * 模块内多个领域概念靠码值段区分，异常侧同样只留一个根类 {@code ProductDomainException}（见 ArchUnit 规则 11）。
  * <p>
  * 码值空洞（B2002 / B2004 / B2006~B2008 / B2010 / B2011 / B2013~B2018）是刻意的：状态拒绝统一走
- * {@link #PRODUCT_STATUS_INVALID}（携带当前状态辅助定位状态机误用），其余属已下线的商品评价与举报功能，
- * 从未被外部契约引用故已删除——已删除的码值不再复用。
+ * {@link #PRODUCT_STATUS_INVALID}（携带当前状态辅助定位状态机误用）。空洞码值永不复用，新功能取未用过的码。
  */
 @Getter
 @AllArgsConstructor
@@ -26,8 +25,7 @@ public enum ProductResultCode implements IResultCode {
     PRODUCT_ERROR("B2019", "商品业务异常"),
 
     // ── 分类（B2020 起） ──
-    // 分类原先由 admin 模块用裸中文串抛 BusinessException，既无错误码也无法聚合观测；
-    // 归入本枚举后前端与 Langfuse 观测都能按码聚合。
+    // 分类与商品共用本枚举：错误码统一后，前端与 Langfuse 观测都能按码聚合。
     CATEGORY_NOT_FOUND("B2020", "分类不存在"),
     CATEGORY_PARENT_NOT_FOUND("B2021", "父分类不存在"),
     CATEGORY_NAME_DUPLICATED("B2022", "同级下已存在同名分类"),

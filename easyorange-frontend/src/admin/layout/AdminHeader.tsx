@@ -78,8 +78,7 @@ export function AdminHeader({ onOpenMobileNav }: AdminHeaderProps) {
             </div>
 
             <div className="header-right">
-                {/* 手动刷新：管理端读的全是实时值，页面却从不交代数据是什么时候的；
-                    顶栏此前除折叠钮和用户块外整条空着，这里把刷新补上。 */}
+                {/* 手动刷新：管理端读的全是实时值，页面却从不交代数据是什么时候的 */}
                 <Button
                     variant="ghost"
                     className="header-refresh"
@@ -95,8 +94,8 @@ export function AdminHeader({ onOpenMobileNav }: AdminHeaderProps) {
                     {isFetching ? '刷新中' : '刷新数据'}
                 </Button>
                 {/* 两个动作位分开：用户区块只回主站（不结束会话），登出是独立的显式动作 ——
-                    此前一个函数名叫 logout 的按钮只做 navigate('/')，语义割裂，极易误用。
-                    角色按真实 userType 显示；此前写死「超级管理员」，管理员（02）看了也是超管 */}
+                    混在一个按钮里语义割裂，极易误用。
+                    角色按真实 userType 显示，写死「超级管理员」的话管理员（02）看了也是超管 */}
                 <Button variant="ghost" className="header-user" onClick={handleBackToSite} title="返回主站">
                     <div className="header-user-avatar">
                         {user?.nickname?.charAt(0) || user?.username?.charAt(0) || 'A'}

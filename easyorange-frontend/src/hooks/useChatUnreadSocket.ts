@@ -10,8 +10,8 @@ const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 16000, 30000];
 /**
  * 聊天未读角标的 WS 触发器 —— 订阅 /user/queue/unread-count，收到即失效会话列表查询。
  *
- * <p>载荷只当触发器用，REST unread-count / 会话列表是唯一真相源；此前该帧后端每条消息都发、
- * 前端无人订阅，顶栏角标只能等 staleTime 过期。挂在 Layout（登录态常驻），
+ * <p>载荷只当触发器用，REST unread-count / 会话列表是唯一真相源；不订这个帧，
+ * 顶栏角标只能等 staleTime 过期。挂在 Layout（登录态常驻），
  * 不挂在单个会话页——退出消息中心后回来看，角标也应该是新的。
  */
 export function useChatUnreadSocket(): void {

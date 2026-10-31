@@ -144,7 +144,7 @@ export default function KnowledgePage() {
                         {
                             key: 'createTime',
                             title: '创建时间',
-                            // 此前直出后端 ISO 串（2026-09-23T20:02:21），与其它页的 2026/09/23 20:02 不一致
+                            // 直出后端 ISO 串（2026-09-23T20:02:21）会与其它页的 2026/09/23 20:02 不一致
                             render: value => (
                                 <span className="admin-muted">{formatDate(value as string, 'datetime')}</span>
                             ),
@@ -171,7 +171,7 @@ export default function KnowledgePage() {
                     onRetry={() => refetch()}
                     pagination={{
                         current: data?.current ?? 1,
-                        // 统一用客户端 pageSize：此前用 data.size，分页容量会随接口返回漂移
+                        // 统一用客户端 pageSize：用 data.size 的话分页容量会随接口返回漂移
                         pageSize: PAGE_SIZE,
                         total: data?.total ?? 0,
                         onChange: setPageNum,

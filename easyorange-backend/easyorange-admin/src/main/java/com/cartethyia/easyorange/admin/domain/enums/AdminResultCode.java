@@ -7,7 +7,7 @@ import lombok.Getter;
 /**
  * admin 模块错误码
  * <p>
- * 错误码范围：B6xxx（[架构参考](../../../doc/agents/架构参考.md) 里的预留段，此前只有文档没有实现）。
+ * 错误码范围：B6xxx（[架构参考](../../../doc/agents/架构参考.md) 的预留段）。
  * HTTP 状态映射见 {@link IResultCode#resolveStatus(String)}。
  * <p>
  * admin 之前全部业务异常走 {@code BusinessException.of("中文串")}，code 落到通用默认 ——

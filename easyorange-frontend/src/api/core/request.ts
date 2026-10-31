@@ -51,9 +51,7 @@ const parseError = async (response: Response): Promise<ApiClientError> => {
     } catch {
         try {
             await response.text();
-        } catch {
-            // ignore
-        }
+        } catch {}
     }
 
     return new ApiClientError(message, response.status, details);

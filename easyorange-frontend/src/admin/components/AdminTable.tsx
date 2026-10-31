@@ -45,8 +45,8 @@ export interface AdminTableProps<T> {
 /**
  * 页码序列：≤7 页全列，两侧溢出用省略号。
  *
- * 这里原先包了一层 `useMemo([pagination])`，但分页对象是调用方内联的字面量，
- * 引用每次渲染都变——那个 memo 从未命中。算几条页码是纳秒级，直接算即可。
+ * 不要包 `useMemo([pagination])`：分页对象是调用方内联的字面量，引用每次渲染都变，
+ * memo 永远不会命中；算几条页码是纳秒级，直接算即可。
  */
 function buildPageNumbers(current: number, pageSize: number, total: number): (number | 'ellipsis')[] {
     const totalPages = Math.ceil(total / pageSize);
@@ -75,12 +75,10 @@ function buildPageNumbers(current: number, pageSize: number, total: number): (nu
  * 数据表。
  *
  * 两处刻意的取舍：
- * 1. 不再内建排序。此前表头排序只作用于当前页数据，而分页是服务端的——点「注册时间」
- *    排的是这 10 条，不是全量，视觉上却像已经按时间排好，比没有排序更容易误导。
- *    要真排序得先让后端支持 sort 参数，届时从这里接。
- * 2. 不再套一层滚动容器。共享的 shadcn `Table` 自带 `overflow-auto + border + rounded`，
- *    外面又包 `.admin-table-scroll`，窄屏会出现双滚动条、卡片里套一层多余的边框圆角。
- *    现在只有 `.admin-table-scroll` 一个滚动容器，卡片本身就是唯一表面。
+ * 1. 不内建排序：表头排序只作用于当前页数据，而分页是服务端的——排的是这 10 条不是全量，
+ *    视觉上却像已按时间排好，比没有排序更容易误导。要真排序得先让后端支持 sort 参数，届时从这里接。
+ * 2. 不套滚动容器：shadcn `Table` 自带 `overflow-auto + border + rounded`，外面再包一层会窄屏
+ *    双滚动条、卡片里多一层边框圆角；`.admin-table-scroll` 是唯一滚动容器，卡片就是唯一表面。
  */
 export function AdminTable<T extends object>({
     columns,

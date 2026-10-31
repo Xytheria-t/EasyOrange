@@ -83,12 +83,10 @@ function isAbortError(e: unknown): boolean {
 }
 
 /**
- * 引用来源 — 商品渲染成真商品卡，规则渲染成胶囊。
- *
- * 此前所有来源都渲染成「来源 · 标题」的灰色胶囊：在售商品被标成「知识库来源」，
- * 标错了语义，还点不动 —— Agent 找出了货，用户却拿不到货，「对话式找货」断在最后一步。
- * 现在按 type 分流：商品走公开的 /products/batch 补全真实商品（图片、价格、卖家、
- * 地点都是真的），规则仍是不可点的引文胶囊。
+ * 引用来源 — 按 type 分流：商品渲染成真商品卡，规则渲染成不可点的引文胶囊。
+ * 商品走公开的 /products/batch 补全真实商品（图片、价格、卖家、地点都是真的）；
+ * 商品不能也渲染成灰色胶囊 —— 会被标成「知识库来源」，标错语义还点不动：
+ * Agent 找出了货，用户却拿不到货，「对话式找货」断在最后一步。
  */
 function SourceList({ sources }: { sources: ChatSource[] }) {
     const rules = sources.filter(source => source.type === 'knowledge');

@@ -44,7 +44,7 @@ public class ChatWebSocketHandler {
         BizRequire.notBlank(payload.getReceiverId(), "接收方不能为空");
         BizRequire.notBlank(payload.getContent(), "消息内容不能为空");
 
-        // 限流唯一裁决点在 MessageCommandHandler（REST 与 WS 共用），此处不再前置扣减，
+        // 限流唯一裁决点在 MessageCommandHandler（REST 与 WS 共用），此处不前置扣减，
         // 避免每条 WS 消息被双重计数导致有效限流阈值减半。超限由 @MessageExceptionHandler 映射错误帧。
         SendMessageCommand command = new SendMessageCommand(
                 payload.getReceiverId(),

@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 /**
  * 管理端页面外壳 —— 唯一入口。
  *
- * 收敛前 5 个页面各自复制了一份「根容器 + 背景层 + 内容层 + 错误条」，
- * 且背景层 `borderRadius` 在 16/20/24 之间摇摆、错误条位置在标题前后不一致。
+ * 页面外壳只此一份，别再各页复制「根容器 + 背景层 + 内容层 + 错误条」——
+ * 一复制，背景层 `borderRadius` 就在 16/20/24 之间摇摆、错误条位置在标题前后不一致。
  */
 export function AdminPage({ children }: { children: ReactNode }) {
     return (
@@ -103,7 +103,7 @@ interface AdminCardHeadProps {
     actions?: ReactNode;
 }
 
-/** 卡片头：标题 + 口径说明 + 右侧动作。表格卡与图卡共用，此前每个页面各拼一版，
+/** 卡片头：标题 + 口径说明 + 右侧动作。表格卡与图卡共用，各页自己拼一版的话
  *  标题字号、说明位置、分隔线样式三页三个样。 */
 export function AdminCardHead({ title, icon, note, actions }: AdminCardHeadProps) {
     return (
@@ -133,9 +133,8 @@ interface AdminListCardProps {
 /**
  * 列表页主卡 —— 一页一卡，表格（或分类树）就是页面主体。
  *
- * 此前四个列表页都是「工具栏卡 + 表格卡」上下堆叠：上面那张卡里只有一行筛选控件，
- * 既没有标题也没有数据，凭空多出一层边框和一块空白。现在工具栏并进卡头右侧，
- * 筛选与它筛的那张表读成同一块。
+ * 工具栏并进卡头右侧，与它筛的那张表读成同一块；单独一张工具栏卡里只有一行筛选控件，
+ * 既没有标题也没有数据，凭空多出一层边框和一块空白。
  */
 export function AdminListCard({ title, icon, count, toolbar, children }: AdminListCardProps) {
     return (

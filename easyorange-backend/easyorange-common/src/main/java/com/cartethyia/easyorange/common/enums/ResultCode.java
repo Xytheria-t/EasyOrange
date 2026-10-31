@@ -8,7 +8,7 @@ import lombok.Getter;
  * <p>
  * A 段编号布局：A + 4 位 HTTP 状态码 + 可选子码数字，A0000 成功 / 0401 未登录 / 0403 禁止 / 0404 不存在 /
  * 0405 方法不允许 / 0413 上传超限 / 0429 限流；04011 是 401 的子码·登录已过期（0402 属 HTTP 402 语义，子码
- * 不再占用真实 4xx）。HTTP 状态由码内数字自动推导，单一来源见 {@link IResultCode#resolveStatus(String)}。
+ * 不占用真实 4xx）。HTTP 状态由码内数字自动推导，单一来源见 {@link IResultCode#resolveStatus(String)}。
  * <p>
  * B 段：B0001 通用失败（{@code Result.error(String)} 兜底）、B0002 未指定码的业务异常兜底、B0003 参数校验
  * 失败（@Valid/约束/参数缺失/解析错误）、B0004 请求形态错误（如 415 媒体类型）、B0005 预留。

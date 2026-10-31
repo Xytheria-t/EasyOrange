@@ -84,8 +84,8 @@ function ChatThread({ counterpart, onBack }: ChatThreadProps) {
         }
     }, [loadOlder, addToast]);
 
-    // 撤回失败要出声：recallMessage 返回 false 时此前无人判返回值，
-    // 用户看到的是「点了撤回、菜单关了、什么都没发生」
+    // 撤回失败要出声：不判 recallMessage 返回的 false，用户看到的是
+    // 「点了撤回、菜单关了、什么都没发生」
     const handleRecall = useCallback(
         async (messageId: string) => {
             const ok = await recallMessage(messageId);

@@ -18,8 +18,8 @@ const MESSAGE_TYPE_BY_CODE: Record<number, ChatMessage['type']> = {
  * 状态合成 —— 撤回优先于已读。
  *
  * <p>后端 {@code MessageStatus} 只有 SENT / RECALLED 两个取值，「已读」由 `is_read` 列单独承载
- * （两者不交叉，见后端 ReadStatus 的注释）。此前这里直接把 `status` 当已读态用，而它恒为 SENT，
- * 结果自己发的消息永远只显示单勾，对方的未读消息每次列表刷新都被重发一次标已读请求。
+ * （两者不交叉，见后端 ReadStatus 的注释）。不能把 `status` 当已读态用 —— 它恒为 SENT，
+ * 自己发的消息会永远只显示单勾，对方的未读消息每次列表刷新都被重发一次标已读请求。
  */
 function resolveStatus(raw: RawChatMessage): ChatMessageStatus {
     if (raw.status === 'RECALLED') {

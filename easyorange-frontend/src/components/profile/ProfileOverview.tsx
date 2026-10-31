@@ -78,7 +78,7 @@ export function ProfileOverview({
     ];
 
     // 「我的发布」「我的订单」入口只保留侧边栏一处：概览页再放同名卡片会有多个入口指向同一页面，
-    // 且此前「我的发布」卡片指向的 /products?seller=me 是公共商品列表（seller 参数无人解析）
+    // 且「我的发布」没有可用落地页 —— /products?seller=me 是公共商品列表（seller 参数无人解析）
     const quickActions = [
         { label: '消息中心', icon: MessageSquare, count: unreadMessageCount, path: '/messages', color: 'green' },
     ];

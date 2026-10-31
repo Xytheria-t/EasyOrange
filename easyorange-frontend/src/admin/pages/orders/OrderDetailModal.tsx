@@ -39,8 +39,8 @@ export function OrderDetailModal({ open, orderId, onClose }: OrderDetailModalPro
     const orderData = order as AdminOrderDetail | undefined;
     const statusCfg = statusVisual('order', orderData?.status);
     const isRefunded = orderData?.status === 'REFUNDED';
-    // 只有真正取消 / 退款的订单才有这两个字段；此前对所有订单都读 cancelTime，
-    // 未取消的订单会显示一个空的「取消时间」，让人以为订单被关过
+    // 只有真正取消 / 退款的订单才有这两个字段；对所有订单都读 cancelTime
+    // 会给未取消订单显示一个空的「取消时间」，让人以为订单被关过
     const isCancelled = orderData?.status === 'CANCELLED';
     const closeReason =
         orderData && (isRefunded || isCancelled)
@@ -143,7 +143,7 @@ export function OrderDetailModal({ open, orderId, onClose }: OrderDetailModalPro
                             );
                         })()
                     ) : !orderData.items?.length ? (
-                        // 此前空数组会走进 map 分支渲染出空白区，看不出是「无商品」还是「没加载出来」
+                        // 空数组要单独出提示：不判会走进 map 分支渲染出空白区，看不出是「无商品」还是「没加载出来」
                         <div className="admin-empty-hint">该订单没有商品明细</div>
                     ) : (
                         <div className="flex flex-col gap-2">

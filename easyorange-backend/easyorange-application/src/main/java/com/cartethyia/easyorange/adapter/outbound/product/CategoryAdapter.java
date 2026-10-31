@@ -12,10 +12,8 @@ import org.springframework.stereotype.Component;
 /**
  * 公开类目适配器 — 同时实现 ai 模块的两个类目端口（MCP 工具面浏览 + 拍照识别清单）。
  * <p>
- * 两个端口此前各有一条实现：{@code CategoryTreePort} 走 {@link CategoryQueryHandler}（带缓存、
- * 经 read model），{@code CategoryCatalogPort} 却是一段裸 SQL 直接查 {@code eo_category}。
- * 同一张表两个事实来源，过滤规则（level / status）各写一遍 —— 迟早漂。
- * 现在统一走一条路径：类目怎么过滤只有 product 模块说了算。
+ * 两个类目端口共用 {@link CategoryQueryHandler} 一条路径（带缓存、经 read model）：同一张表若有
+ * 两个事实来源，过滤规则（level / status）就会各写一遍、迟早漂 —— 类目怎么过滤只有 product 模块说了算。
  * <p>
  * 「拍照识别只给一级类目」这个口径保留在 {@link #listAvailableCategoryNames} 里，
  * 因为它约束的是**模型**该选什么，不是数据该怎么读。

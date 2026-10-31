@@ -16,7 +16,7 @@ export interface UserDetailModalProps {
     loading?: boolean;
 }
 
-// 从 StatusBadge 的配置出口派生：标签与圆点色都不再手抄（此前与 userStatusConfig 各写一份）
+// 从 StatusBadge 的配置出口派生：标签与圆点色与 userStatusConfig 同源，不各抄一份
 const statusOptions = statusOptionsFor('user');
 
 /** 改成非正常态会影响该用户的登录能力，保存前要明确确认。 */

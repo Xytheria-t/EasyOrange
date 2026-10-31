@@ -17,7 +17,8 @@ import org.springframework.context.annotation.Bean;
  * 必须显式早于 {@link MybatisPlusInnerInterceptorAutoConfiguration} 装配：后者带
  * {@code @ConditionalOnMissingBean(MybatisPlusInterceptor.class)}，若顺序不定，容器一旦出现别的
  * {@code InnerInterceptor} Bean，它会先注册聚合器，与本类形成两个 {@code MybatisPlusInterceptor}，
- * 分页与乐观锁会在同一段 SQL 上各执行两次；聚合器退让后不再自动收集，新增内置拦截器请加在本类。
+ * 分页与乐观锁会在同一段 SQL 上各执行两次；聚合器由本类装配、Boot 侧退让后不会自动收集
+ * 其它 {@code InnerInterceptor}，新增内置拦截器请加在本类。
  */
 @AutoConfiguration(before = MybatisPlusInnerInterceptorAutoConfiguration.class)
 @EnableConfigurationProperties(MybatisPlusInterceptorProperties.class)

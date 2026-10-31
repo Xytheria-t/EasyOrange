@@ -46,7 +46,7 @@ public class AdminCategoryController {
      * 整棵分类树（仅启用中）—— 路径保留 {@code /tree} 以兼容既有前端调用方。
      * <p>
      * 节点结构与列表接口共用 {@code CategoryResponse}（children 字段非空），
-     * 不再单独维护一套 {@code CategoryTreeResponse}。
+     * 不为树形单独维护一套响应 DTO。
      */
     @GetMapping("/tree")
     @Operation(summary = "仅启用中的完整分类树；停用分类不出现在此接口")

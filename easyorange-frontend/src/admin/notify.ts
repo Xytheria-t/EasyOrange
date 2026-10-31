@@ -3,8 +3,8 @@ import { useUIStore } from '@/store';
 /**
  * 管理端操作反馈。
  *
- * 收敛前 5 个页面的 `mutateAsync` 都没有 catch：请求失败时按钮恢复原状、
- * 控制台报未处理的 Promise，界面上看不出发生了什么。
+ * 页面的 `mutateAsync` 不能裸奔没有 catch —— 失败时按钮恢复原状、
+ * 控制台报未处理的 Promise，界面上看不出发生了什么，必须经这里报错。
  */
 function messageOf(error: unknown): string | null {
     if (!error) {

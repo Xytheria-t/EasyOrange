@@ -49,9 +49,7 @@ export function useStompChat(): UseStompChatReturn {
                     // 走 normalize：后端 chatFrame 的 type 是数字码且没有 senderAvatar/readTime，
                     // 直接当 ChatMessage 断言会让实时消息与 REST 拉回的同一条渲染不一致
                     addMessage(conversationId, normalizeChatMessage(JSON.parse(message.body) as RawChatMessage));
-                } catch {
-                    // Failed to parse message
-                }
+                } catch {}
             });
 
             const typingSub = client.subscribe(`/topic/chat/${conversationId}/typing`, (message: IMessage) => {
@@ -59,9 +57,7 @@ export function useStompChat(): UseStompChatReturn {
                     const data: TypingPayload = JSON.parse(message.body);
                     setTyping(data.userId, true);
                     setTimeout(() => setTyping(data.userId, false), 3000);
-                } catch {
-                    // Failed to parse typing event
-                }
+                } catch {}
             });
 
             const recallSub = client.subscribe(`/topic/chat/${conversationId}/recall`, (message: IMessage) => {
@@ -72,9 +68,7 @@ export function useStompChat(): UseStompChatReturn {
                         content: '[消息已撤回]',
                         recalledAt: data.recalledAt,
                     });
-                } catch {
-                    // Failed to parse recall event
-                }
+                } catch {}
             });
 
             subscriptionsRef.current.set(conversationId, () => {
@@ -114,14 +108,12 @@ export function useStompChat(): UseStompChatReturn {
                         doSubscribe(c, id);
                     });
                 }
-                // 发送失败回执（限流/校验/技术异常）：此前只回帧无人订阅，用户点发送毫无反馈
+                // 发送失败回执（限流/校验/技术异常）：不订这个帧，用户点发送毫无反馈
                 client.subscribe('/user/queue/error', (message: IMessage) => {
                     try {
                         const data: { type: string; message: string } = JSON.parse(message.body);
                         addToast({ type: 'error', message: data.message });
-                    } catch {
-                        // Failed to parse error frame
-                    }
+                    } catch {}
                 });
             },
             onDisconnect: () => {
@@ -130,9 +122,7 @@ export function useStompChat(): UseStompChatReturn {
             onWebSocketClose: () => {
                 setConnectionStatus(disposedRef.current ? 'disconnected' : 'reconnecting');
             },
-            onWebSocketError: (_event: Event) => {
-                // WebSocket error occurred
-            },
+            onWebSocketError: (_event: Event) => {},
             beforeConnect: () => {
                 const delay = RECONNECT_DELAYS[Math.min(reconnectAttemptRef.current, RECONNECT_DELAYS.length - 1)];
                 client.reconnectDelay = delay;

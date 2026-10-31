@@ -44,8 +44,8 @@
         <jackson-annotations.version>2.22</jackson-annotations.version>
         <!-- Jackson 2.x 传递依赖固定到 2.22.1（含 CVE-2026-54515 修复，2.21.4 受影响） -->
         <jackson2.version>2.22.1</jackson2.version>
-        <!-- 覆盖 Spring Boot 4.0.8 托管的 tomcat 11.0.24 → 11.0.26：追 CVE-2026-65637（影响 11.0.20–11.0.25）。
-             netty 原为追 CVE 补丁而覆盖，Boot 4.0.8 已托管到同版本 4.2.17.Final，按该注释的约定移除 -->
+        <!-- 覆盖 Spring Boot 4.0.8 托管的 tomcat 11.0.24 → 11.0.26：追 CVE-2026-65637（影响 11.0.20–11.0.25）；
+             Boot 托管版本追平后即删除覆盖 -->
         <tomcat.version>11.0.26</tomcat.version>
         <!-- 覆盖 Boot 托管的 httpclient5 5.5.2 → 5.6.4：追 CVE-2026-71290（TLS 主机名校验在 async
              client 上失效，影响 [5.4,5.6.4)）。httpcore5 同步到 5.6.4 声明的 5.4.3，否则会按 Boot

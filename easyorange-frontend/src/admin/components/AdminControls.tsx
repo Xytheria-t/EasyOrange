@@ -5,8 +5,8 @@ import { cn } from '@/lib/utils';
 import { AdminSelect } from './AdminSelect';
 
 /**
- * 工具栏控件 —— 收敛此前 4 个页面逐字复制的搜索框与筛选下拉。
- * 关键修正：筛选项不再是「悬空 span + 无名控件」，统一由 `<label htmlFor>` 关联。
+ * 工具栏控件 —— 各列表页共用的搜索框与筛选下拉。
+ * 筛选项统一由 `<label htmlFor>` 关联出可访问名，不能是「悬空 span + 无名控件」。
  * 容器（工具栏本身）由 `AdminListCard` 提供，这里只出控件。
  */
 

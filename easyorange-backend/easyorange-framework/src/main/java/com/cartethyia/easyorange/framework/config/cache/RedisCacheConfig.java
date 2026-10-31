@@ -28,7 +28,7 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
  * {@link ImageProcessCacheConfig}。
  * <p>
  * 单层 Redis + 统一短 TTL（{@code easyorange.cache.default-ttl}）：一致性靠写路径显式 evict + TTL 兜底，
- * 不再需要 L1/L2 配平与跨节点广播；写入路径包 {@link JitterTtlRedisCacheWriter} 给 TTL 加随机抖动防雪崩；
+ * 免去 L1/L2 配平与跨节点广播；写入路径包 {@link JitterTtlRedisCacheWriter} 给 TTL 加随机抖动防雪崩；
  * 读路径用 SDR 的 **locking writer** 承载 {@code @Cacheable(sync = true)} 的单飞（防击穿）——
  * 单飞不是注解自己做的，是 writer 做的，换成 non-locking 就是静默失效（见 {@link JitterTtlRedisCacheWriter#get}）。
  * <p>

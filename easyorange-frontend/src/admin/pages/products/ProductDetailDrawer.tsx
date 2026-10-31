@@ -47,9 +47,9 @@ const REJECT_TAGS = ['信息不完整', '图片模糊', '疑似虚假信息', '�
  * 抽屉壳：只负责「开 / 关」。
  *
  * 面板整体挂在壳里面，抽屉一开就挂载、关上就卸载——查询因此每次打开都会重新发请求，
- * 本地草稿（选中的图片、审核维度、意见）也随之重置。此前这两件事要靠一个 effect 手动
- * 同步：本地 state 复位 + refetch()，而 refetch 会和 queryKey 变化触发的请求打架。
- * 新鲜度改由查询层声明（见 useAdminProductDetail 的 refetchOnMount）。
+ * 本地草稿（选中的图片、审核维度、意见）也随之重置。新鲜度由查询层声明
+ * （见 useAdminProductDetail 的 refetchOnMount）；不要用 effect 手动 state 复位 + refetch()，
+ * refetch 会和 queryKey 变化触发的请求打架。
  */
 export function ProductDetailDrawer({ open, productId, onClose, onSuccess }: ProductDetailDrawerProps) {
     if (!open || !productId) {
@@ -229,7 +229,7 @@ function ProductAuditPanel({
                                     variant="ghost"
                                     className="admin-media-frame"
                                     style={{ cursor: product.images[selectedImage] ? 'pointer' : 'default' }}
-                                    // 缩略图/主图此前都没有动作名，读屏只会念出商品名
+                                    // 缩略图/主图必须有动作名，否则读屏只会念出商品名
                                     aria-label={
                                         product.images[selectedImage]
                                             ? `放大预览第 ${selectedImage + 1} 张图片`
@@ -360,8 +360,8 @@ function ProductAuditPanel({
                                     </div>
                                 )}
 
-                                {/* 审核记录时间线：加载中 / 失败 / 无记录三态分开，
-                                    此前只判 data && length>0，加载中和失败都显示成「没有记录」 */}
+                                {/* 审核记录时间线：加载中 / 失败 / 无记录三态要分开判 —— 只判
+                                    data && length>0 会把加载中和失败都显示成「没有记录」 */}
                                 <div className="admin-note-panel">
                                     <h4 className="admin-note-title">
                                         <ScrollText size={14} aria-hidden="true" />
@@ -564,7 +564,7 @@ function ProductAuditPanel({
                 )}
             </SheetContent>
 
-            {/* 通过审核 = 直接上架，此前没有任何确认，驳回反而有确认，危险度与确认强度倒挂 */}
+            {/* 通过审核 = 直接上架，必须有确认 —— 驳回有确认而通过没有，危险度与确认强度倒挂 */}
             <ConfirmModal
                 isOpen={showApproveModal}
                 title="确认通过审核"

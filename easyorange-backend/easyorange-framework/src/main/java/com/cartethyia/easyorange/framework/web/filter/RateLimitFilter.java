@@ -37,7 +37,7 @@ import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
- * 限流 + 防重提交过滤器 — 配置驱动，替代原 {@code RateLimiterAspect} / {@code RepeatSubmitAspect}。
+ * 限流 + 防重提交过滤器 — 配置驱动。
  * <p>
  * 限流按规则策略落本地内存或 Redis；防重用 Redis SETNX，key 含请求体 hash。
  * Redis 不可用时放行（fail-open）；拒绝响应只覆盖本过滤器抛出的 {@link BusinessException}，下游异常原样上抛不改写错误码。
@@ -134,7 +134,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     // ── 限流 ──
 
     /**
-     * 两种策略只差「计数器在哪、key 有没有 Redis 前缀」，超限动作完全一致，故收敛为一个方法。
+     * 两种策略只差「计数器在哪、key 有没有 Redis 前缀」，超限动作完全一致，故统一成一个方法。
      * 本地策略不包try：进程内计数器不会因基础设施故障而抛。
      */
     private void checkRateLimit(HttpServletRequest request, String method, Rule rule) {
@@ -144,7 +144,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         boolean local = rule.strategy() == Strategy.LOCAL;
         String key = (local ? "" : "eo:rate:") + RequestUtil.getClientIp(request) + ":" + method + ":"
                 + request.getRequestURI();
-        // 日志 action 名小写，与既有检索口径保持一致（枚举名是 LOCAL/REDIS）
+        // 日志 action 名小写，与既有日志的检索习惯保持一致（枚举名是 LOCAL/REDIS）
         String action = local ? "local_rate_limit" : "redis_rate_limit";
 
         if (local) {

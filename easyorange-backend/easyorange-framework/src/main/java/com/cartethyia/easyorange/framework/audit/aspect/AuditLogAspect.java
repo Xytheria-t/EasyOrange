@@ -77,15 +77,14 @@ public class AuditLogAspect {
     /** 截断后缀，占列宽的一部分 */
     private static final String TRUNCATE_SUFFIX = "...(已截断)";
 
-    /** 操作状态：正常（对齐 {@link AuditLog#getStatus()} 注释） */
+    /** 与 {@link AuditLog#getStatus()} 的列语义一致：0 正常 / 1 异常 */
     private static final int STATUS_SUCCESS = 0;
-    /** 操作状态：异常 */
+
     private static final int STATUS_FAILURE = 1;
-    /** 操作类别：管理员（1=管理员, 2=普通用户, 0=未登录，见 {@link AuditLog#getOperatorType()}） */
+    /** 与 {@link AuditLog#getOperatorType()} 的列语义一致：1 管理员 / 2 普通用户 / 0 未登录 */
     private static final int OPERATOR_ADMIN = 1;
-    /** 操作类别：普通用户 */
+
     private static final int OPERATOR_USER = 2;
-    /** 操作类别：未登录 */
     private static final int OPERATOR_ANONYMOUS = 0;
 
     // ── 切点 ──

@@ -32,7 +32,7 @@ public record SlowSqlProperties(
         @DefaultValue("true") boolean metricsEnabled) {
 
     /**
-     * 慢 SQL 日志级别 — 非法取值在绑定期即失败，不再静默退化成 warn。
+     * 慢 SQL 日志级别 — 非法取值在绑定期即失败，不静默退化成 warn。
      */
     public enum LogLevel {
         TRACE,
