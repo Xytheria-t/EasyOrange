@@ -79,44 +79,44 @@ public class ProductEventConsumer {
         if (notificationPort != null)
             tryRun(() ->
                     notificationPort.notifyProductCreated(productId, e.data().userId()));
-        if (searchIndexPort != null) tryRun(() -> searchIndexPort.indexProduct(productId));
+        tryPort(searchIndexPort, p -> p.indexProduct(productId));
     }
 
     private void handleUpdated(ProductUpdatedEvent e) {
-        if (searchIndexPort != null) tryRun(() -> searchIndexPort.updateProductIndex(e.productId()));
+        tryPort(searchIndexPort, p -> p.updateProductIndex(e.productId()));
     }
 
     private void handleDeleted(ProductDeletedEvent e) {
         productCachePort.evictProductCache(e.productId());
-        if (searchIndexPort != null) tryRun(() -> searchIndexPort.removeProductIndex(e.productId()));
+        tryPort(searchIndexPort, p -> p.removeProductIndex(e.productId()));
     }
 
     private void handleMarkedSold(ProductMarkedSoldEvent e) {
         var productId = e.productId();
         productCachePort.evictProductCache(productId);
-        if (notificationPort != null) tryRun(() -> notificationPort.notifyProductMarkedSold(productId, e.sellerId()));
-        if (searchIndexPort != null) tryRun(() -> searchIndexPort.updateProductIndex(productId));
+        tryPort(notificationPort, p -> p.notifyProductMarkedSold(productId, e.sellerId()));
+        tryPort(searchIndexPort, p -> p.updateProductIndex(productId));
     }
 
     private void handleStockRestored(StockRestoredEvent e) {
         productCachePort.evictProductCache(e.productId());
-        if (searchIndexPort != null) tryRun(() -> searchIndexPort.updateProductIndex(e.productId()));
+        tryPort(searchIndexPort, p -> p.updateProductIndex(e.productId()));
     }
 
     private void handlePutOnline(ProductPutOnlineEvent e) {
         productCachePort.evictProductCache(e.productId());
-        if (searchIndexPort != null) tryRun(() -> searchIndexPort.indexProduct(e.productId()));
+        tryPort(searchIndexPort, p -> p.indexProduct(e.productId()));
     }
 
     /** 审核结果（通过→ONLINE / 驳回→REJECTED）决定搜索可见性，需同步 ES 索引状态，否则商品在搜索结果中缺失或残留。 */
     private void handleAudited(ProductAuditedEvent e) {
         productCachePort.evictProductCache(e.productId());
-        if (searchIndexPort != null) tryRun(() -> searchIndexPort.updateProductIndex(e.productId()));
+        tryPort(searchIndexPort, p -> p.updateProductIndex(e.productId()));
     }
 
     private void handleTakeOffline(ProductTakeOfflineEvent e) {
         productCachePort.evictProductCache(e.productId());
-        if (searchIndexPort != null) tryRun(() -> searchIndexPort.removeProductIndex(e.productId()));
+        tryPort(searchIndexPort, p -> p.removeProductIndex(e.productId()));
     }
 
     private void checkLowStock(String productId) {
@@ -135,6 +135,11 @@ public class ProductEventConsumer {
         } catch (Exception e) {
             log.error("event=checkLowStockFailed productId={}", productId, e);
         }
+    }
+
+    /** 可选端口的统一调用形状：未装配（optional 依赖缺省）跳过，调用异常吞掉记日志不阻断其余副作用。 */
+    private <P> void tryPort(P port, java.util.function.Consumer<P> action) {
+        if (port != null) tryRun(() -> action.accept(port));
     }
 
     private static void tryRun(Runnable action) {

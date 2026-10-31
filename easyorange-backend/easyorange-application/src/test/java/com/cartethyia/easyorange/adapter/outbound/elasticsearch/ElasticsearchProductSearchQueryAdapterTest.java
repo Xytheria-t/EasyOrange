@@ -60,8 +60,7 @@ class ElasticsearchProductSearchQueryAdapterTest {
         when(elasticsearchOperations.search(any(NativeQuery.class), eq(ProductDocument.class)))
                 .thenReturn(searchHits);
 
-        ProductSearchQuery query =
-                new ProductSearchQuery("test", null, null, null, null, null, null, 1, 20, null, false);
+        ProductSearchQuery query = new ProductSearchQuery("test", null, null, null, null, null, null, 1, 20, null);
         SearchResult result = adapter.search(query);
 
         assertThat(result.total()).isZero();
@@ -106,8 +105,7 @@ class ElasticsearchProductSearchQueryAdapterTest {
         when(elasticsearchOperations.search(any(NativeQuery.class), eq(ProductDocument.class)))
                 .thenReturn(searchHits);
 
-        ProductSearchQuery query =
-                new ProductSearchQuery("test", null, null, null, null, null, null, 1, 20, null, false);
+        ProductSearchQuery query = new ProductSearchQuery("test", null, null, null, null, null, null, 1, 20, null);
         SearchResult result = adapter.search(query);
 
         assertThat(result.total()).isEqualTo(1);
@@ -145,8 +143,7 @@ class ElasticsearchProductSearchQueryAdapterTest {
         when(elasticsearchOperations.search(queryCaptor.capture(), eq(ProductDocument.class)))
                 .thenReturn(searchHits);
 
-        ProductSearchQuery query =
-                new ProductSearchQuery("手机", "300", null, null, null, null, null, 1, 20, null, false);
+        ProductSearchQuery query = new ProductSearchQuery("手机", "300", null, null, null, null, null, 1, 20, null);
         adapter.search(query);
 
         NativeQuery capturedQuery = queryCaptor.getValue();
@@ -167,7 +164,7 @@ class ElasticsearchProductSearchQueryAdapterTest {
         when(elasticsearchOperations.search(queryCaptor.capture(), eq(ProductDocument.class)))
                 .thenReturn(searchHits);
 
-        ProductSearchQuery query = new ProductSearchQuery(null, null, null, null, null, null, null, 1, 20, null, false);
+        ProductSearchQuery query = new ProductSearchQuery(null, null, null, null, null, null, null, 1, 20, null);
         adapter.search(query);
 
         NativeQuery capturedQuery = queryCaptor.getValue();
@@ -198,8 +195,7 @@ class ElasticsearchProductSearchQueryAdapterTest {
                 null,
                 1,
                 20,
-                null,
-                false);
+                null);
         adapter.search(query);
 
         NativeQuery capturedQuery = queryCaptor.getValue();
@@ -220,8 +216,7 @@ class ElasticsearchProductSearchQueryAdapterTest {
         when(elasticsearchOperations.search(queryCaptor.capture(), eq(ProductDocument.class)))
                 .thenReturn(searchHits);
 
-        ProductSearchQuery query =
-                new ProductSearchQuery(null, null, null, null, null, null, "price_asc", 1, 20, null, false);
+        ProductSearchQuery query = new ProductSearchQuery(null, null, null, null, null, null, "price_asc", 1, 20, null);
         adapter.search(query);
 
         NativeQuery capturedQuery = queryCaptor.getValue();
@@ -452,7 +447,7 @@ class ElasticsearchProductSearchQueryAdapterTest {
     }
 
     private static ProductSearchQuery twoLegQuery(String sort) {
-        return new ProductSearchQuery("手机", null, "ONLINE", null, null, null, sort, 1, 20, List.of(0.1f, 0.2f), true);
+        return new ProductSearchQuery("手机", null, "ONLINE", null, null, null, sort, 1, 20, List.of(0.1f, 0.2f));
     }
 
     private static ProductDocument doc(String id, String name) {

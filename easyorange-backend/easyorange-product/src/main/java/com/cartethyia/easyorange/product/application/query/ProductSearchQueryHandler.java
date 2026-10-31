@@ -47,10 +47,9 @@ public class ProductSearchQueryHandler {
                     criteria.maxPrice(),
                     criteria.conditionLevel(),
                     criteria.sort(),
-                    criteria.effectivePageNum(),
-                    criteria.effectivePageSize(),
-                    embedding,
-                    !embedding.isEmpty());
+                    criteria.pageNum(),
+                    criteria.pageSize(),
+                    embedding);
             // ES 集群不可达也降级到 MySQL：公开浏览端点是匿名可访问的主链路，一次索引故障不该让它整体 500。
             // 降级后 facets 只能为空（分类 / 成色 / 价格分桶都是 ES 侧聚合，MySQL 侧没有等价口径），
             // 也不在适配器层兜底 —— 那里返回空结果集与「真的没搜到」在响应上无法区分，等于把故障伪装成正常响应

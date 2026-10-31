@@ -75,7 +75,7 @@ class ElasticsearchProductSearchIT {
 
             // keyword 命中 + newest 排序（createTime 为 epoch_millis，数字排序不涉时区）
             var keywordHit = queryAdapter.search(
-                    new ProductSearchQuery(MARKER, null, null, null, null, null, "newest", 1, 20, null, false));
+                    new ProductSearchQuery(MARKER, null, null, null, null, null, "newest", 1, 20, null));
             assertThat(keywordHit.total()).isEqualTo(2);
             assertThat(keywordHit.records()).extracting(ProductReadModel::id).containsExactly(DOC_ID_2, DOC_ID_1);
 
@@ -83,26 +83,16 @@ class ElasticsearchProductSearchIT {
             var onlineOnly = search(keyword(MARKER, null));
             assertThat(onlineOnly.records()).hasSize(2);
             var offlineOnly =
-                    search(new ProductSearchQuery(MARKER, null, "OFFLINE", null, null, null, null, 1, 20, null, false));
+                    search(new ProductSearchQuery(MARKER, null, "OFFLINE", null, null, null, null, 1, 20, null));
             assertThat(offlineOnly.records()).isEmpty();
 
             // 价格范围过滤
             var inRange = search(new ProductSearchQuery(
-                    MARKER,
-                    null,
-                    null,
-                    BigDecimal.valueOf(6000),
-                    BigDecimal.valueOf(8000),
-                    null,
-                    null,
-                    1,
-                    20,
-                    null,
-                    false));
+                    MARKER, null, null, BigDecimal.valueOf(6000), BigDecimal.valueOf(8000), null, null, 1, 20, null));
             assertThat(inRange.records()).extracting(ProductReadModel::id).containsExactly(DOC_ID_2);
 
             // facet：category 聚合应能读出桶
-            var all = search(new ProductSearchQuery(null, null, null, null, null, null, null, 1, 20, null, false));
+            var all = search(new ProductSearchQuery(null, null, null, null, null, null, null, 1, 20, null));
             assertThat(all.categoryFacets()).as("品类 facet 应从 ES terms 聚合读出").isNotEmpty();
 
             // 日期读回：createTime 非空（epoch_millis 序列化 + 反序列化通路成立）
@@ -128,7 +118,7 @@ class ElasticsearchProductSearchIT {
     }
 
     private ProductSearchQuery keyword(String keyword, String sort) {
-        return new ProductSearchQuery(keyword, null, null, null, null, null, sort, 1, 20, null, false);
+        return new ProductSearchQuery(keyword, null, null, null, null, null, sort, 1, 20, null);
     }
 
     private void save(

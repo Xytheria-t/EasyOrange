@@ -98,10 +98,8 @@ public class ElasticsearchProductSearchQueryAdapter implements ProductSearchQuer
     }
 
     private static boolean useTwoLegRecall(ProductSearchQuery query) {
-        return query.useSemanticSearch()
-                && query.queryEmbedding() != null
-                && !query.queryEmbedding().isEmpty()
-                && ProductSearchQueryPort.isRelevanceSort(query.sort());
+        // 语义路有向量即启用（queryEmbedding 空列表 = 未向量化，归一化在 record 紧凑构造器）
+        return !query.queryEmbedding().isEmpty() && ProductSearchQueryPort.isRelevanceSort(query.sort());
     }
 
     /** 单路 BM25：分页与排序完全交给 ES 侧承担。 */

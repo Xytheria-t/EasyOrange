@@ -28,6 +28,10 @@ public interface ProductSearchQueryPort {
             String sort,
             int pageNum,
             int pageSize,
-            List<Float> queryEmbedding,
-            boolean useSemanticSearch) {}
+            List<Float> queryEmbedding) {
+
+        public ProductSearchQuery {
+            queryEmbedding = queryEmbedding == null ? List.of() : queryEmbedding;
+        }
+    }
 }

@@ -57,7 +57,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
     @Override
     @Transactional(readOnly = true)
     public PageResult<ProductReadModel> searchProducts(ProductSearchCriteria criteria) {
-        var page = new Page<ProductDO>(criteria.effectivePageNum(), criteria.effectivePageSize());
+        var page = new Page<ProductDO>(criteria.pageNum(), criteria.pageSize());
 
         String keyword = criteria.keyword();
         String categoryId = criteria.categoryId();
@@ -85,7 +85,7 @@ public class ProductQueryRepositoryImpl implements ProductQueryRepository {
             // 继续往下走会拼出 `category_id IN ()` —— MySQL 拒绝空 IN 列表，整条请求变 500
             var categoryIds = resolveCategoryIdsWithChildren(categoryId);
             if (categoryIds.isEmpty()) {
-                return PageResult.of(List.of(), 0L, criteria.effectivePageNum(), criteria.effectivePageSize());
+                return PageResult.of(List.of(), 0L, criteria.pageNum(), criteria.pageSize());
             }
             wrapper.in(ProductDO::getCategoryId, categoryIds);
         }

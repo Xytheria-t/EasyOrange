@@ -22,14 +22,6 @@ public record ProductSearchCriteria(
         if (pageSize == null || pageSize < 1) pageSize = 20;
     }
 
-    public int effectivePageNum() {
-        return pageNum;
-    }
-
-    public int effectivePageSize() {
-        return pageSize;
-    }
-
     public static ProductSearchCriteria byCategory(String categoryId, int pageNum, int pageSize) {
         return new ProductSearchCriteria(null, categoryId, null, null, null, null, null, null, pageNum, pageSize);
     }

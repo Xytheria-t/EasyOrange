@@ -53,7 +53,7 @@ public class ProductCommandHandler {
                 ProductTitle.of(command.name()),
                 Money.of(command.price()),
                 mapIfPresent(command.originalPrice(), Money::of),
-                StockQuantity.of(command.stock() != null ? command.stock() : 1),
+                mapIfPresent(command.stock(), StockQuantity::of),
                 parseConditionLevel(command.conditionLevel()),
                 TradeLocation.of(command.location()),
                 ContactMethod.of(command.contactMethod()),

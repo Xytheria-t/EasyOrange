@@ -212,7 +212,6 @@ class ProductSearchQueryHandlerTest {
         var criteria = new ProductSearchCriteria("手机", null, null, null, null, null, null, null, 1, 20);
         when(searchQueryPort.search(any())).thenAnswer(inv -> {
             var query = inv.getArgument(0, ProductSearchQueryPort.ProductSearchQuery.class);
-            assertThat(query.useSemanticSearch()).isTrue();
             assertThat(query.queryEmbedding()).containsExactly(0.1f, 0.2f);
             return new SearchResult(List.of(testProduct), 1L, 1, 20, List.of(), List.of(), List.of());
         });
@@ -230,7 +229,6 @@ class ProductSearchQueryHandlerTest {
         var criteria = new ProductSearchCriteria("手机", null, null, null, null, null, null, null, 1, 20);
         when(searchQueryPort.search(any())).thenAnswer(inv -> {
             var query = inv.getArgument(0, ProductSearchQueryPort.ProductSearchQuery.class);
-            assertThat(query.useSemanticSearch()).isFalse();
             assertThat(query.queryEmbedding()).isEmpty();
             return new SearchResult(List.of(testProduct), 1L, 1, 20, List.of(), List.of(), List.of());
         });
@@ -247,7 +245,6 @@ class ProductSearchQueryHandlerTest {
         var criteria = new ProductSearchCriteria("手机", null, null, null, null, null, "price_asc", null, 1, 20);
         when(searchQueryPort.search(any())).thenAnswer(inv -> {
             var query = inv.getArgument(0, ProductSearchQueryPort.ProductSearchQuery.class);
-            assertThat(query.useSemanticSearch()).isFalse();
             assertThat(query.queryEmbedding()).isEmpty();
             return new SearchResult(List.of(testProduct), 1L, 1, 20, List.of(), List.of(), List.of());
         });
@@ -277,7 +274,6 @@ class ProductSearchQueryHandlerTest {
         var criteria = new ProductSearchCriteria("手机", null, null, null, null, null, null, null, 1, 20);
         when(searchQueryPort.search(any())).thenAnswer(inv -> {
             var query = inv.getArgument(0, ProductSearchQueryPort.ProductSearchQuery.class);
-            assertThat(query.useSemanticSearch()).isFalse();
             return new SearchResult(List.of(testProduct), 1L, 1, 20, List.of(), List.of(), List.of());
         });
 

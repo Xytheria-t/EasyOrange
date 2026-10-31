@@ -73,13 +73,13 @@ public class ProductQueryHandler {
     @Transactional(readOnly = true)
     public PageResult<ProductVO> listProducts(ProductSearchCriteria criteria) {
         var page = productQueryRepository.searchProducts(criteria);
-        return PageResult.of(enrichPage(page), page.total(), criteria.effectivePageNum(), criteria.effectivePageSize());
+        return PageResult.of(enrichRecords(page.records()), page.total(), criteria.pageNum(), criteria.pageSize());
     }
 
     @Transactional(readOnly = true)
     public PageResult<ProductVO> getMyProducts(String sellerId, String status, Integer pageNum, Integer pageSize) {
         var page = productQueryRepository.findProductsBySellerId(sellerId, status, pageNum, pageSize);
-        return PageResult.of(enrichPage(page), page.total(), pageNum, pageSize);
+        return PageResult.of(enrichRecords(page.records()), page.total(), pageNum, pageSize);
     }
 
     // ── Shared data fetch (leaf helpers) ──
@@ -103,10 +103,6 @@ public class ProductQueryHandler {
         return records.stream()
                 .map(m -> readModelAssembler.toProductVO(m, imagesByProduct, sellerMap))
                 .toList();
-    }
-
-    private List<ProductVO> enrichPage(PageResult<ProductReadModel> page) {
-        return enrichRecords(page.records());
     }
 
     // ── Aggregate assembly path ──
