@@ -12,14 +12,13 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * AI 模块全部可调项的绑定点（前缀 {@code easyorange.ai}），取值语义就近写在各槽位 record 上。
+ * AI 模块全部可调项的绑定点（前缀 {@code easyorange.ai}），取值语义就近写在各字段组 record 上。
  * <p>
  * 默认值三层：application.yaml 是唯一主源；{@code @DefaultValue} 兜「部分键缺失」，紧凑构造器兜
- * 「整段缺失」——空属性源不会实例化嵌套 record（实测绑成 null），不补则裸绑测试直接拿到空值。
- * 同一数值因此在 yaml 与代码里各存一份，失同步不报错（症状是「单测全绿、起服行为不同」）；
- * 高代价字段（dimensions ↔ 两份 ES 映射）另有一致性测试哨兵，不靠注释自觉。
+ * 「整段缺失」——空属性源不会实例化嵌套 record（实测绑成 null）。同一数值因此在 yaml 与代码里各存一份，
+ * 失同步不报错（症状是「单测全绿、起服行为不同」）；高代价字段（dimensions ↔ 两份 ES 映射）另有一致性测试哨兵。
  * <p>
- * 嵌套约束经 {@code @Valid} 级联、只挂给带约束的槽位；{@code @Validated} 让非法值在绑定期即失败。
+ * 嵌套约束经 {@code @Valid} 级联、只挂给带约束的字段；{@code @Validated} 让非法值在绑定期即失败。
  */
 @Validated
 @ConfigurationProperties(prefix = "easyorange.ai")
@@ -84,8 +83,8 @@ public record AiProperties(
         if (resilience == null) {
             resilience = new Resilience(true, 5, 30, 1);
         }
-        // 锁等待最多吃掉一半流预算：等待与执行串行，两者之和必须落进同一个预算。等满一条 62s 的富轨迹再加
-        // 自身执行必然超时，所以等待上限只覆盖普通轮次的排队（22~28s），超时按业务提示返回。
+        // 锁等待最多吃掉一半流预算：等待与执行串行，两者之和必须落进同一个预算。等满一条 62s 的完整
+        // 多步轨迹再加自身执行必然超时，所以等待上限只覆盖普通轮次的排队（22~28s），超时按业务提示返回。
         if (chat.sessionLockWaitSeconds() * 2000L > stream.timeoutMs()) {
             throw new IllegalArgumentException("easyorange.ai.stream.timeout-ms(" + stream.timeoutMs()
                     + ") 必须不小于两倍的 chat.session-lock-wait-seconds(" + chat.sessionLockWaitSeconds() + "s)");
@@ -102,21 +101,21 @@ public record AiProperties(
     }
 
     /**
-     * 文本生成模型配置 — 供应商无关，槽位按职责命名而非按厂商：厂商只作为 base-url / model 两个值存在，
+     * 文本生成模型配置 — 供应商无关，字段按职责命名而非按厂商：厂商只作为 base-url / model 两个值存在，
      * 写进键名会让「键名是 deepseek、实际跑百炼」在排查时无法一眼看出（兜底值仍是 DeepSeek 官方端点，
-     * 不带任何环境变量可直接跑通）。本槽不另设 {@code @DefaultValue}（测试不按单键覆盖它），
+     * 不带任何环境变量可直接跑通）。本组不另设 {@code @DefaultValue}（测试不按单键覆盖它），
      * 端点 / 模型 / 超时在代码里只有构造器兜底这一处。
      *
-     * @param routerModel 工具决策专用模型，留空与 {@code model} 同模型；分槽理由见 {@link ModelConfig#decisionChatModel}
+     * @param routerModel 工具决策专用模型，留空与 {@code model} 同模型；单独分出来的理由见 {@link ModelConfig#decisionChatModel}
      */
     public record Text(String apiKey, String baseUrl, String model, String routerModel, int timeout) {}
 
-    /** 视觉理解模型配置 — 同 {@link Text}，槽位命名只表职责。 */
+    /** 视觉理解模型配置 — 同 {@link Text}，字段命名只表职责。 */
     public record Vision(String apiKey, String baseUrl, String model, int timeout) {}
 
     /**
-     * 评审模型配置（LLM-as-Judge）— 生成默认 DeepSeek、评审默认百炼 qwen；apiKey 缺省借视觉槽的
-     * DashScope key（yaml 占位符兜底），要独立计费时另设。分家族理由见 {@link ModelConfig#judgeChatModel}。
+     * 评审模型配置（LLM-as-Judge）— 生成默认 DeepSeek、评审默认百炼 qwen；apiKey 缺省借视觉配置的
+     * DashScope key（yaml 占位符兜底），要独立计费时另设。分开厂商的理由见 {@link ModelConfig#judgeChatModel}。
      */
     public record Judge(String apiKey, String baseUrl, String model, int timeout) {}
 
@@ -159,7 +158,7 @@ public record AiProperties(
 
         /**
          * 单场景上限 —— 0 的语义是「关」不是「耗尽」：{@code dailyTokenLimit <= 0} 表示不限日，
-         * {@code maxTokensPerCall = 0} 表示不设供应商侧 max_tokens；判定式单点在
+         * {@code maxTokensPerCall = 0} 表示不设供应商侧 max_tokens；判定逻辑单点在
          * {@link com.cartethyia.easyorange.ai.domain.model.TokenBudgetPolicy#exhausted}。
          *
          * @param dailyTokenLimitPerUser 单用户日限（0 = 不限额）；与全局日限同时判，防单个用户吃穿场景预算
@@ -175,7 +174,7 @@ public record AiProperties(
      * {@link com.cartethyia.easyorange.ai.application.support.ModelRouter}），值为 Spring bean 名；未配置的角色回退
      * {@code defaultModel}，换模型只改配置代码零改动，judge 指向独立评审模型即可消除自评偏差。
      *
-     * @param fallbackModel 主模型熔断 / 持续失败时的备用 bean 名（留空 = 不启用主备切换）；只对生成链路生效，
+     * @param fallbackModel 主模型熔断 / 持续失败时的备用 bean 名（留空 = 不启用主备切换）；只对生成流程生效，
      *     Judge 与决策不换模型，避免「评审员/路由器被悄悄替换」
      */
     public record Routing(
@@ -206,17 +205,17 @@ public record AiProperties(
             @DefaultValue("24") int ttlHours) {}
 
     /**
-     * 多步工具循环的公共上限 — 循环机制与三口径降级都在 {@link
-     * com.cartethyia.easyorange.ai.application.toolcall.ToolLoopKernel}，上限随之共用；两条链路的差异只在
-     * {@code Spec} 注入，不按链路再分叉（发布典型 4 步、买家 4~5 步，7 覆盖两者，多出的余量只在模型不收敛时消耗）。
+     * 多步工具循环的公共上限 — 循环机制与三类降级都在 {@link
+     * com.cartethyia.easyorange.ai.application.toolcall.ToolLoopKernel}，上限随之共用；两条流程的差异只在
+     * {@code Spec} 注入，不按流程再分叉（发布典型 4 步、买家 4~5 步，7 覆盖两者，余量只在模型迟迟不结束时消耗）。
      * <p>
-     * 7 是临时标定值：典型轨迹 4~5 轮（含 finish），校准规则 = {@code ceil(p99(轮数)) + 2}（一轮 finish、一轮换词），
-     * 样本 ≥ 200 且 {@code step_limit} 占比 &lt; 5% 视为达标。这个数还被另外两个上限默默引用——实测 7 轮富轨迹
-     * 62s（单轮约 9s），{@code @Max(10)} ≈ 89s 已接近流预算扣掉锁等待后的执行窗口；改上限必须重算
-     * {@code stream.timeout-ms} 与 {@code chat.session-lock-wait-seconds}。
+     * 7 是临时标定值：典型轨迹 4~5 轮（含 finish），校准规则 = {@code ceil(p99(轮数)) + 2}（一轮 finish、
+     * 一轮换词），样本 ≥ 200 且 {@code step_limit} 占比 &lt; 5% 视为达标。这个数还被另外两个上限默默引用——
+     * 实测 7 轮完整轨迹 62s（单轮约 9s），{@code @Max(10)} ≈ 89s 已接近流预算扣掉锁等待后的执行窗口；
+     * 改上限必须重算 {@code stream.timeout-ms} 与 {@code chat.session-lock-wait-seconds}。
      *
      * @param maxRounds 单次循环上限（含 finish 轮）：典型轨迹 search → 计算/详情 → remember
-     *     → finish 需 4~5 步，取 7 留一轮换词 / 多意图追问的余量——上限过紧会逼富轨迹中途强制收敛
+     *     → finish 需 4~5 步，取 7 留一轮换词 / 多意图追问的余量——上限过紧会把本可继续的轨迹中途掐断
      */
     public record ToolLoop(
             @Min(1) @Max(10) @DefaultValue("7") int maxRounds) {}
@@ -224,12 +223,12 @@ public record AiProperties(
     /**
      * 多轮对话记忆配置 — Redis 会话窗口（短期记忆）+ 历史注入预算 + 同会话串行锁。
      *
-     * @param maxHistoryTokens 历史注入 prompt 的 token 预算（估算口径见
+     * @param maxHistoryTokens 历史注入 prompt 的 token 预算（估算方式见
      *     {@link com.cartethyia.easyorange.ai.domain.model.TokenEstimator}），轮数窗口之上的第二道裁剪；&lt;=0
      *     关闭。超限只裁历史、不影响生成（生成侧由 maxTokensPerCall 兜底）
      * @param sessionLockWaitSeconds 同会话串行锁的获取等待上限（秒）：同会话 load→loop→save 非原子，
-     *     并发请求会互相串写历史；上限只覆盖普通轮次的排队（22~28s），不覆盖整条富轨迹——等满一条 62s 的
-     *     富轨迹再加自身执行必然撞流预算。超时按「会话处理中」业务提示返回，比拖到流超时更早也更可解释
+     *     并发请求会互相串写历史；上限只覆盖普通轮次的排队（22~28s），不覆盖一条完整的多步轨迹——等满
+     *     一条 62s 的完整轨迹再加自身执行必然撞流预算。超时按「会话处理中」业务提示返回，比拖到流超时更早也更可解释
      */
     public record Chat(
             @DefaultValue("24") int sessionTtlHours,
@@ -247,7 +246,7 @@ public record AiProperties(
     public record Stream(@DefaultValue("120000") long timeoutMs) {}
 
     /**
-     * 发布链路配置（工具循环上限见 {@link ToolLoop}）。
+     * 发布流程配置（工具循环上限见 {@link ToolLoop}）。
      *
      * @param allowedImageHosts 取图主机白名单（精确匹配主机名，大小写不敏感）——命中的主机跳过内网地址
      *     校验，默认空只放行公网；自建图床落内网才需要开，也是本地 HttpServer 用例能跑通真实下载路径的唯一入口
@@ -268,7 +267,7 @@ public record AiProperties(
     }
 
     /**
-     * 模型调用熔断 — 供应商故障时快速失败，不再让每个请求打满超时；半开探测恢复。
+     * 模型调用熔断 — 供应商故障时快速失败，避免每个请求都打满超时；半开探测恢复。
      * <p>
      * 只统计供应商侧失败（超时 / 5xx / 连接异常），业务异常不计入；阈值是连续失败数而非滑动窗口
      * （ponytail: 连续失败阈值，流量上来后要更细的失败率窗口再换）。

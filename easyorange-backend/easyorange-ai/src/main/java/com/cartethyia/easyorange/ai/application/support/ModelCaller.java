@@ -34,12 +34,12 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 所有 LLM / Embedding 调用的唯一入口 —— 收敛 system+user 双消息、JSON 结构化输出、原生 tool calling、Embedding、
+ * 所有 LLM / Embedding 调用的唯一入口 —— 统一封装 system+user 双消息、JSON 结构化输出、原生 tool calling、Embedding、
  * 多模态结构化输出几类重复调用模式，避免每个服务重复组装 {@link Prompt}。
  * <p>
- * 在链路里的位置：决策（{@code ToolCallDecider}）、生成、检索、评估四条路都从这里出。角色化的三类调用（工具 / JSON /
- * 多模态）自己经 {@link ModelRouter} 解析模型 bean，调用方只声明角色键 —— 生成与向量化各自只有一个候选 bean，套路由
- * 是空转，仍由调用方直接注入。带 {@link ModelCallScope} 的方法一律经 {@link ModelCallRecorder} 执行（落 eo_ai_call_log
+ * 决策（{@code ToolCallDecider}）、生成、检索、评估四条路都从这里出。三类角色化调用（工具 / JSON / 多模态）自己经
+ * {@link ModelRouter} 解析模型 bean，调用方只声明角色键；生成与向量化各自只有一个候选 bean，走角色路由没有收益，
+ * 仍由调用方直接注入。带 {@link ModelCallScope} 的方法一律经 {@link ModelCallRecorder} 执行（落 eo_ai_call_log
  * 与场景预算记账），治理出口唯一；唯一例外是 {@link #callJson(String, String, String)}，专供 LLM-as-Judge
  * 离线评估、刻意不记账。按角色分隔的多轮消息走 {@link #callText(ChatModel, ModelCallScope, List)} 重载——
  * 历史不进单条 user 消息，前缀稳定才能命中供应商 KV cache 折扣计价。
@@ -49,7 +49,7 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class ModelCaller {
 
-    /** OpenAI 兼容协议 {@code tool_choice} 的枚举值：{@code required} = 必须从给定工具里选一个（口径见 {@link #toolOptions}）。 */
+    /** OpenAI 兼容协议 {@code tool_choice} 的枚举值：{@code required} = 必须从给定工具里选一个（见 {@link #toolOptions}）。 */
     private static final String TOOL_CHOICE_REQUIRED = "required";
 
     /** 熔断角色键 — 生成 / Embedding 各自一条；工具决策等角色化调用直接用角色名，换供应商不重置状态。 */
@@ -76,7 +76,7 @@ public class ModelCaller {
                 scope, chatModel, joinTexts(messages), () -> callChatWithFallback(chatModel, scope, messages));
     }
 
-    /** 流式文本生成：逐 token 回调，阻塞至流结束返回完整文本；记账口径同 {@link #callText}（Judge 不走流式调用）。 */
+    /** 流式文本生成：逐 token 回调，阻塞至流结束返回完整文本；记账方式同 {@link #callText}（Judge 不走流式调用）。 */
     public String callTextStream(
             ChatModel chatModel,
             ModelCallScope scope,
@@ -155,7 +155,7 @@ public class ModelCaller {
     }
 
     /** JSON 结构化输出（唯一不记账的调用）：追加 {@code response_format=json_object}，解析与降级由调用方承担。唯一调用方
-     * {@code Judge} 只在金标准集回归跑批里跑，记账会让成本报表套娃、还要额外配评估场景预算，故刻意账外。 */
+     * {@code Judge} 只在金标准用例集回归跑批里跑，记账会把评估成本记进业务场景的成本报表、还要额外配评估场景预算，故刻意账外。 */
     public String callJson(String role, String systemPrompt, String userMessage) {
         ChatModel chatModel = modelRouter.chooseForRole(role);
         ChatResponse response = callGuard.execute(
@@ -165,7 +165,7 @@ public class ModelCaller {
         return textOf(response);
     }
 
-    /** 文本结构化输出（带记账 + 主备）：与 {@link #callJsonWithImages} 同一解析口径，供视觉不可用时的纯文本降级。 */
+    /** 文本结构化输出（带记账 + 主备）：与 {@link #callJsonWithImages} 同一解析逻辑，供视觉不可用时的纯文本降级。 */
     public <T> Optional<T> callJson(
             String role, ModelCallScope scope, String systemPrompt, String userMessage, Class<T> responseType) {
         ChatModel chatModel = modelRouter.chooseForRole(role);
@@ -277,7 +277,7 @@ public class ModelCaller {
         return list;
     }
 
-    /** 解析模型返回的 JSON；空内容或解析失败返回 empty（调用方据此降级，不打断业务链路）；不合 schema 与「模型不可用」同一结果，需要区分用 {@link #callJson}。 */
+    /** 解析模型返回的 JSON；空内容或解析失败返回 empty（调用方据此降级，不打断主流程）；不合 schema 与「模型不可用」同一结果，需要区分用 {@link #callJson}。 */
     private <T> Optional<T> parseJson(ModelCallScope scope, @Nullable String json, Class<T> responseType) {
         try {
             if (json == null || json.isBlank()) {
@@ -314,7 +314,7 @@ public class ModelCaller {
     }
 
     /** 场景的单次调用输出上限；无配置或非正返回 null（不下发，保持供应商默认）。刻意不受 {@code budget.enabled} 控制：
-     * 预算是记账口径，关掉只意味着不再累计，而 {@code max_tokens} 是供应商侧硬约束 —— 跟着关掉等于「省统计」变「放开成本」。 */
+     * 那个开关只关记账累计，而 {@code max_tokens} 是供应商侧硬约束 —— 跟着关掉等于「省统计」变「放开成本」。 */
     private @Nullable Integer maxTokensOf(ModelCallScope scope) {
         var configured = aiProperties.budget().resolve(scope.budgetScenario());
         return configured != null && configured.maxTokensPerCall() > 0 ? configured.maxTokensPerCall() : null;

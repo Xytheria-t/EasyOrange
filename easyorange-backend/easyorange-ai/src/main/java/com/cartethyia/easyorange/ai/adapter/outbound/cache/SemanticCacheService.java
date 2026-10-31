@@ -28,9 +28,8 @@ import tools.jackson.databind.ObjectMapper;
  * （{@code eo:ai:semantic:<scope>:<用户桶>}），条目超上限淘汰最旧；Redis / embedding 任一不可用都 fail-open。
  * <p>
  * 按用户分桶是正确性要求而非调优项：条目存的是注入了该用户长期偏好与会话历史的回答，共享桶会把一个人的偏好
- * 返给另一个人。向量按 base64 float32 存而非 JSON 数组：1024 维 JSON 约 10KB、base64 约 5.5KB 且不走浮点
- * 文本解析；查找要把整个 Hash 拉回逐条算余弦（O(n) 扫描，单条约 7KB × 默认上限 200 条），到这个量级应换
- * 向量索引（ES kNN）而非加大 Hash。
+ * 返给另一个人。向量按 base64 float32 存而非 JSON 数组（1024 维 10KB → 5.5KB，且不走浮点文本解析）；查找要把
+ * 整个 Hash 拉回逐条算余弦（O(n) 扫描，单条约 7KB × 默认上限 200 条），到这个量级应换向量索引（ES kNN）而非加大 Hash。
  * <p>
  * 单条脏数据（格式不符 / 向量解码失败）直接跳过，旧格式条目随 TTL 与淘汰自然过期。每次查找记一个结局到
  * {@link SemanticCacheMetrics} —— 未命中纯亏一次供应商 embedding 调用，没有命中率只能拍脑袋调参。
@@ -71,7 +70,7 @@ public class SemanticCacheService implements SemanticCachePort {
         }
     }
 
-    /** 语义命中则返回缓存响应，否则 empty（命中只在同一用户桶内比较，分桶口径见 {@link SemanticCachePort#lookUp}）。 */
+    /** 语义命中则返回缓存响应，否则 empty（命中只在同一用户桶内比较，分桶规则见 {@link SemanticCachePort#lookUp}）。 */
     @Override
     public <T> Optional<T> lookUp(
             ModelCallScope scope, String userId, String query, List<Float> queryEmbedding, Class<T> type) {

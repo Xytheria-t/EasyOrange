@@ -51,7 +51,7 @@ import tools.jackson.databind.node.ObjectNode;
  * 仅「按相关性排序 + 拿得到查询向量」（{@link #useTwoLegRecall}）才走两路；显式排序或关键词为空走单路
  * BM25 并保留 ES 侧分页排序 —— kNN 缺 query 子句会退化成 match_all，等于按过滤条件随机取一批。
  * <p>
- * 降级：任一路抛异常即退化为另一路单独排名（与 AI 找货链路同一语义），两路都失败才回落单路查询；
+ * 降级：任一路抛异常即退化为另一路单独排名（与 AI 找货流程同一语义），两路都失败才回落单路查询；
  * ES 整体不可达由 {@code ProductSearchQueryHandler} 降级回 MySQL 检索，facets 依赖 ES 聚合故降级后为空。
  */
 @Slf4j
@@ -161,7 +161,7 @@ public class ElasticsearchProductSearchQueryAdapter implements ProductSearchQuer
                 .toList());
 
         // total 与融合后记录数取 max：语义路在词面命中之外补进的召回也承诺给了用户（只报 BM25 数会出现
-        // 「共找到 0 件」却列着 N 张卡、翻页控件消失的口径裂缝）
+        // 「共找到 0 件」却列着 N 张卡、翻页控件消失的自相矛盾）
         long total = Math.max(bm25Total, fused.size());
 
         // facets 只需一路带聚合：聚合是「过滤条件命中的语料」上的统计量，与融合后的排序无关
@@ -399,7 +399,7 @@ public class ElasticsearchProductSearchQueryAdapter implements ProductSearchQuer
                 .build();
     }
 
-    /** epoch millis → LocalDateTime（与索引写入 side 的 {@code toEpochMillis} 互逆，同一系统时区口径） */
+    /** epoch millis → LocalDateTime（与索引写入侧的 {@code toEpochMillis} 互逆，两端同一系统时区） */
     private static LocalDateTime fromEpochMillis(Long epochMillis) {
         if (epochMillis == null) {
             return null;

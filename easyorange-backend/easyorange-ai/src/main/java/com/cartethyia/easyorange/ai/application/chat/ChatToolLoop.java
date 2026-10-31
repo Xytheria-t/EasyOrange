@@ -30,13 +30,13 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 
 /**
- * 买家「找货对话」的多步工具循环（ReAct 编排器）—— 一次提问进来，逐轮「决策 → 执行工具 → 回填观察」，直到模型收敛。
+ * 买家「找货对话」的多步工具循环（ReAct 编排器）—— 一次提问进来，逐轮「决策 → 执行工具 → 回填观察」，直到模型认为信息已够。
  * <p>
- * 在链路里的位置：上游 {@code ChatAppService} 装配好问题、历史、偏好与工具白名单传进来；循环机制（for 循环、四条出口、
- * 协议回填）在 {@link ToolLoopKernel}，与卖家发布链路共用。本类只提供「买家这条链路的口径」：system prompt、首轮上下文、
- * 工具面、轮数上限、预算判定与降级动作；不写循环、不调模型、不查库。
+ * 调用位置：上游 {@code ChatAppService} 装配好问题、历史、偏好与工具白名单传进来；循环机制（for 循环、四条出口、
+ * 协议回填）在 {@link ToolLoopKernel}，与卖家发布流程共用。本类只提供买家这条流程的配置：system prompt、首轮上下文、
+ * 工具集、轮数上限、预算判定与降级动作；不写循环、不调模型、不查库。
  * <p>
- * 降级口径 = 已积累观察不丢弃：轮数 / 预算超限 → 用已积累观察直接生成；决策失败 → 补一次检索（白名单未含检索的消融臂
+ * 降级动作 = 已积累观察不丢弃：轮数 / 预算超限 → 用已积累观察直接生成；决策失败 → 补一次检索（白名单未含检索的消融臂
  * 跳过 —— 补检索会把该臂的检索来源加回来）。
  */
 @Slf4j
@@ -45,8 +45,8 @@ import org.springframework.stereotype.Component;
 public class ChatToolLoop {
 
     /**
-     * 机器主体标识 —— 唯一非登录调用方是评估跑批：会话 / 缓存键照常按此主体隔离；{@link #attributedUserId} 收敛成 null 后
-     * 偏好写不进（{@link ChatTools} 拒收）、trace 的 user_id 为空。
+     * 机器主体标识 —— 唯一非登录调用方是评估跑批：会话 / 缓存键照常按此主体隔离；经 {@link #attributedUserId}
+     * 统一映射成 null 后偏好写不进（{@link ChatTools} 拒收）、trace 的 user_id 为空。
      */
     public static final String MACHINE_SUBJECT = "machine";
 
@@ -103,7 +103,7 @@ public class ChatToolLoop {
             this(question, sessionId, userId, history, prefs, streamHandler, allowedTools, Long.MAX_VALUE);
         }
 
-        /** 白名单判定（装配过滤与降级补检索共用）：null = 不限（生产路径即全量工具面），非空只放行名单内工具。 */
+        /** 白名单判定（装配过滤与降级补检索共用）：null = 不限（生产路径即全量工具集），非空只放行名单内工具。 */
         public boolean allows(String toolName) {
             return allowedTools == null || allowedTools.contains(toolName);
         }
@@ -215,14 +215,14 @@ public class ChatToolLoop {
 
     // ── 决策 ──
 
-    /** 决策恒用快模型（路由角色 decision），记账进 chat 预算；入参摘要按本链路工具面取。 */
+    /** 决策恒用快模型（路由角色 decision），记账进 chat 预算；入参摘要按本流程的工具集取。 */
     private RoundDecider roundDecider() {
         return (sessionId, messages, callbacks) ->
                 decider.nextSteps(sessionId, messages, callbacks, ModelCallScope.CHAT, ChatToolLoop::toolInputOf);
     }
 
-    /** 工具入参摘要（trace 落库与失败日志用）— 工具名缺失已在 {@link ParsedToolCall} 构造期收敛成空串，这里走 default，
-     * 不再判空。 */
+    /** 工具入参摘要（trace 落库与失败日志用）— 工具名缺失已在 {@link ParsedToolCall} 构造期统一成空串，
+     * 这里走 default 分支即可。 */
     private static String toolInputOf(ParsedToolCall decision) {
         ToolCallArguments parsed = decision.parsedArguments();
         return switch (decision.tool()) {
@@ -241,7 +241,7 @@ public class ChatToolLoop {
 
     // ── 降级 ──
 
-    /** 决策失败的降级补检索 — 判重口径与工具步一致（在 {@code ChatTools} 内），自身故障不外抛（对话不死在降级路径）。 */
+    /** 决策失败的降级补检索 — 判重规则与工具步一致（在 {@code ChatTools} 内），自身故障不外抛（对话不死在降级路径）。 */
     private void fallbackSearch(Input input, ChatTools tools) {
         if (!input.allows(ChatTools.TOOL_KNOWLEDGE_SEARCH)) {
             return;

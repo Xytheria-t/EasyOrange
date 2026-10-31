@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * 金标准集回归评估器 — 三条评估线：生成质量（LLM-as-Judge）、检索质量（hit@5 / MRR）、路由质量
- * （期望工具路径命中率），外加按需跑的双臂对照（RAG 有效性）；三条线读同一份用例集、各按口径取子集。
+ * （期望工具路径命中率），外加按需跑的双臂对照（RAG 有效性）；三条线读同一份用例集、各按 scope 取子集。
  * <p>
  * 生成线对每个 chat 用例调 {@link ChatAppService#answer}（forceFresh 跳过缓存；显式传机器主体
  * {@link ChatToolLoop#MACHINE_SUBJECT} 与空会话，偏好不落库、记忆不参与）对照参考回答打分取均值；
@@ -85,10 +85,10 @@ public class GoldenSetEvaluator {
     }
 
     /**
-     * RAG 有效性对照（双臂）— 同批 chat 用例跑两臂，唯一变量是检索来源：有检索臂走全量工具面，
+     * RAG 有效性对照（双臂）— 同批 chat 用例跑两臂，唯一变量是检索来源：有检索臂走全量工具集，
      * 无检索臂只挂 finish（模型拿不到任何检索工具 schema）；同模型、同 Judge 提示词、同机器主体、
-     * 同 forceFresh，评分路径复用 {@link #scoreCase}（与 {@link #evaluateGeneration} 同口径），
-     * 只报配对差分（{@link ArmComparisonReport}），两臂绝对分不作对外质量证据。
+     * 同 forceFresh，评分路径复用 {@link #scoreCase}，只报配对差分（{@link ArmComparisonReport}），
+     * 两臂绝对分不作对外质量证据。
      */
     public ArmComparisonReport evaluateRagArmComparison() {
         var cases = casesOf(GoldenSetLoader.SCOPE_CHAT);
@@ -131,7 +131,7 @@ public class GoldenSetEvaluator {
     }
 
     /**
-     * 跑一臂并评分 — {@code allowedTools} 为 null 即全量工具面（与生产路径同一条链路）。会话传 null：
+     * 跑一臂并评分 — {@code allowedTools} 为 null 即全量工具集（与生产路径同一条流程）。会话传 null：
      * 评估是无状态单轮，不读也不写会话记忆；挂 {@code eval-<caseId>} 当会话键会串历史 —— 无检索臂读到
      * 有检索臂刚落的那轮（历史同时进决策与生成 prompt），配对差被稀释。
      */
@@ -165,7 +165,7 @@ public class GoldenSetEvaluator {
 
     /**
      * 检索质量回归：全部 retrieval 用例跑检索，算 hit@5 / MRR 并逐条落库。分母是全量 {@code cases.size()}，
-     * 与生成分的「成功评分数」口径相反：检索是纯本地计算、没有「判分失败」这一态，漏掉的只能是真实未命中。
+     * 与生成分的「成功评分数」相反：检索是纯本地计算、没有「判分失败」这一态，漏掉的只能是真实未命中。
      */
     public RetrievalReport evaluateRetrieval() {
         var cases = casesOf(GoldenSetLoader.SCOPE_RETRIEVAL);
@@ -197,7 +197,7 @@ public class GoldenSetEvaluator {
     /**
      * 跑失败 / 降级（{@code decision_failed}、{@code step_limit}）算未命中且仍计入分母 —— 决策失败正是
      * 「没选出该选的工具」的一种形态，排除掉等于把最该看的失败藏起来。只收 chat 用例：listing 多步用例走
-     * {@link #evaluateListingRouting()}，两条链路难度不同型、阈值分开。
+     * {@link #evaluateListingRouting()}，两条流程难度不同型、阈值分开。
      */
     public RoutingReport evaluateRouting() {
         var cases = casesOf(GoldenSetLoader.SCOPE_CHAT).stream()
@@ -240,9 +240,9 @@ public class GoldenSetEvaluator {
     }
 
     /**
-     * 发布链路路由回归 — listing 用例跑发布工具循环（只跑循环不生成），判据与 chat 路由同一条。
-     * 每条用例落一行 outcome / rounds / toolPath：多步链路「实际走几步、路径长什么样」是多步化有没有
-     * 意义的硬证据；只打日志聚合，RoutingReport 保持三字段口径不因评估扩列。
+     * 发布流程路由回归 — listing 用例跑发布工具循环（只跑循环不生成），判据与 chat 路由同一条。
+     * 每条用例落一行 outcome / rounds / toolPath：多步流程「实际走几步、路径长什么样」是多步化有没有
+     * 意义的硬证据；只打日志聚合，RoutingReport 保持三字段不因评估扩列。
      */
     public RoutingReport evaluateListingRouting() {
         var cases = casesOf(GoldenSetLoader.SCOPE_LISTING);

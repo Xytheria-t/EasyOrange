@@ -25,12 +25,11 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
 /**
- * 多步工具循环的内部工具面 —— 模型可调用的 7 个工具（检索 3 / 计算 2 / 写入 1 / 收敛 1），{@code @Tool} 与
- * {@code @ToolParam} 注解生成供应商侧的参数 schema；方法的分节即这四类。
+ * 多步工具循环的内部工具集 —— 模型可调用的 7 个工具（检索 3 / 计算 2 / 写入 1 / 结束 1），方法分节即这四类；
+ * {@code @Tool} 与 {@code @ToolParam} 注解生成供应商侧的参数 schema。
  * <p>
- * 在链路里的位置：由 {@code ChatToolsFactory} 每次循环造一份（{@code ChatToolLoop.run} 里造），召回物累加器是
- * 单次请求内的可变状态、由实例独占；出循环时 {@code ChatToolLoop.Result.of} 经下面的快照方法取走产物，可变引用
- * 不出实例。
+ * 由 {@code ChatToolsFactory} 每次循环造一份（{@code ChatToolLoop.run} 里造）：召回物累加器是单次请求内的
+ * 可变状态、由实例独占；出循环时 {@code ChatToolLoop.Result.of} 经下面的快照方法取走产物，可变引用不出实例。
  * <p>
  * 约定：thought 是每个工具的必填参数（原生 tool calling 没有独立的「决策理由」通道，只由编排器取出落 trace / SSE）；
  * 抛异常 = 该步失败，「查无此商品」这类有效结果必须返回观察文本；finish 只有 schema 没有执行；remember_preference
@@ -69,7 +68,7 @@ public class ChatTools {
 
     // ── 取值约束与白名单 ──
 
-    /** 偏好键白名单 — 声明序即回执文案列举序（List 保序）；与 schema 描述的同源由 ToolCallLoopTest 钉住。 */
+    /** 偏好键白名单 — 声明序即跳过文案里的列举顺序（List 保序）；与 schema 描述同源由 ToolCallLoopTest 钉住。 */
     static final List<String> PREFERENCE_KEYS = List.of("condition", "price_range", "style", "location");
 
     /** 偏好值长度上限 —— value 原样落库、经 {@code <user_preferences>} 回注后续所有会话的偏好块：无上限时它是一条
@@ -81,9 +80,8 @@ public class ChatTools {
 
     // ── 召回物累加器：单次循环的可变状态 ──
 
-    /** 三类检索工具的产物各一（知识 / 找货 / 详情）—— 只追加、跨步判重（检索判据在 {@link RetrievalToolOutputs}，
-     * 详情在 {@link #recordDetail}）；出循环经 {@code ChatToolLoop.Result} 定稿，供生成装配与溯源，读取只经
-     * 下方快照方法，可变引用不出实例。 */
+    /** 三类检索工具的产物各一（知识 / 找货 / 详情）—— 只追加、跨步判重（判重规则在 {@link RetrievalToolOutputs}，
+     * 详情在 {@link #recordDetail}）；出循环经 {@code ChatToolLoop.Result} 定稿，供生成装配与溯源。 */
     private final List<KnowledgeHit> knowledgeHits = new ArrayList<>();
 
     private final List<ProductHit> productHits = new ArrayList<>();
@@ -96,7 +94,7 @@ public class ChatTools {
     private final ProductRetrievalAppService productRetrievalService;
     private final ProductDetailPort productDetailPort;
     private final UserPreferenceRepository preferenceRepository;
-    /** 偏好归属用户；机器主体（评估跑批）为 null（长期记忆不落库）。 */
+    /** 偏好记录到哪个用户；机器主体（评估跑批）传 null（长期记忆不落库）。 */
     @Nullable
     private final String userId;
 
@@ -157,7 +155,6 @@ public class ChatTools {
         }
         Optional<ProductDetail> found = findDetail(productId.trim());
         if (found.isEmpty()) {
-            // 「查无此商品」是有效结果而非故障：返回观察文本让模型换目标，不打断对话
             return "未找到该商品（可能不存在或已下架）";
         }
         recordDetail(found.get());
@@ -177,7 +174,8 @@ public class ChatTools {
         return RetrievalToolOutputs.priceStatsObservation(productHits);
     }
 
-    /** 逐维比对 2-4 件候选：一次批量取详情，查不到的 ID 在观察里点出而不算失败，超 4 件截断。 */
+    /** 逐维比对 2-4 件候选：一次批量取详情，查不到的 ID 在观察里点出而不算失败（模型据此换 ID 或按剩余候选
+     * 下结论），超 4 件截断。 */
     @Tool(
             name = TOOL_COMPARE_PRODUCTS,
             description = "对 2-4 件候选做逐维确定性比对（价格 / 成色 / 地区 / 在售状态），一次替代多次 product_detail",
@@ -215,7 +213,6 @@ public class ChatTools {
                 missing.add(id);
             }
         }
-        // 部分 ID 查不到不是失败：把查不到的点出来，模型据此换 ID 重试或按剩余候选下结论
         String missingNote = missing.isEmpty() ? "" : "；未找到：%s".formatted(String.join("、", missing));
         return ProductComparison.of(found)
                 .map(comparison -> comparison.observation() + missingNote)
@@ -261,7 +258,7 @@ public class ChatTools {
 
     // ── 收敛 ──
 
-    /** 收敛信号 —— 模型调它即表示信息已够；本方法无副作用，参数只进 schema。 */
+    /** 结束信号 —— 模型调它即表示信息已够；本方法无副作用，参数只进 schema。 */
     @Tool(name = TOOL_FINISH, description = "信息已足够回答，或无需检索（寒暄 / 闲聊），不再调用任何工具")
     public String finish(@ToolParam(description = "收敛理由，不超过 20 字的中文概括") String thought) {
         // 方法体永不执行，这里只为让 finish 出现在发给供应商的工具 schema 里
@@ -270,7 +267,7 @@ public class ChatTools {
 
     // ── 内部方法（不进工具 schema） ──
 
-    /** 决策失败降级的补检索 — 判重口径与 {@link #searchKnowledge} 一致，降级路径不会把 Result 撑出重复来源。 */
+    /** 决策失败降级后的补检索 — 判重规则与 {@link #searchKnowledge} 一致，降级路径不会把 Result 撑出重复来源。 */
     void searchKnowledgeForFallback(String question) {
         List<KnowledgeHit> found = retrievalService.search(question, RetrievalToolOutputs.TOP_K);
         knowledgeHits.addAll(RetrievalToolOutputs.freshKnowledge(knowledgeHits, found));
@@ -284,7 +281,7 @@ public class ChatTools {
         return queryDetailOrFail(() -> productDetailPort.findDetails(productIds));
     }
 
-    /** 详情端口调用的统一失败口径：端口异常（DB 故障）包成 {@code IllegalStateException} 上报为该步失败（empty 是正常结果）。 */
+    /** 详情端口调用的统一失败处理：端口异常（DB 故障）包成 {@code IllegalStateException} 上报为该步失败（查无结果是正常结果）。 */
     private <T> T queryDetailOrFail(Supplier<T> query) {
         try {
             return query.get();
@@ -293,7 +290,7 @@ public class ChatTools {
         }
     }
 
-    /** 详情累加器判重 — 与 hits 同口径（保留首次出现）：重复详情会让生成侧 {@code <product_details>} 块重复同一商品。 */
+    /** 详情累加器判重 — 与 hits 同一规则（保留首次出现）：重复详情会让生成侧 {@code <product_details>} 块重复同一商品。 */
     private void recordDetail(ProductDetail detail) {
         boolean alreadyRecorded =
                 details.stream().anyMatch(existing -> Objects.equals(existing.productId(), detail.productId()));

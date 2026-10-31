@@ -29,17 +29,17 @@ import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.stereotype.Service;
 
 /**
- * 发布助手 — 卖家侧的自治链路：视觉预识别 → 多步工具循环（查禁售 / 召回同类 / 行情定价）→ 生成上架表单。
+ * 发布助手 — 卖家侧的自治流程：视觉预识别 → 多步工具循环（查禁售 / 召回同类 / 行情定价）→ 生成上架表单。
  * <p>
  * 为什么这里是循环而买家侧找货可以「一次检索定结果」：发布每一步的输入依赖上一步的输出——品名决定查什么
- * 禁售规则、品类决定召回什么同类、行情统计必须在召回之后。编排内核与买家侧共用（{@link ToolLoopKernel}），
- * 注入的只有首轮上下文与降级口径。
+ * 禁售规则、品类决定召回什么同类、行情统计必须在召回之后。编排内核与买家侧共用（{@link ToolLoopKernel}）。
  * <p>
  * 图片进轮：决策轮是纯文本快模型，图片先经一次多模态调用转成结构化线索（{@link ImageClues}）进首轮上下文；
  * 最终生成带原图调视觉模型——「只写图片中可见的内容」靠看真图，不吃二手转述；卖家备注补型号 / 维修史 /
  * 配件 / 心理价，同时是线索识别失败时的降级依据。
  * <p>
- * 失败口径：无备注时识别 / 生成失败显式报错（{@link AiResultCode#AI_UNAVAILABLE}）；有备注时线索识别失败降级为纯文本，视觉生成失败且已有线索 / 备注时再换文本模型退一步，两步都不成才报错。
+ * 失败处理：无备注时识别 / 生成失败显式报错（{@link AiResultCode#AI_UNAVAILABLE}）；有备注时线索识别失败
+ * 降级为纯文本继续，视觉生成失败且已有线索 / 备注时再换文本模型退一步，两步都不成才报错。
  */
 @Slf4j
 @Service
@@ -51,7 +51,7 @@ public class AutoListingAppService {
 
     private static final String CLUE_REQUEST_TEXT = "识别图片中的待售物品，返回结构化线索。";
 
-    /** 与 {@code @TokenBudget(scenario = "auto_listing")} 共用同一个值：注解直接引用，循环中途的预算判定兜到同一组值。 */
+    /** 与 {@code @TokenBudget(scenario = "auto_listing")} 共用同一个值：注解直接引用，循环中途的预算判定也取这组值。 */
     static final int ANNOTATION_MAX_TOKENS_PER_CALL = 3000;
 
     static final int ANNOTATION_DAILY_TOKEN_LIMIT = 500_000;
@@ -68,7 +68,7 @@ public class AutoListingAppService {
     private final ListingLoopMetrics metrics;
 
     /**
-     * 拍照识别全链路 — {@code handler} 非空时逐步推送工具步事件（SSE 可视化）；流式路径的预算前置靠本注解的
+     * 拍照识别的完整入口 — {@code handler} 非空时逐步推送工具步事件（SSE 可视化）；流式路径的预算前置靠本注解的
      * 切面检查：预算异常在代理边界抛出，由流式 Controller 转 error 事件。
      */
     @TokenBudget(
@@ -111,7 +111,7 @@ public class AutoListingAppService {
                 log.error("action=auto_listing_clue_failed, images={}", imageUrls.size(), e);
                 throw BusinessException.of(AiResultCode.AI_UNAVAILABLE);
             }
-            // 有备注就不把整单打死：图片/视觉不可用时退化成纯文本链路，仍产出可编辑表单
+            // 有备注就不把整单打死：图片/视觉不可用时退化成纯文本流程，仍产出可编辑表单
             log.warn("action=auto_listing_clue_degraded, images={}, reason={}", imageUrls.size(), e.getMessage());
         }
 
@@ -121,8 +121,8 @@ public class AutoListingAppService {
     }
 
     /**
-     * 只跑工具循环不生成 — 路由评估（金标准集 listing 用例）与生成解耦的入口，与买家侧「路由线只跑循环」同一
-     * 口径；评估无图片：{@code sellerNote} 承载卖家线索文本，{@code clues} 传 null。
+     * 只跑工具循环不生成 — 路由评估（金标准集 listing 用例）与生成解耦的入口，对齐买家侧「路由线只跑循环」
+     * 的做法；评估无图片：{@code sellerNote} 承载卖家线索文本，{@code clues} 传 null。
      */
     public ListingLoopResult runToolLoop(
             @Nullable ImageClues clues,
@@ -152,7 +152,7 @@ public class AutoListingAppService {
                     .roundDecider(roundDecider())
                     .budgetExhausted(this::listingBudgetExhausted)
                     .deadlineExceeded(() -> deadlineExceeded(deadlineNanos))
-                    // 决策失败不补检索：发布链路的失败态就是「行情缺失 → price 置 null 留卖家」，
+                    // 决策失败不补检索：发布流程的失败态就是「行情缺失 → price 置 null 留卖家」，
                     // 强塞一次猜测关键词的检索只会给生成喂噪声
                     .decisionFailedFallback(() -> {})
                     .sessionId(sessionId)
@@ -246,7 +246,7 @@ public class AutoListingAppService {
         return sanitized;
     }
 
-    /** 生成调用的统一失败口径：供应商故障与空输出同归 empty，由调用方决定是否还能退一步。 */
+    /** 生成调用的统一失败处理：供应商故障与空输出同归 empty，由调用方决定是否还能退一步。 */
     private Optional<AutoListingResult> callGeneration(String generatorPrompt, String userText, List<String> dataUrls) {
         try {
             Optional<AutoListingResult> listing = dataUrls.isEmpty()
@@ -280,13 +280,13 @@ public class AutoListingAppService {
         return categoryCatalogPort.listAvailableCategoryNames();
     }
 
-    /** 决策恒用 decision 快模型（纯路由任务，与 chat 链路同款），记账进 auto_listing 预算——成本归业务链路、模型归职责。 */
+    /** 决策恒用 decision 快模型（纯路由任务，与买家侧同款），记账进 auto_listing 预算——账记在业务场景上，模型按职责选。 */
     private RoundDecider roundDecider() {
         return (sessionId, messages, callbacks) -> decider.nextSteps(
                 sessionId, messages, callbacks, ModelCallScope.AUTO_LISTING, AutoListingAppService::toolInputOf);
     }
 
-    /** 检索类工具取关键词做入参摘要，其余工具无摘要（与买家侧同口径）。 */
+    /** 检索类工具取关键词做入参摘要，其余工具无摘要（与买家侧同一规则）。 */
     private static String toolInputOf(ParsedToolCall decision) {
         return ListingTools.TOOL_KNOWLEDGE_SEARCH.equals(decision.tool())
                         || ListingTools.TOOL_PRODUCT_SEARCH.equals(decision.tool())

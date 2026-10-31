@@ -34,15 +34,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 /**
- * AI 智能对话（工具循环编排）— 多轮记忆 + 多步工具循环 + 引用溯源 + 语义缓存 + 预算治理；与搜索页的结构化检索正交：那边「一次查询定结果」，这里模型自己决定检索几轮、查什么。
+ * AI 智能对话（多轮记忆 + 多步工具循环 + 引用溯源 + 语义缓存 + 预算治理）。
  * <p>
- * 链路：记忆装配（Redis 会话窗口 + 用户偏好表，过 {@link ChatContextTrimmer} 裁 token）→ 工具循环（{@link ChatToolLoop}，
- * 轮数 / 预算超限用已积累观察直接生成、决策失败补检索一次）→ 生成回答（{@link ChatPromptAssembler}，末尾 [来源:标题] 溯源）；
- * 流式预算前置检查手动做，理由见 {@link ChatBudgetGuard}。
+ * 流程：装配记忆（Redis 会话窗口 + 用户偏好，经 {@link ChatContextTrimmer} 裁 token）→ 工具循环（{@link ChatToolLoop}，
+ * 模型自己决定查几轮，轮数或预算用完就拿已查到的结果直接作答）→ 生成回答（{@link ChatPromptAssembler}，
+ * 末尾附 [来源:标题] 溯源）。与搜索页「一次查询定结果」互补：那边结构化检索，这边模型自主决策。
  * <p>
- * 流式与非流式共用 {@link #runTurn} 一条生命周期（缓存探查 → 预算预留 → 会话锁 → 生成 → 写回），差异只在结局的交付方式：
- * 非流式映射成返回值 / 异常，流式映射成 SSE 事件。两套出口各写一遍会让「缓存命中、预算超限、锁冲突、故障兜底」四类结局
- * 逐条分叉，改一处漏一处。
+ * 流式与非流式共用 {@link #runTurn} 一条生命周期（缓存探查 → 预算预留 → 会话锁 → 生成 → 写回），
+ * 差异只在结局的交付方式（返回值 / 异常 vs SSE 事件）——两套各写一遍，四类结局会逐条分叉、改一处漏一处。
  */
 @Slf4j
 @Service
@@ -83,8 +82,8 @@ public class ChatAppService {
     private final AiProperties aiProperties;
 
     /**
-     * 降级计数按原因各一字段 —— {@code reason} tag 值是时序契约（改字段名不改 tag），构造期注册、热路径零查找。
-     * STALE = 供应商故障复用旧回答兜底，UNAVAILABLE = 无旧回答、返回统一降级文案。
+     * 降级计数按原因分两个实例 —— MeterRegistry 的 {@code reason} tag 是监控面板的过滤键：改字段名可以，改 tag 值不行
+     * （构造期注册，热路径零查找）。STALE = 供应商故障时复用旧回答；UNAVAILABLE = 无旧回答可复用，返回统一降级文案。
      */
     private final Counter staleDegradedCounter;
 
@@ -131,24 +130,25 @@ public class ChatAppService {
     }
 
     /**
-     * 非流式回答 — 供应商故障不抛异常：有 stale 旧回答就复用、没有就返回降级文案，都置 degraded 并计入降级指标；上抛只会
-     * 变成 500 + 通用错误码，也与流式路径的 error 事件口径不一致。预算超限等业务异常照旧上抛（4xx，不伪装成降级）。
-     * 语义缓存在 {@code forceFresh} 下读写都跳过，stale 缓存随每次成功回答无条件刷新 —— forceFresh 只绕语义缓存，故障时
-     * 仍拿得到旧回答。身份由入站适配层显式传入（见 {@link #streamAnswer}）。
+     * 非流式回答 — 供应商故障不抛异常：有旧回答（stale）就复用、没有就返回统一降级文案，两者都标 degraded 并计降级指标
+     * （上抛只会变成 500 + 通用错误码，也与流式路径的错误处理方式对不上）。预算超限等业务异常照旧上抛 4xx，不伪装成降级。
+     * forceFresh 只绕语义缓存：stale 旧回答随每次成功回答无条件刷新，故障时仍拿得到。身份由调用方显式传入（见 {@link #streamAnswer}）。
      */
     public ChatAnswer answer(ChatRequest request, String userId) {
         return answer(request, userId, null);
     }
 
     /**
-     * RAG 有效性对照的「无检索来源」臂 — {@code allowedTools} 只挂 finish：模型拿不到任何检索工具的 schema，只能凭自身
-     * 知识作答。装配点与生产路径同一条（同一方法、同一 prompt、同一 Judge），唯一变量是工具面，两臂差分可归因到检索来源本身。
+     * RAG 有效性对照实验的对照组：{@code allowedTools} 只挂 finish（结束工具），模型拿不到任何检索工具的 schema，
+     * 只能凭自身知识作答。其余与生产路径完全同一条（同一方法、同一 prompt、同一评审模型）——
+     * 两组唯一的变量是有没有检索工具，效果差异就能归因到检索本身。
      */
     public ChatAnswer answer(ChatRequest request, String userId, @Nullable Set<String> allowedTools) {
         if (!StringUtils.hasText(request.question())) {
             return new ChatAnswer(EMPTY_QUESTION_TEXT, List.of(), request.sessionId(), false);
         }
-        // 归属进 MDC：调用日志 / 工具 trace / Langfuse span 属性都从这一处读取，业务签名不被观测字段污染
+        // userId / sessionId 写进 MDC：调用日志、工具 trace、Langfuse span 属性都从这一处读取，
+        // 方法签名不必为观测多带参数
         try (var ignored = AiMdcContext.open(userId, request.sessionId())) {
             return switch (runTurn(request, userId, null, allowedTools)) {
                 case TurnResult.Generated generated -> generated.answer();
@@ -163,14 +163,13 @@ public class ChatAppService {
     }
 
     /**
-     * 流式回答（SSE）：step → outcome → token 逐段回调，错误统一走 {@link ChatStreamHandler#onError}。语义缓存与非流式同一模式：
-     * 命中按固定块回放 token 并重放 sources 事件（不进循环、无 step 事件），也不碰会话记忆与会话锁 —— 没有需要串行化
-     * 的共享状态。供应商故障的 stale 兜底也与非流式同口径 —— 有旧回答按固定块回放（标 degraded），无才 unavailable 文案。
+     * 流式回答（SSE）：step → outcome → token 逐段回调，错误统一走 {@link ChatStreamHandler#onError}。
+     * 语义缓存命中与非流式同一规则：按固定块回放 token 并重放 sources 事件（不进工具循环、无 step 事件），
+     * 也不碰会话记忆与会话锁 —— 没有需要串行化的共享状态；供应商故障时同样先试旧回答、无才报不可用。
      * <p>
-     * 身份必须由调用方显式传入而非在这里读安全上下文：流式跑在 Controller 提交的另一线程上，{@code
-     * SecurityContextHolder} 的 ThreadLocal 不会跟过去，读恒为空 —— 长期偏好不加载、偏好写不进库；
-     * 传进来的 userId 随后经 {@link AiMdcContext} 进 MDC，Langfuse span 与调用日志才有归属。
-     * 流末帧用量由 {@link ModelCaller} 记账（本入口只做预留，真实记账按供应商回报）。
+     * 身份必须由调用方显式传入：流式跑在 Controller 提交的另一线程上，{@code SecurityContextHolder} 的
+     * ThreadLocal 不会跟过去（读恒为空 —— 偏好不加载、偏好写不进库）；userId 随后经 {@link AiMdcContext}
+     * 进 MDC，日志与 Langfuse span 才有用户标识。流末帧用量由 {@link ModelCaller} 记账（本入口只做预算预留，真实记账按供应商回报）。
      */
     public void streamAnswer(ChatRequest request, String userId, ChatStreamHandler handler) {
         if (!StringUtils.hasText(request.question())) {
@@ -207,8 +206,9 @@ public class ChatAppService {
     /**
      * 一次问答的完整生命周期 — 两条出口共用，差异只在结局怎么交付。
      * <p>
-     * 顺序即口径：缓存探查在预算预留之前（命中不产生生成费用，不该被预算闸门挡住）；预留在会话锁之前（锁等待期间也占住
-     * 本次调用的额度）；stale 兜底只对非业务异常生效（业务异常是「模型给了不可用结果」，复用旧回答会掩盖问题）。
+     * 三处顺序都是刻意的：缓存探查在预算预留之前（命中不产生生成费用，不该被预算拦住）；预算预留在会话锁之前
+     * （锁等待期间也占住本次调用的额度）；旧回答复用只对非业务异常生效（业务异常说明模型给了不可用结果，
+     * 复用旧回答会掩盖问题）。
      */
     private TurnResult runTurn(
             ChatRequest request,
@@ -261,7 +261,7 @@ public class ChatAppService {
         /** 实时生成完成：token / sources 已在生成过程中推送，只差收尾。 */
         record Generated(ChatAnswer answer) implements TurnResult {}
 
-        /** 缓存命中或 stale 兜底：内容已定稿，需要按块回放（degraded 标记随回答带回）。 */
+        /** 缓存命中或故障时的旧回答复用：内容已定稿，需要按块回放（degraded 标记随回答带回）。 */
         record Replayed(ChatAnswer answer) implements TurnResult {}
 
         record BudgetExhausted() implements TurnResult {}
@@ -302,8 +302,8 @@ public class ChatAppService {
     }
 
     /**
-     * 工具循环的墙钟截止 — 从请求进入起算，先扣掉一次收尾生成的槽位超时：循环跑满后降级动作本身还要有整次生成的
-     * 时间，否则「先降级再生成」依旧会撞上流预算。锁等待与缓存探查都吃这同一份预算。
+     * 工具循环的时间上限 — 从请求进入起算，先扣掉一次收尾生成的槽位超时：循环跑满后，降级动作本身还要有
+     * 整次生成的时间，否则「先降级再生成」依旧会撞上流预算。锁等待与缓存探查都吃这同一份预算。
      */
     private long loopDeadlineNanos() {
         long loopBudgetMs =
