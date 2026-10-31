@@ -11,11 +11,9 @@ spring:
 
   task:
     execution:
-      # force — ThreadPoolConfig 的 taskScheduler 是 Executor 类型 bean，缺省条件下 Boot 的
-      # applicationTaskExecutor 会整体退让不装配；而 ChatController 的 SSE 流式工作依赖它，
-      # getIfAvailable() 拿到 null 时整条流回退内联跑在 servlet 线程上：emitter 迟迟不返回，
-      # 全部事件积压进 earlySendAttempts，等响应完成才一次性回放 —— 打字机效果与步骤可视化全废。
-      # force = 即使存在自定义 Executor bean 也强制装配 applicationTaskExecutor（虚拟线程版）。
+      # SSE 流式依赖 applicationTaskExecutor。存在自定义 Executor bean 时 Boot 会整体退让不装配，
+      # 流就得回退内联跑在 servlet 线程上：emitter 迟迟不返回，事件全部积压到响应结束才一次性回放，
+      # 打字机效果全废 —— mode: force 即使有自定义 Executor bean 也强制装配（虚拟线程版）。
       mode: force
 
   jackson:
@@ -37,7 +35,7 @@ spring:
       image: false
       moderation: false
 
-    # MCP server — 公开只读工具面（streamable HTTP，端点 /mcp，工具 4 个）。
+    # MCP server — 对外公开的只读工具集（streamable HTTP，端点 /mcp，4 个工具）。
     # 外部 MCP client（Cursor / Claude Desktop）无用户上下文：只暴露在售商品检索/详情、
     # 类目、平台规则知识，不含用户态数据与写路径（信任边界见根 AGENTS.md）
     mcp:
@@ -134,7 +132,7 @@ spring:
     timeout-per-shutdown-phase: 90s
 
 # -------------------------------------------------------------------
-# Idempotency-Key 幂等配置（Filter 驱动，替代 @Idempotent AOP 切面）
+# Idempotency-Key 幂等配置（Filter 驱动）
 # 仅对写方法 + 命中路径的请求生效；非 2xx 响应不缓存，允许客户端重试
 # -------------------------------------------------------------------
 idempotency:
@@ -147,7 +145,7 @@ idempotency:
   methods: [POST, PUT, PATCH]
 
 # -------------------------------------------------------------------
-# 限流 + 防重提交配置（Filter 驱动，替代 AOP 切面）
+# 限流 + 防重提交配置（Filter 驱动）
 # -------------------------------------------------------------------
 rate-limit-filter:
   enabled: true
@@ -223,7 +221,7 @@ mybatis-plus:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
     default-statement-timeout: 30
-    # 枚举统一走 @EnumValue 注解字段持久化（MybatisEnumTypeHandler），不再手写 TypeHandler
+    # 枚举统一走 @EnumValue 注解字段持久化（MybatisEnumTypeHandler），无需手写 TypeHandler
     default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
   global-config:
     banner: false
@@ -259,20 +257,17 @@ management:
     tracing:
       export:
         otlp:
-          # Spring AI Observation → OTel SDK → OTLP → Langfuse 自托管（W3-4）。
-          # host 端口 3001（3000 已被 Grafana 占用）；compose 内经同名变量改指 langfuse-web:3000。
-          # Boot 的 HTTP exporter 对端点原样 POST，Langfuse 侧必须带信号子路径 /v1/traces，
-          # 只配基路径 /api/public/otel 会 404。
-          # OTLP exporter 按「endpoint 属性存在且非 false」条件装配：endpoint 缺省置 false，
-          # 即 LANGFUSE_OTLP_ENDPOINT / LANGFUSE_OTLP_BASIC_AUTH 未配置时整体禁用导出——
-          # dev 密钥不再内置（曾内置 base64 dev 键，泄露面与「以为在采集其实没有」的歧义都在）。
-          # compose 的 langfuse/fullstack profile 已注入两者；宿主机裸跑要采集就显式 export 这两个变量
+          # 链路：Spring AI Observation → OTel SDK → OTLP → Langfuse 自托管（W3-4）。
+          # host 端口 3001（3000 已被 Grafana 占用）；Boot 的 HTTP exporter 对端点原样 POST，
+          # Langfuse 侧必须带信号子路径 /v1/traces，只配基路径 /api/public/otel 会 404。
+          # endpoint 缺省置 false：未配置 LANGFUSE_OTLP_ENDPOINT / LANGFUSE_OTLP_BASIC_AUTH
+          # 时整体禁用导出（compose 的 langfuse/fullstack profile 已注入两者；宿主机裸跑要采集就显式 export）
           endpoint: ${LANGFUSE_OTLP_ENDPOINT:false}
           headers:
             # Basic 值 = base64(public_key:secret_key)，与 .env 的 LANGFUSE_INIT_PROJECT_* 初始化键同源
             Authorization: ${LANGFUSE_OTLP_BASIC_AUTH:}
-            # 不带 x-langfuse-ingestion-version: 4：v4 事件管道在自托管 compose 下 events_core
-            # 不物化（实测 4.38.0），默认管道经 Redis 队列由 worker 消费，链路通、延迟秒级~1 分钟
+            # 必须显式带 4：v4 事件管道才会在自托管 compose 下物化 events_core 表（实测 4.38.0）；
+            # 缺省管道经 Redis 队列由 worker 消费，链路通但延迟秒级~1 分钟
             x-langfuse-ingestion-version: "4"
   otlp:
     metrics:
@@ -316,7 +311,7 @@ webmvc:
     - /favicon.ico
     - /error
     - /actuator/**
-    # MCP streamable HTTP — GET /mcp 是长连 SSE 流，计入 HTTP 请求指标会把分位值口径拖成「连接时长」
+    # MCP streamable HTTP — GET /mcp 是长连 SSE 流，计入 HTTP 请求指标会把延迟分位值拖成「连接时长」，失去请求耗时意义
     - /mcp
   skip-logging-paths:
     - /actuator/**
@@ -402,10 +397,9 @@ easyorange:
       thumbnail-quality: 0.75
 
   ai:
-    # 五个模型槽位（决策 / 文本 / 视觉 / 评审 / Embedding）的 api-key、base-url、model 都可经环境变量覆盖：
-    # 槽位按「职责」命名而非按厂商 —— 厂商只作为 base-url / model 的取值存在。带厂商名的键名会制造
-    # 「键名是 A、实际值是 B」这种失配，此时读配置的人无从判断该信哪个，排查成本极高（曾发生：
-    # 键名 deepseek 而实跑百炼）。各云厂商的 OpenAI 兼容端点（如百炼 compatible-mode）协议一致，
+    # 五个模型槽位（决策 / 文本 / 视觉 / 评审 / Embedding）的 api-key、base-url、model 都可经环境变量覆盖。
+    # 槽位按「职责」命名而非按厂商：厂商只作为 base-url / model 的取值存在 —— 带厂商名的键名会造成
+    # 「键名是 A、实际值是 B」的失配，读配置的人无从判断该信哪个。各云厂商的 OpenAI 兼容端点协议一致，
     # 换供应商只改环境变量、不动代码。
     text:
       api-key: ${AI_TEXT_API_KEY:}
@@ -449,7 +443,6 @@ easyorange:
       # 按场景配置 token 预算 — 覆盖 @TokenBudget 注解默认值，运维可热更新而无需发版
       # scenario 键与 ModelCallScope 枚举名（小写）对齐：auto_listing/semantic/chat/knowledge
       # 缺一个场景的后果不是「不限额」而是「该场景的用量恒记 0」——预算里看不见的调用照样在供应商那边计费
-      # pricing / copy / review / qa / search_enhance 五个场景已随各自的重复入口下线（独立估值 / 文案生成 / 商品详情问答 / 管理端审核建议 / 搜索页四路增强），不在两条 AI 主线上，勿再加回
       roles:
         auto_listing:      # 拍照识别（发布助手）— Vision + LLM JSON，~3000 token/call
           max-tokens-per-call: 3000
@@ -485,18 +478,18 @@ easyorange:
       max-entries: 200
       ttl-hours: 24
     tool-loop:             # 多步工具循环（两条 AI 主线共用内核）— 轮数上限含 finish 轮
-      # 7 是临时标定：典型轨迹 search → 计算/详情 → remember → finish 需 4~5 轮，留换词 / 多意图余量。
-      # 校准规则见 AiProperties.ToolLoop（p99 + 2，step_limit 占比 < 5%）；实测 7 轮富轨迹 62s，
-      # 改这个数要重算 session-lock-wait-seconds 与 stream.timeout-ms
+      # 7 的标定依据：典型轨迹 search → 计算/详情 → remember → finish 需 4~5 轮，留换词 / 多意图余量
+      # （校准规则见 AiProperties.ToolLoop：p99 + 2，step_limit 触发占比 < 5%）。改这个数要同步重算
+      # session-lock-wait-seconds 与 stream.timeout-ms（实测 7 轮完整轨迹耗时 62s）
       max-rounds: 7
     chat:                  # 多轮对话记忆 — Redis 会话窗口（短期）
       session-ttl-hours: 24
       history-limit: 6
       # 会话级互斥锁等待上限（秒）— 同一会话的并发请求排队，避免两轮生成互相污染上下文。
-      # 只覆盖普通轮次的排队（22~28s），不覆盖整条富轨迹：等满 62s 再加自身执行必然撞流预算；
+      # 只覆盖单轮排队（实测 22~28s），不覆盖完整轨迹：等满 62s 再加自身执行必然撞流预算；
       # 超时按「会话繁忙」降级。联合约束：本值 ≤ 流预算的一半（绑定期校验）
       session-lock-wait-seconds: 30
-      # 历史注入 prompt 的 token 预算（估算口径见 TokenEstimator）— 轮数窗口之上的第二道裁剪，
+      # 历史注入 prompt 的 token 预算（估算方法见 TokenEstimator）— 轮数窗口之上的第二道裁剪，
       # 超限从最新向前保留连续窗口；<=0 关闭。指标：easyorange.ai.chat.context.tokens / .trim
       max-history-tokens: 2000
     stream:                # 流式响应总预算（ms）— 两个 SSE 端点的 emitter 超时与流式异步客户端 callTimeout 同源，
@@ -512,8 +505,9 @@ easyorange:
       # 线索识别喂给视觉模型的图片张数上限 — 线索只要品名/品类/成色，最终生成仍用全部原图
       clue-max-images: 3
     pricing:               # 模型单价表 — 成本报表货币化依据（元/百万 token，键对齐 eo_ai_call_log.model）
-      # 价目是「排序与汇报」口径不对账：供应商调价后改这里；缺条目的模型只出 token 不出钱（宁缺不估）
-      # 可选 cache-hit-input-per-million：供应商有缓存命中档时填（缺省按未命中价折算，报表偏保守）
+      # 价目只服务成本报表与排序，不与供应商实际账单对账：供应商调价后改这里；
+      # 缺条目的模型只出 token 不出钱（宁缺不估）。可选 cache-hit-input-per-million：
+      # 供应商有缓存命中档时填（缺省按未命中价折算，报表偏保守）
       models:
         deepseek-chat:
           input-per-million: 2
@@ -529,7 +523,7 @@ easyorange:
           output-per-million: 0
 
   mybatis-plus:
-    # 单页条数上限，请求超出即被截断；与 API 层 PageRequest.MAX_PAGE_SIZE 口径一致
+    # 单页条数上限，请求超出即被截断；与 API 层 PageRequest.MAX_PAGE_SIZE 保持一致
     max-limit: 100
 
 ---
