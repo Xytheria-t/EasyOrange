@@ -14,10 +14,9 @@ import com.cartethyia.easyorange.payment.adapter.inbound.web.response.PaymentRes
 import com.cartethyia.easyorange.payment.application.command.PayCommand;
 import com.cartethyia.easyorange.payment.application.command.PaymentCommandHandler;
 import com.cartethyia.easyorange.payment.domain.aggregate.Payment;
-import com.cartethyia.easyorange.payment.domain.aggregate.PaymentReconstructSpec;
-import com.cartethyia.easyorange.payment.domain.enums.PaymentMethod;
 import com.cartethyia.easyorange.payment.domain.enums.PaymentStatus;
 import com.cartethyia.easyorange.payment.domain.repository.PaymentRepository;
+import com.cartethyia.easyorange.payment.testsupport.TestPayments;
 import java.math.BigDecimal;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,26 +49,6 @@ class MockPaymentControllerTest {
         controller = new MockPaymentController(paymentRepository, idGenerator, paymentCommandHandler, assembler);
     }
 
-    private Payment aggregate(PaymentStatus status) {
-        var spec = new PaymentReconstructSpec(
-                "1001",
-                "PAY123",
-                "2001",
-                "3001",
-                new BigDecimal("100.00"),
-                BigDecimal.ZERO,
-                PaymentMethod.WECHAT,
-                status,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                0);
-        return Payment.from(spec);
-    }
-
     @Nested
     @DisplayName("createMockPayment")
     class CreateMockTests {
@@ -96,8 +75,8 @@ class MockPaymentControllerTest {
         void processMockPayment_success_confirms() {
             when(paymentRepository.findById("1001"))
                     .thenReturn(
-                            Optional.of(aggregate(PaymentStatus.PENDING)),
-                            Optional.of(aggregate(PaymentStatus.SUCCESS)));
+                            Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)),
+                            Optional.of(TestPayments.withStatus(PaymentStatus.SUCCESS)));
 
             Result<PaymentResponse> result = controller.processMockPayment(new MockPaymentRequest("1001", true));
 
@@ -112,8 +91,8 @@ class MockPaymentControllerTest {
         void processMockPayment_failure_marksFailed() {
             when(paymentRepository.findById("1001"))
                     .thenReturn(
-                            Optional.of(aggregate(PaymentStatus.PENDING)),
-                            Optional.of(aggregate(PaymentStatus.FAILED)));
+                            Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)),
+                            Optional.of(TestPayments.withStatus(PaymentStatus.FAILED)));
 
             Result<PaymentResponse> result = controller.processMockPayment(new MockPaymentRequest("1001", false));
 
@@ -131,8 +110,8 @@ class MockPaymentControllerTest {
         void mockPaymentSuccess_confirms() {
             when(paymentRepository.findById("1001"))
                     .thenReturn(
-                            Optional.of(aggregate(PaymentStatus.PENDING)),
-                            Optional.of(aggregate(PaymentStatus.SUCCESS)));
+                            Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)),
+                            Optional.of(TestPayments.withStatus(PaymentStatus.SUCCESS)));
 
             Result<PaymentResponse> result = controller.mockPaymentSuccess("1001");
 
@@ -146,8 +125,8 @@ class MockPaymentControllerTest {
         void mockPaymentFail_marksFailed() {
             when(paymentRepository.findById("1001"))
                     .thenReturn(
-                            Optional.of(aggregate(PaymentStatus.PENDING)),
-                            Optional.of(aggregate(PaymentStatus.FAILED)));
+                            Optional.of(TestPayments.withStatus(PaymentStatus.PENDING)),
+                            Optional.of(TestPayments.withStatus(PaymentStatus.FAILED)));
 
             Result<PaymentResponse> result = controller.mockPaymentFail("1001");
 
@@ -162,7 +141,8 @@ class MockPaymentControllerTest {
         @Test
         @DisplayName("模拟直接退款")
         void mockRefund_directRefund() {
-            when(paymentRepository.findById("1001")).thenReturn(Optional.of(aggregate(PaymentStatus.SUCCESS)));
+            when(paymentRepository.findById("1001"))
+                    .thenReturn(Optional.of(TestPayments.withStatus(PaymentStatus.SUCCESS)));
 
             Result<Void> result = controller.mockRefund("1001", "用户申请");
 

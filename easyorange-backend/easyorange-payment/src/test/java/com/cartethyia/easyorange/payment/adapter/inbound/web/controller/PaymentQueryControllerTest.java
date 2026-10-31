@@ -14,11 +14,7 @@ import com.cartethyia.easyorange.payment.adapter.inbound.web.request.QueryPaymen
 import com.cartethyia.easyorange.payment.adapter.inbound.web.response.PaymentResponse;
 import com.cartethyia.easyorange.payment.application.query.PaymentListQuery;
 import com.cartethyia.easyorange.payment.application.query.PaymentQueryHandler;
-import com.cartethyia.easyorange.payment.domain.aggregate.Payment;
-import com.cartethyia.easyorange.payment.domain.aggregate.PaymentReconstructSpec;
-import com.cartethyia.easyorange.payment.domain.enums.PaymentMethod;
-import com.cartethyia.easyorange.payment.domain.enums.PaymentStatus;
-import java.math.BigDecimal;
+import com.cartethyia.easyorange.payment.testsupport.TestPayments;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,26 +46,6 @@ class PaymentQueryControllerTest {
         controller = new PaymentQueryController(queryHandler, assembler);
     }
 
-    private Payment aggregate() {
-        var spec = new PaymentReconstructSpec(
-                "1001",
-                "PAY123",
-                "2001",
-                "3001",
-                new BigDecimal("100.00"),
-                BigDecimal.ZERO,
-                PaymentMethod.WECHAT,
-                PaymentStatus.SUCCESS,
-                "TXN_1",
-                null,
-                null,
-                null,
-                null,
-                null,
-                0);
-        return Payment.from(spec);
-    }
-
     @Nested
     @DisplayName("getById")
     class GetByIdTests {
@@ -77,7 +53,7 @@ class PaymentQueryControllerTest {
         @Test
         @DisplayName("按 ID 查询返回支付响应")
         void getById_returnsResponse() {
-            when(queryHandler.getPaymentById("1001", USER_ID)).thenReturn(aggregate());
+            when(queryHandler.getPaymentById("1001", USER_ID)).thenReturn(TestPayments.successful());
 
             Result<PaymentResponse> result = controller.getById(currentUser(), "1001");
 
@@ -93,7 +69,7 @@ class PaymentQueryControllerTest {
         @Test
         @DisplayName("按订单 ID 查询")
         void getByOrderId_returnsResponse() {
-            when(queryHandler.getPaymentByOrderId("2001", USER_ID)).thenReturn(aggregate());
+            when(queryHandler.getPaymentByOrderId("2001", USER_ID)).thenReturn(TestPayments.successful());
 
             Result<PaymentResponse> result = controller.getByOrderId(currentUser(), "2001");
 
@@ -108,7 +84,7 @@ class PaymentQueryControllerTest {
         @Test
         @DisplayName("返回状态响应")
         void getStatus_returnsStatus() {
-            when(queryHandler.getPaymentById("1001", USER_ID)).thenReturn(aggregate());
+            when(queryHandler.getPaymentById("1001", USER_ID)).thenReturn(TestPayments.successful());
 
             Result<PaymentStatusResponse> result = controller.getStatus(currentUser(), "1001");
 
@@ -127,7 +103,7 @@ class PaymentQueryControllerTest {
             QueryPaymentRequest request =
                     QueryPaymentRequest.builder().pageNum(1).pageSize(10).build();
             when(queryHandler.getMyPayments(eq(USER_ID), any(PaymentListQuery.class)))
-                    .thenReturn(PageResult.of(List.of(aggregate()), 1L, 1, 10));
+                    .thenReturn(PageResult.of(List.of(TestPayments.successful()), 1L, 1, 10));
 
             Result<PageResult<PaymentResponse>> result = controller.getMyPayments(currentUser(), request);
 
@@ -145,7 +121,7 @@ class PaymentQueryControllerTest {
                     .pageSize(10)
                     .build();
             when(queryHandler.queryPayments(any(PaymentListQuery.class)))
-                    .thenReturn(PageResult.of(List.of(aggregate()), 5L, 1, 10));
+                    .thenReturn(PageResult.of(List.of(TestPayments.successful()), 5L, 1, 10));
 
             Result<PageResult<PaymentResponse>> result = controller.queryPayments(request);
 

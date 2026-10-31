@@ -6,11 +6,7 @@ import com.cartethyia.easyorange.common.result.PageResult;
 import com.cartethyia.easyorange.payment.adapter.inbound.web.assembler.PaymentViewAssembler;
 import com.cartethyia.easyorange.payment.adapter.inbound.web.response.PaymentResponse;
 import com.cartethyia.easyorange.payment.domain.aggregate.Payment;
-import com.cartethyia.easyorange.payment.domain.aggregate.PaymentReconstructSpec;
-import com.cartethyia.easyorange.payment.domain.enums.PaymentMethod;
-import com.cartethyia.easyorange.payment.domain.enums.PaymentStatus;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import com.cartethyia.easyorange.payment.testsupport.TestPayments;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -21,26 +17,6 @@ class PaymentViewAssemblerTest {
 
     private final PaymentViewAssembler assembler = new PaymentViewAssembler();
 
-    private Payment aggregate() {
-        var spec = new PaymentReconstructSpec(
-                "1001",
-                "PAY123",
-                "2001",
-                "3001",
-                new BigDecimal("100.00"),
-                BigDecimal.ZERO,
-                PaymentMethod.WECHAT,
-                PaymentStatus.SUCCESS,
-                "TXN_1",
-                "用户退款",
-                LocalDateTime.of(2026, 1, 1, 10, 0),
-                "attach",
-                LocalDateTime.of(2026, 1, 1, 9, 0),
-                LocalDateTime.of(2026, 1, 1, 9, 30),
-                3);
-        return Payment.from(spec);
-    }
-
     @Nested
     @DisplayName("toPaymentResponse")
     class ToPaymentResponseTests {
@@ -48,7 +24,7 @@ class PaymentViewAssemblerTest {
         @Test
         @DisplayName("聚合根转响应，字段映射正确")
         void toPaymentResponse_mapsFields() {
-            PaymentResponse response = assembler.toPaymentResponse(aggregate());
+            PaymentResponse response = assembler.toPaymentResponse(TestPayments.full());
 
             assertThat(response.id()).isEqualTo("1001");
             assertThat(response.paymentNo()).isEqualTo("PAY123");
@@ -80,7 +56,7 @@ class PaymentViewAssemblerTest {
         @Test
         @DisplayName("分页结果转换保留分页元数据")
         void toPageResult_mapsPage() {
-            PageResult<Payment> page = PageResult.of(List.of(aggregate()), 25L, 2, 10);
+            PageResult<Payment> page = PageResult.of(List.of(TestPayments.full()), 25L, 2, 10);
 
             PageResult<PaymentResponse> result = assembler.toPageResult(page);
 

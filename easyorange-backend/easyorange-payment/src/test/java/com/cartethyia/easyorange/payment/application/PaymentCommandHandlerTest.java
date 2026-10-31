@@ -21,14 +21,13 @@ import com.cartethyia.easyorange.payment.application.command.PaymentCommandHandl
 import com.cartethyia.easyorange.payment.application.command.PaymentPhaseExecutor;
 import com.cartethyia.easyorange.payment.application.command.RefundPaymentCommand;
 import com.cartethyia.easyorange.payment.domain.aggregate.Payment;
-import com.cartethyia.easyorange.payment.domain.aggregate.PaymentReconstructSpec;
 import com.cartethyia.easyorange.payment.domain.constant.PaymentResultCode;
-import com.cartethyia.easyorange.payment.domain.enums.PaymentMethod;
 import com.cartethyia.easyorange.payment.domain.enums.PaymentStatus;
 import com.cartethyia.easyorange.payment.domain.exception.PaymentDomainException;
 import com.cartethyia.easyorange.payment.domain.port.PaymentResult;
 import com.cartethyia.easyorange.payment.domain.port.RefundResult;
 import com.cartethyia.easyorange.payment.domain.repository.PaymentRepository;
+import com.cartethyia.easyorange.payment.testsupport.TestPayments;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -76,7 +75,7 @@ class PaymentCommandHandlerTest {
 
     @BeforeEach
     void setUp() {
-        testAggregate = buildAggregate(PaymentStatus.PENDING);
+        testAggregate = TestPayments.withStatus(PaymentStatus.PENDING);
     }
 
     @Test
@@ -381,23 +380,4 @@ class PaymentCommandHandlerTest {
     /**
      * 构造测试用聚合根 — 除 status 外其余字段固定，便于不同状态场景复用。
      */
-    private static Payment buildAggregate(PaymentStatus status) {
-        var spec = new PaymentReconstructSpec(
-                "1001",
-                "PAY123",
-                "2001",
-                "3001",
-                new BigDecimal("100.00"),
-                BigDecimal.ZERO,
-                PaymentMethod.WECHAT,
-                status,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                0);
-        return Payment.from(spec);
-    }
 }

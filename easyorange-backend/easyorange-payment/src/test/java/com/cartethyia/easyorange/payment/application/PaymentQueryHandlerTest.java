@@ -7,13 +7,11 @@ import static org.mockito.Mockito.when;
 import com.cartethyia.easyorange.payment.application.query.PaymentListQuery;
 import com.cartethyia.easyorange.payment.application.query.PaymentQueryHandler;
 import com.cartethyia.easyorange.payment.domain.aggregate.Payment;
-import com.cartethyia.easyorange.payment.domain.aggregate.PaymentReconstructSpec;
 import com.cartethyia.easyorange.payment.domain.constant.PaymentResultCode;
-import com.cartethyia.easyorange.payment.domain.enums.PaymentMethod;
 import com.cartethyia.easyorange.payment.domain.enums.PaymentStatus;
 import com.cartethyia.easyorange.payment.domain.exception.PaymentDomainException;
 import com.cartethyia.easyorange.payment.domain.repository.PaymentRepository;
-import java.math.BigDecimal;
+import com.cartethyia.easyorange.payment.testsupport.TestPayments;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -36,26 +34,6 @@ class PaymentQueryHandlerTest {
 
     private static final String USER_ID = "3001";
 
-    private Payment createTestAggregate(String id, String paymentNo, PaymentStatus status) {
-        var spec = new PaymentReconstructSpec(
-                id,
-                paymentNo,
-                "2001",
-                "3001",
-                new BigDecimal("100.00"),
-                BigDecimal.ZERO,
-                PaymentMethod.WECHAT,
-                status,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                0);
-        return Payment.from(spec);
-    }
-
     @Nested
     @DisplayName("getPaymentById")
     class GetByIdTests {
@@ -63,7 +41,7 @@ class PaymentQueryHandlerTest {
         @Test
         @DisplayName("查询本人支付记录成功")
         void getById_found() {
-            Payment aggregate = createTestAggregate("1001", "PAY123", PaymentStatus.SUCCESS);
+            Payment aggregate = TestPayments.withIdentity("1001", "PAY123", PaymentStatus.SUCCESS);
             when(paymentRepository.findById("1001")).thenReturn(Optional.of(aggregate));
 
             Payment result = queryHandler.getPaymentById("1001", USER_ID);
@@ -85,7 +63,7 @@ class PaymentQueryHandlerTest {
         @Test
         @DisplayName("越权查询他人支付单 - 按记录不存在拒绝")
         void getById_ownershipMismatch_rejected() {
-            Payment aggregate = createTestAggregate("1001", "PAY123", PaymentStatus.SUCCESS);
+            Payment aggregate = TestPayments.withIdentity("1001", "PAY123", PaymentStatus.SUCCESS);
             when(paymentRepository.findById("1001")).thenReturn(Optional.of(aggregate));
 
             assertThatThrownBy(() -> queryHandler.getPaymentById("1001", "9999"))
@@ -102,7 +80,7 @@ class PaymentQueryHandlerTest {
         @Test
         @DisplayName("按订单ID查询本人支付记录成功")
         void getByOrderId_found() {
-            Payment aggregate = createTestAggregate("1001", "PAY123", PaymentStatus.PENDING);
+            Payment aggregate = TestPayments.withIdentity("1001", "PAY123", PaymentStatus.PENDING);
             when(paymentRepository.findByOrderId("2001")).thenReturn(Optional.of(aggregate));
 
             Payment result = queryHandler.getPaymentByOrderId("2001", USER_ID);
@@ -113,7 +91,7 @@ class PaymentQueryHandlerTest {
         @Test
         @DisplayName("越权按订单ID查询他人支付单 - 按记录不存在拒绝")
         void getByOrderId_ownershipMismatch_rejected() {
-            Payment aggregate = createTestAggregate("1001", "PAY123", PaymentStatus.PENDING);
+            Payment aggregate = TestPayments.withIdentity("1001", "PAY123", PaymentStatus.PENDING);
             when(paymentRepository.findByOrderId("2001")).thenReturn(Optional.of(aggregate));
 
             assertThatThrownBy(() -> queryHandler.getPaymentByOrderId("2001", "9999"))
@@ -128,7 +106,7 @@ class PaymentQueryHandlerTest {
         @Test
         @DisplayName("自动填充当前登录用户")
         void getMyPayments_usesCurrentUser() {
-            Payment aggregate = createTestAggregate("1001", "PAY123", PaymentStatus.SUCCESS);
+            Payment aggregate = TestPayments.withIdentity("1001", "PAY123", PaymentStatus.SUCCESS);
             when(paymentRepository.findByUserIdAndStatus("3001", null, 1, 20)).thenReturn(List.of(aggregate));
             when(paymentRepository.countByUserIdAndStatus("3001", null)).thenReturn(1L);
 
@@ -148,7 +126,7 @@ class PaymentQueryHandlerTest {
         @Test
         @DisplayName("按用户与状态过滤")
         void queryPayments_filtersByUserAndStatus() {
-            Payment aggregate = createTestAggregate("1001", "PAY123", PaymentStatus.REFUNDED);
+            Payment aggregate = TestPayments.withIdentity("1001", "PAY123", PaymentStatus.REFUNDED);
             when(paymentRepository.findByUserIdAndStatus("3001", PaymentStatus.REFUNDED, 2, 10))
                     .thenReturn(List.of(aggregate));
             when(paymentRepository.countByUserIdAndStatus("3001", PaymentStatus.REFUNDED))

@@ -7,14 +7,13 @@ import static org.mockito.Mockito.*;
 import com.cartethyia.easyorange.common.event.DomainEventPublisher;
 import com.cartethyia.easyorange.payment.application.command.PaymentPhaseExecutor;
 import com.cartethyia.easyorange.payment.domain.aggregate.Payment;
-import com.cartethyia.easyorange.payment.domain.aggregate.PaymentReconstructSpec;
-import com.cartethyia.easyorange.payment.domain.enums.PaymentMethod;
 import com.cartethyia.easyorange.payment.domain.enums.PaymentStatus;
 import com.cartethyia.easyorange.payment.domain.exception.PaymentDomainException;
 import com.cartethyia.easyorange.payment.domain.port.PaymentGatewayPort;
 import com.cartethyia.easyorange.payment.domain.port.PaymentResult;
 import com.cartethyia.easyorange.payment.domain.port.RefundResult;
 import com.cartethyia.easyorange.payment.domain.repository.PaymentRepository;
+import com.cartethyia.easyorange.payment.testsupport.TestPayments;
 import java.math.BigDecimal;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +50,7 @@ class PaymentPhaseExecutorTest {
 
     @BeforeEach
     void setUp() {
-        testAggregate = buildAggregate(PaymentStatus.PENDING);
+        testAggregate = TestPayments.withStatus(PaymentStatus.PENDING);
     }
 
     @Nested
@@ -73,7 +72,7 @@ class PaymentPhaseExecutorTest {
         @Test
         @DisplayName("阶段2确认：PAYING → SUCCESS 并发布事件")
         void confirmPayPhase2_success() {
-            Payment payingAggregate = buildAggregate(PaymentStatus.PAYING);
+            Payment payingAggregate = TestPayments.withStatus(PaymentStatus.PAYING);
             when(paymentRepository.findById("1001")).thenReturn(Optional.of(payingAggregate));
 
             phaseExecutor.confirmPayPhase2("1001", PaymentResult.success("TXN_123"));
@@ -95,7 +94,7 @@ class PaymentPhaseExecutorTest {
         @Test
         @DisplayName("回退支付状态：PAYING → PENDING")
         void rollbackPayStatus_success() {
-            Payment payingAggregate = buildAggregate(PaymentStatus.PAYING);
+            Payment payingAggregate = TestPayments.withStatus(PaymentStatus.PAYING);
             when(paymentRepository.findById("1001")).thenReturn(Optional.of(payingAggregate));
 
             phaseExecutor.rollbackPayStatus("1001");
@@ -112,7 +111,7 @@ class PaymentPhaseExecutorTest {
         @Test
         @DisplayName("阶段1预处理：SUCCESS → REFUNDING")
         void prepareRefundPhase1_success() {
-            Payment paidAggregate = buildAggregate(PaymentStatus.SUCCESS);
+            Payment paidAggregate = TestPayments.withStatus(PaymentStatus.SUCCESS);
             when(paymentRepository.findById("1001")).thenReturn(Optional.of(paidAggregate));
 
             phaseExecutor.prepareRefundPhase1("1001", new BigDecimal("100.00"));
@@ -124,7 +123,7 @@ class PaymentPhaseExecutorTest {
         @Test
         @DisplayName("阶段1预处理：退款金额为空时以支付金额为默认")
         void prepareRefundPhase1_nullAmount_usesAggregateAmount() {
-            Payment paidAggregate = buildAggregate(PaymentStatus.SUCCESS);
+            Payment paidAggregate = TestPayments.withStatus(PaymentStatus.SUCCESS);
             when(paymentRepository.findById("1001")).thenReturn(Optional.of(paidAggregate));
 
             phaseExecutor.prepareRefundPhase1("1001", null);
@@ -136,7 +135,7 @@ class PaymentPhaseExecutorTest {
         @Test
         @DisplayName("阶段2确认：REFUNDING → REFUNDED 并发布事件")
         void confirmRefundPhase2_success() {
-            Payment refundingAggregate = buildAggregate(PaymentStatus.REFUNDING);
+            Payment refundingAggregate = TestPayments.withStatus(PaymentStatus.REFUNDING);
             when(paymentRepository.findById("1001")).thenReturn(Optional.of(refundingAggregate));
 
             phaseExecutor.confirmRefundPhase2("1001", RefundResult.success("REF_123"), new BigDecimal("100.00"));
@@ -149,7 +148,7 @@ class PaymentPhaseExecutorTest {
         @Test
         @DisplayName("回退退款状态：REFUNDING → SUCCESS")
         void rollbackRefundStatus_success() {
-            Payment refundingAggregate = buildAggregate(PaymentStatus.REFUNDING);
+            Payment refundingAggregate = TestPayments.withStatus(PaymentStatus.REFUNDING);
             when(paymentRepository.findById("1001")).thenReturn(Optional.of(refundingAggregate));
 
             phaseExecutor.rollbackRefundStatus("1001");
@@ -164,23 +163,4 @@ class PaymentPhaseExecutorTest {
     /**
      * 构造测试用聚合根 — 除 status 外其余字段固定，便于不同状态场景复用。
      */
-    private static Payment buildAggregate(PaymentStatus status) {
-        var spec = new PaymentReconstructSpec(
-                "1001",
-                "PAY123",
-                "2001",
-                "3001",
-                new BigDecimal("100.00"),
-                BigDecimal.ZERO,
-                PaymentMethod.WECHAT,
-                status,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                0);
-        return Payment.from(spec);
-    }
 }
