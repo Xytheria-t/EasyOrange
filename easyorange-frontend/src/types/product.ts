@@ -86,7 +86,5 @@ export interface Category {
     parentId: string | null;
     level?: number;
     sortOrder?: number;
-    /** 后端返回的是 0/1 数字（与 admin 侧一致），不是枚举名字符串。 */
-    status?: number;
     productCount?: number;
 }

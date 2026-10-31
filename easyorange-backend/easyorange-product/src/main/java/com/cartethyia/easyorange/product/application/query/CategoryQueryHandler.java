@@ -6,7 +6,6 @@ import com.cartethyia.easyorange.product.application.query.readmodel.CategoryRea
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,22 +39,13 @@ public class CategoryQueryHandler {
                 .toList();
 
         // 统一用「含子分类」口径：递归 CTE 下叶子分类的结果与直接挂载计数相同（无子分类可聚合），
-        // 一级分类则拿到整棵子树的聚合数。旧实现在这里按 parentId 是否为空分两个方法，
-        // 差别只来自单层 JOIN 的能力限制，CTE 之后没有区别了。
+        // 一级分类则拿到整棵子树的聚合数，不必按 parentId 是否为空分两条查询。
         Map<String, Long> productCountMap =
                 categoryQueryRepository.countOnlineProductsByCategoryIdsWithChildren(categoryIds);
 
         return categories.stream()
-                .map(cat -> new CategoryReadModel(
-                        cat.id(),
-                        cat.name(),
-                        cat.parentId(),
-                        cat.level(),
-                        cat.icon(),
-                        cat.sortOrder(),
-                        cat.status(),
-                        cat.createTime(),
+                .map(cat -> cat.withProductCount(
                         productCountMap.getOrDefault(cat.id(), 0L).intValue()))
-                .collect(Collectors.toList());
+                .toList();
     }
 }

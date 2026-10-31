@@ -15,4 +15,10 @@ public record CategoryReadModel(
         CategoryStatus status,
         LocalDateTime createTime,
         Integer productCount)
-        implements Serializable {}
+        implements Serializable {
+
+    /** 富化商品计数 —— 缓存里存的是未计数版本，计数随商品上下架变化，不进分类缓存。 */
+    public CategoryReadModel withProductCount(Integer count) {
+        return new CategoryReadModel(id, name, parentId, level, icon, sortOrder, status, createTime, count);
+    }
+}

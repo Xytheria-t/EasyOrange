@@ -1,7 +1,6 @@
 package com.cartethyia.easyorange.product.adapter.outbound.persistence.category;
 
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
 import com.cartethyia.easyorange.common.entity.BaseDO;
 import com.cartethyia.easyorange.product.domain.enums.CategoryStatus;
 import lombok.AllArgsConstructor;
@@ -24,7 +23,4 @@ public class CategoryDO extends BaseDO {
     private String icon;
     private Integer sortOrder;
     private CategoryStatus status;
-
-    @Version
-    private Integer version;
 }

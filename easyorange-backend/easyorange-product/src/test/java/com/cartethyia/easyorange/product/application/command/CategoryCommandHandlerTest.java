@@ -32,6 +32,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 分类命令处理器测试 — 覆盖聚合之外、需要查库才能判定的那些规则。
@@ -146,9 +148,10 @@ class CategoryCommandHandlerTest {
             Category leaf = category(LEAF_ID, "折叠屏", MID_ID, 3);
 
             when(categoryRepository.findById(CategoryId.of(MID_ID))).thenReturn(Optional.of(mid));
-            when(categoryRepository.findChildren(CategoryId.of(MID_ID))).thenReturn(List.of(leaf));
-            when(categoryRepository.findChildren(CategoryId.of(LEAF_ID))).thenReturn(List.of());
-            when(categoryRepository.findChildren(CategoryId.of(ROOT_ID))).thenReturn(List.of(mid));
+            when(categoryRepository.findSubtreeIds(CategoryId.of(MID_ID)))
+                    .thenReturn(List.of(CategoryId.of(MID_ID), CategoryId.of(LEAF_ID)));
+            when(categoryRepository.findByIds(List.of(CategoryId.of(MID_ID), CategoryId.of(LEAF_ID))))
+                    .thenReturn(List.of(mid, leaf));
             when(categoryRepository.update(any(Category.class))).thenAnswer(call -> call.getArgument(0));
 
             handler.moveCategory(MID_ID, null);
@@ -169,6 +172,8 @@ class CategoryCommandHandlerTest {
                     .singleElement()
                     .satisfies(c -> assertThat(c.getLevel()).isEqualTo(2));
             verify(categoryCachePort).evictAll();
+            // 子树走「CTE 取 id + 批量取实体」，不再逐层 findChildren
+            verify(categoryRepository, never()).findChildren(any());
             assertThat(root.getLevel()).isEqualTo(1);
         }
 
@@ -180,8 +185,10 @@ class CategoryCommandHandlerTest {
 
             when(categoryRepository.findById(CategoryId.of(ROOT_ID))).thenReturn(Optional.of(root));
             when(categoryRepository.findById(CategoryId.of(MID_ID))).thenReturn(Optional.of(mid));
-            when(categoryRepository.findChildren(CategoryId.of(ROOT_ID))).thenReturn(List.of(mid));
-            when(categoryRepository.findChildren(CategoryId.of(MID_ID))).thenReturn(List.of());
+            when(categoryRepository.findSubtreeIds(CategoryId.of(ROOT_ID)))
+                    .thenReturn(List.of(CategoryId.of(ROOT_ID), CategoryId.of(MID_ID)));
+            when(categoryRepository.findByIds(List.of(CategoryId.of(ROOT_ID), CategoryId.of(MID_ID))))
+                    .thenReturn(List.of(root, mid));
 
             assertThatThrownBy(() -> handler.moveCategory(ROOT_ID, MID_ID))
                     .isInstanceOf(ProductDomainException.class)
@@ -199,12 +206,12 @@ class CategoryCommandHandlerTest {
             Category rootB = category("other-root", "书籍教材", null, 1);
 
             when(categoryRepository.findById(CategoryId.of(ROOT_ID))).thenReturn(Optional.of(rootA));
-            when(categoryRepository.findById(CategoryId.of(MID_ID))).thenReturn(Optional.of(midA));
-            when(categoryRepository.findById(CategoryId.of(LEAF_ID))).thenReturn(Optional.of(leafA));
             when(categoryRepository.findById(CategoryId.of("other-root"))).thenReturn(Optional.of(rootB));
-            when(categoryRepository.findChildren(CategoryId.of(ROOT_ID))).thenReturn(List.of(midA));
-            when(categoryRepository.findChildren(CategoryId.of(MID_ID))).thenReturn(List.of(leafA));
-            when(categoryRepository.findChildren(CategoryId.of(LEAF_ID))).thenReturn(List.of());
+            when(categoryRepository.findSubtreeIds(CategoryId.of(ROOT_ID)))
+                    .thenReturn(List.of(CategoryId.of(ROOT_ID), CategoryId.of(MID_ID), CategoryId.of(LEAF_ID)));
+            when(categoryRepository.findByIds(
+                            List.of(CategoryId.of(ROOT_ID), CategoryId.of(MID_ID), CategoryId.of(LEAF_ID))))
+                    .thenReturn(List.of(rootA, midA, leafA));
             when(categoryRepository.update(any(Category.class))).thenAnswer(call -> call.getArgument(0));
 
             // 整棵 3 级子树挂到另一个 1 级下 -> 最深会变 4 级，按不变量应被拒
@@ -224,10 +231,11 @@ class CategoryCommandHandlerTest {
             Category otherRoot = category("other-root", "书籍教材", null, 1);
 
             when(categoryRepository.findById(CategoryId.of(MID_ID))).thenReturn(Optional.of(midA));
-            when(categoryRepository.findById(CategoryId.of(LEAF_ID))).thenReturn(Optional.of(leafA));
             when(categoryRepository.findById(CategoryId.of("other-root"))).thenReturn(Optional.of(otherRoot));
-            when(categoryRepository.findChildren(CategoryId.of(MID_ID))).thenReturn(List.of(leafA));
-            when(categoryRepository.findChildren(CategoryId.of(LEAF_ID))).thenReturn(List.of());
+            when(categoryRepository.findSubtreeIds(CategoryId.of(MID_ID)))
+                    .thenReturn(List.of(CategoryId.of(MID_ID), CategoryId.of(LEAF_ID)));
+            when(categoryRepository.findByIds(List.of(CategoryId.of(MID_ID), CategoryId.of(LEAF_ID))))
+                    .thenReturn(List.of(midA, leafA));
             when(categoryRepository.update(any(Category.class))).thenAnswer(call -> call.getArgument(0));
 
             handler.moveCategory(MID_ID, "other-root");
@@ -324,6 +332,30 @@ class CategoryCommandHandlerTest {
             verify(categoryRepository).update(captor.capture());
             assertThat(captor.getValue().getStatus()).isEqualTo(CategoryStatus.DISABLED);
             verify(categoryCachePort).evictAll();
+        }
+    }
+
+    @Nested
+    @DisplayName("缓存失效时机")
+    class CacheEvictionTests {
+
+        @Test
+        @DisplayName("事务内写：提交前不动缓存，提交后才整份失效")
+        void evictsOnlyAfterCommit() {
+            when(categoryRepository.findSiblings(any(), any())).thenReturn(List.of());
+            when(categoryRepository.insert(any(Category.class))).thenAnswer(call -> call.getArgument(0));
+
+            TransactionSynchronizationManager.initSynchronization();
+            try {
+                handler.createCategory("新分类", null, null, 0);
+                verify(categoryCachePort, never()).evictAll();
+
+                TransactionSynchronizationManager.getSynchronizations()
+                        .forEach(TransactionSynchronization::afterCommit);
+                verify(categoryCachePort).evictAll();
+            } finally {
+                TransactionSynchronizationManager.clearSynchronization();
+            }
         }
     }
 }

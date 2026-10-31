@@ -1,10 +1,8 @@
 package com.cartethyia.easyorange.product.adapter.outbound.persistence.category;
 
-import com.cartethyia.easyorange.common.idgen.IdGenerator;
 import com.cartethyia.easyorange.product.domain.aggregate.Category;
 import com.cartethyia.easyorange.product.domain.valueobject.CategoryId;
 import com.cartethyia.easyorange.product.domain.valueobject.CategoryName;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,12 +13,9 @@ import org.springframework.stereotype.Component;
  * 而「移到一级」必须能把 {@code parent_id} 写成 NULL。
  */
 @Component
-@RequiredArgsConstructor
 public class CategoryConverter {
 
-    private final IdGenerator idGenerator;
-
-    /** 聚合 → DO（新增时分配 UUID v7 主键：{@code BaseDO.id} 是 {@code IdType.INPUT}，MP 不兜底）。 */
+    /** 聚合 → DO（主键由应用层生成后随聚合传入：{@code BaseDO.id} 是 {@code IdType.INPUT}，MP 不兜底）。 */
     public CategoryDO toEntity(Category category) {
         CategoryDO entity = CategoryDO.builder()
                 .name(category.getName().value())
@@ -31,7 +26,7 @@ public class CategoryConverter {
                 .sortOrder(category.getSortOrder())
                 .status(category.getStatus())
                 .build();
-        entity.setId(category.getId() != null ? category.getId().value() : idGenerator.generateId());
+        entity.setId(category.getId().value());
         if (category.getCreateTime() != null) {
             entity.setCreateTime(category.getCreateTime());
         }

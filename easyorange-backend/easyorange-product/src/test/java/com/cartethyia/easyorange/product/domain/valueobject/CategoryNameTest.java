@@ -33,4 +33,11 @@ class CategoryNameTest {
     void of_shouldBuildSameValue() {
         assertThat(CategoryName.of("电子数码").value()).isEqualTo("电子数码");
     }
+
+    @Test
+    @DisplayName("首尾空白在值对象边界裁掉（否则「手机」与「手机 」会成为两个同级分类）")
+    void create_withSurroundingWhitespace_strips() {
+        assertThat(new CategoryName("  电子数码  ").value()).isEqualTo("电子数码");
+        assertThat(CategoryName.of("  电子数码  ")).isEqualTo(CategoryName.of("电子数码"));
+    }
 }

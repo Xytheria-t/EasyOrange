@@ -7,6 +7,7 @@ import com.cartethyia.easyorange.admin.domain.port.AdminCategoryPort;
 import com.cartethyia.easyorange.admin.domain.port.AdminCategoryWritePort;
 import com.cartethyia.easyorange.admin.domain.port.AdminCategoryWritePort.CategoryWriteResult;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,17 +49,13 @@ public class AdminCategoryAppService {
      * 更新分类 — 挂载点变化先走移动路径，再走属性更新路径。
      * <p>
      * 两条路径分开是刻意的：移动要写 {@code parent_id = NULL} 并平移整棵子树的 level，
-     * 与「改个名字」是完全不同的操作，混在一起正是旧实现静默丢失 parent_id 更新的根因。
+     * 与「改个名字」是完全不同的操作，混在一起会静默丢失 parent_id 的置空。
      */
     @Transactional(rollbackFor = Exception.class)
     public CategoryWriteResult updateCategory(String id, CategoryUpdateCommand command) {
         CategoryView existing =
                 adminCategoryPort.getCategory(id).orElseThrow(() -> AdminDomainException.categoryNotFound(id));
-        // 一级分类的 parentId 就是 null，所以「是否找到」不能靠 map(parentId) 判断 ——
-        // Optional.map 遇 null 会退化成 empty，根分类会被误判成不存在。
-        String currentParentId = existing.parentId();
-        boolean parentChanged =
-                command.parentId() != null ? !command.parentId().equals(currentParentId) : currentParentId != null;
+        boolean parentChanged = !Objects.equals(command.parentId(), existing.parentId());
 
         if (parentChanged) {
             categoryWritePort.moveCategory(id, command.parentId());

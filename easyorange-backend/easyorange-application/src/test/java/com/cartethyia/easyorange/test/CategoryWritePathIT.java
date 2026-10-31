@@ -219,7 +219,7 @@ class CategoryWritePathIT {
                 .toList();
         assertThat(enabledNames).doesNotContain(childId);
 
-        // 后台仍看得到（includeDisabled 走的是另一条查询）
+        // 后台仍看得到（findByIds 不过滤 status）
         assertThat(queryRepository.findByIds(List.of(childId)))
                 .singleElement()
                 .satisfies(r -> assertThat(r.status()).isEqualTo(CategoryStatus.DISABLED));

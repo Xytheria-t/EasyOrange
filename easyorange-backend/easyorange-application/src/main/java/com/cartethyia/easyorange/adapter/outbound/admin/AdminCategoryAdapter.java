@@ -45,8 +45,7 @@ public class AdminCategoryAdapter implements AdminCategoryPort {
     @Transactional(readOnly = true)
     public List<CategoryView> listCategories(String parentId) {
         String normalized = (parentId == null || parentId.isBlank()) ? null : parentId;
-        // 不过滤禁用：后台要能看见并恢复被禁用的分类。端口曾留 includeDisabled 形参，
-        // 但唯一调用点恒传 true —— C 端走 categoryTree 那条已过滤的路径
+        // 不过滤禁用：后台要能看见并恢复被禁用的分类；C 端走 categoryTree 那条已过滤的路径
         List<Category> rows = categoryRepository.findChildren(normalized != null ? CategoryId.of(normalized) : null);
         return enrich(rows);
     }

@@ -197,7 +197,7 @@ export const adminApi = {
     },
 
     createCategory(data: CategoryCreateRequest) {
-        return request<number>(`${ADMIN_API_PREFIX}/categories`, {
+        return request<CategoryResponse>(`${ADMIN_API_PREFIX}/categories`, {
             method: 'POST',
             body: data,
         });

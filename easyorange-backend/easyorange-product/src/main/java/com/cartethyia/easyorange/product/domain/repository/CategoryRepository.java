@@ -9,14 +9,14 @@ import java.util.Optional;
  * 分类聚合仓储 — 写侧（增删改）与树结构查询。
  * <p>
  * 读侧（C 端列表、计数、MCP 工具面）走 {@code CategoryQueryRepository} + 缓存，刻意与本端口分离：
- * 高频读不该每次都过聚合装配，也就不该被写侧的乐观锁与事件拖累。
+ * 高频读不该每次都过聚合装配，也不该被写侧的校验与逐行更新拖累。
  */
 public interface CategoryRepository {
 
-    /** 新增分类（主键由适配器分配）。 */
+    /** 新增分类（主键随聚合传入，由应用层生成）。 */
     Category insert(Category category);
 
-    /** 更新分类（保留主键与乐观锁版本）。 */
+    /** 更新分类（保留主键）。 */
     Category update(Category category);
 
     /** 逻辑删除。 */

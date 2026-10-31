@@ -9,12 +9,13 @@ import com.cartethyia.easyorange.product.domain.exception.ProductDomainException
 import com.cartethyia.easyorange.product.domain.repository.CategoryRepository;
 import com.cartethyia.easyorange.product.domain.valueobject.CategoryId;
 import com.cartethyia.easyorange.product.domain.valueobject.CategoryName;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 分类写侧 — 增删改与状态切换，**不变量在这里编排**。
@@ -22,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 分工：单个节点内的判定（层级算术、环、深度）由 {@link Category} 自己判；需要查库的判定
  * （同级重名、子树节点集合、关联商品数）由本类取数后交给聚合或直接拒绝。
  * <p>
- * 写完统一 {@code evictAll} 整份分类缓存：类目树是低频写（运营偶尔调一次），
- * 逐 key 枚举受影响的 level/parent 组合极易漏（漏一个就是脏数据），整份失效的代价可忽略。
+ * 写完统一 {@code evictAll} 整份分类缓存，且推迟到事务提交后：提交前清空会被并发读把旧值重新灌回缓存。
+ * 类目树是低频写（运营偶尔调一次），逐 key 枚举受影响的 level/parent 组合极易漏，整份失效的代价可忽略。
  */
 @Service
 @RequiredArgsConstructor
@@ -44,12 +45,13 @@ public class CategoryCommandHandler {
     @Transactional(rollbackFor = Exception.class)
     public Category createCategory(String name, String parentId, String icon, Integer sortOrder) {
         Category parent = resolveParent(parentId);
-        requireUniqueName(name, parentId, null);
+        CategoryName categoryName = CategoryName.of(name);
+        requireUniqueName(categoryName.value(), parentId, null);
 
-        Category created = Category.create(
-                CategoryId.of(idGenerator.generateId()), CategoryName.of(name), parent, icon, sortOrder);
+        Category created =
+                Category.create(CategoryId.of(idGenerator.generateId()), categoryName, parent, icon, sortOrder);
         Category saved = categoryRepository.insert(created);
-        categoryCachePort.evictAll();
+        evictCacheAfterCommit();
         return saved;
     }
 
@@ -64,11 +66,14 @@ public class CategoryCommandHandler {
     public Category updateCategory(String id, String name, Integer sortOrder, String icon, Integer status) {
         Category updated = findOrThrow(id);
 
-        if (name != null && !name.equals(updated.getName().value())) {
-            String parentId =
-                    updated.getParentId() != null ? updated.getParentId().value() : null;
-            requireUniqueName(name, parentId, id);
-            updated = updated.rename(CategoryName.of(name));
+        if (name != null) {
+            CategoryName newName = CategoryName.of(name);
+            if (!newName.equals(updated.getName())) {
+                String parentId =
+                        updated.getParentId() != null ? updated.getParentId().value() : null;
+                requireUniqueName(newName.value(), parentId, id);
+                updated = updated.rename(newName);
+            }
         }
         if (sortOrder != null) {
             updated = updated.changeSortOrder(sortOrder);
@@ -81,7 +86,7 @@ public class CategoryCommandHandler {
         }
 
         Category saved = categoryRepository.update(updated);
-        categoryCachePort.evictAll();
+        evictCacheAfterCommit();
         return saved;
     }
 
@@ -98,7 +103,7 @@ public class CategoryCommandHandler {
         Category existing = findOrThrow(id);
         Category newParent = resolveParent(newParentId);
 
-        // 一次性载入整棵子树：类目量级是百级，全量进内存比逐层回溯查库更快也更好推理
+        // 一次递归 CTE 拿子树 id、一次批量查询拿实体：类目是百级，比逐层 findChildren 少 N 次往返
         List<Category> subtree = loadSubtree(existing);
         int subtreeHeight = subtreeHeight(subtree, existing.getLevel());
 
@@ -118,7 +123,7 @@ public class CategoryCommandHandler {
             }
         }
 
-        categoryCachePort.evictAll();
+        evictCacheAfterCommit();
         return saved;
     }
 
@@ -127,7 +132,7 @@ public class CategoryCommandHandler {
     public void updateCategoryStatus(String id, CategoryStatus status) {
         Category existing = findOrThrow(id);
         categoryRepository.update(existing.changeStatus(status));
-        categoryCachePort.evictAll();
+        evictCacheAfterCommit();
     }
 
     /**
@@ -151,10 +156,27 @@ public class CategoryCommandHandler {
         }
 
         categoryRepository.delete(existing.getId());
-        categoryCachePort.evictAll();
+        evictCacheAfterCommit();
     }
 
     // ── 私有 ──
+
+    /**
+     * 提交后再清缓存：事务未提交时清空，并发读会把提交前的旧列表重新写回缓存；
+     * 回滚则本就不该失效。
+     */
+    private void evictCacheAfterCommit() {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            categoryCachePort.evictAll();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                categoryCachePort.evictAll();
+            }
+        });
+    }
 
     private Category resolveParent(String parentId) {
         if (parentId == null || parentId.isBlank()) {
@@ -184,17 +206,8 @@ public class CategoryCommandHandler {
 
     /** 载入自身及其全部子孙（含禁用节点：脏数据也得能算清层级）。 */
     private List<Category> loadSubtree(Category root) {
-        List<Category> collected = new ArrayList<>();
-        collected.add(root);
-        collectDescendants(CategoryId.of(root.getId().value()), collected);
-        return collected;
-    }
-
-    private void collectDescendants(CategoryId parentId, List<Category> collected) {
-        for (Category child : categoryRepository.findChildren(parentId)) {
-            collected.add(child);
-            collectDescendants(child.getId(), collected);
-        }
+        List<CategoryId> ids = categoryRepository.findSubtreeIds(root.getId());
+        return ids.isEmpty() ? List.of(root) : categoryRepository.findByIds(ids);
     }
 
     /**

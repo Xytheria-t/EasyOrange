@@ -75,7 +75,18 @@ describe('useCreateCategory', () => {
                 return HttpResponse.json({
                     code: 'A0000',
                     message: 'success',
-                    data: 1,
+                    data: {
+                        id: '2',
+                        name: '新分类',
+                        parentId: null,
+                        parentName: null,
+                        level: 1,
+                        sortOrder: 1,
+                        status: 1,
+                        productCount: 0,
+                        createTime: null,
+                        children: [],
+                    },
                     timestamp: Date.now(),
                 });
             })
@@ -83,10 +94,10 @@ describe('useCreateCategory', () => {
 
         const { result } = renderHook(() => useCreateCategory(), { wrapper: Wrapper });
 
-        result.current.mutate({ name: '新分类', parentId: '0', sortOrder: 1 });
+        result.current.mutate({ name: '新分类', sortOrder: 1 });
 
         await waitFor(() => expect(result.current.isSuccess).toBe(true));
-        expect(result.current.data).toBe(1);
+        expect(result.current.data?.id).toBe('2');
     });
 });
 
