@@ -90,21 +90,12 @@ public class FileService {
 
     @Transactional(readOnly = true)
     public UploadFileVO getFileInfo(String fileId) {
-        var entity = uploadFileMapper.selectById(fileId);
-        if (entity == null) throw FileException.of(FileResultCode.FILE_NOT_FOUND, "文件不存在");
-        return toVo(entity);
+        return toVo(requireFile(fileId));
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void deleteFile(String fileId) {
-        var entity = uploadFileMapper.selectById(fileId);
-        if (entity == null) throw FileException.of(FileResultCode.FILE_NOT_FOUND, "文件不存在");
-
-        var userId = SecurityContextUtil.getCurrentUserId().orElseThrow(() -> BusinessException.of("用户未登录"));
-
-        if (!Objects.equals(entity.getUploaderId(), userId)) {
-            throw BusinessException.of("无权限删除该文件");
-        }
+        var entity = requireOwnedFile(fileId, "无权限删除该文件");
 
         try {
             fileStorage.delete(entity.getStorageKey());
@@ -117,14 +108,8 @@ public class FileService {
 
     @Transactional(rollbackFor = Exception.class)
     public void bindBusiness(String fileId, String businessType, String businessId) {
-        var entity = uploadFileMapper.selectById(fileId);
-        if (entity == null) throw FileException.of(FileResultCode.FILE_NOT_FOUND, "文件不存在");
-
-        // 与 deleteFile 同一道闸：读接口匿名（前端直接把 /api/file/... 当 <img src>），鉴权只能落在服务层
-        var userId = SecurityContextUtil.getCurrentUserId().orElseThrow(() -> BusinessException.of("用户未登录"));
-        if (!Objects.equals(entity.getUploaderId(), userId)) {
-            throw BusinessException.of("无权限操作该文件");
-        }
+        // 读接口匿名（前端直接把 /api/file/... 当 <img src>），归属鉴权只能落在服务层 —— 与 deleteFile 同一道闸
+        var entity = requireOwnedFile(fileId, "无权限操作该文件");
 
         entity.setBusinessType(businessType);
         entity.setBusinessId(businessId);
@@ -146,9 +131,7 @@ public class FileService {
 
     @Transactional(readOnly = true)
     public Resource downloadFile(String fileId) {
-        var entity = uploadFileMapper.selectById(fileId);
-        if (entity == null) throw FileException.of(FileResultCode.FILE_NOT_FOUND, "文件不存在");
-
+        var entity = requireFile(fileId);
         var path = fileStorage.getPath(entity.getStorageKey());
         if (!path.toFile().exists()) {
             log.error("文件不存在：fileId={}", fileId);
@@ -156,6 +139,23 @@ public class FileService {
         }
         log.info("action=prepare_download, fileId={}, fileName={}", fileId, entity.getFileName());
         return new FileSystemResource(path);
+    }
+
+    /** 加载或抛：四条读/写路径共用的 not-found 语义。 */
+    private UploadFileDO requireFile(String fileId) {
+        var entity = uploadFileMapper.selectById(fileId);
+        if (entity == null) throw FileException.of(FileResultCode.FILE_NOT_FOUND, "文件不存在");
+        return entity;
+    }
+
+    /** 归属闸：登录态 + 上传者比对，唯一鉴权点（文案随调用方语义）。 */
+    private UploadFileDO requireOwnedFile(String fileId, String deniedMessage) {
+        var entity = requireFile(fileId);
+        var userId = SecurityContextUtil.getCurrentUserId().orElseThrow(() -> BusinessException.of("用户未登录"));
+        if (!Objects.equals(entity.getUploaderId(), userId)) {
+            throw BusinessException.of(deniedMessage);
+        }
+        return entity;
     }
 
     private static UploadFileVO toVo(UploadFileDO entity) {

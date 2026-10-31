@@ -106,11 +106,7 @@ public class TokenServiceImpl implements TokenService {
 
     @Override
     public String createRefreshToken(String userId) {
-        var token = generateToken();
-        var hash = sha256(token);
-        stringRedisTemplate.opsForValue().set(SESSION_KEY + hash, userId, ttlSeconds(), TimeUnit.SECONDS);
-        stringRedisTemplate.opsForSet().add(USER_KEY + userId, hash);
-        return token;
+        return issueSession(userId);
     }
 
     @Override
@@ -134,21 +130,9 @@ public class TokenServiceImpl implements TokenService {
         }
 
         // 消费旧 token
-        stringRedisTemplate.delete(SESSION_KEY + hash);
-        stringRedisTemplate
-                .opsForValue()
-                .set(
-                        USED_KEY + hash,
-                        userId + ":" + System.currentTimeMillis(),
-                        USED_MARKER_TTL_SECONDS,
-                        TimeUnit.SECONDS);
-        stringRedisTemplate.opsForSet().remove(USER_KEY + userId, hash);
+        consumeSession(hash, userId);
 
-        // 签发新 token（同用户新会话）
-        var newToken = generateToken();
-        var newHash = sha256(newToken);
-        stringRedisTemplate.opsForValue().set(SESSION_KEY + newHash, userId, ttlSeconds(), TimeUnit.SECONDS);
-        stringRedisTemplate.opsForSet().add(USER_KEY + userId, newHash);
+        var newToken = issueSession(userId);
         return new TokenRotation(userId, newToken);
     }
 
@@ -159,6 +143,20 @@ public class TokenServiceImpl implements TokenService {
         if (userId == null) {
             return;
         }
+        consumeSession(hash, userId);
+    }
+
+    /** 签发新 opaque 会话：生成 token → SHA-256 → SESSION 写 userId（TTL=refresh 有效期）→ 登记进用户会话集。 */
+    private String issueSession(String userId) {
+        var token = generateToken();
+        var hash = sha256(token);
+        stringRedisTemplate.opsForValue().set(SESSION_KEY + hash, userId, ttlSeconds(), TimeUnit.SECONDS);
+        stringRedisTemplate.opsForSet().add(USER_KEY + userId, hash);
+        return token;
+    }
+
+    /** 消费旧会话：删 SESSION、落 USED 复用检测标记（TTL 600s）、移出用户会话集 —— rotate 与 revoke 共用。 */
+    private void consumeSession(String hash, String userId) {
         stringRedisTemplate.delete(SESSION_KEY + hash);
         stringRedisTemplate
                 .opsForValue()

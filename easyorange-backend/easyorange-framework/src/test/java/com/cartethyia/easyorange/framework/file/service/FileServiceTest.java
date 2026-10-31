@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.common.exception.BusinessException;
+import com.cartethyia.easyorange.common.exception.file.FileException;
 import com.cartethyia.easyorange.common.exception.file.FileSizeLimitExceededException;
 import com.cartethyia.easyorange.common.exception.file.InvalidExtensionException;
 import com.cartethyia.easyorange.common.idgen.IdGenerator;
@@ -18,6 +19,7 @@ import com.cartethyia.easyorange.framework.file.entity.StorageType;
 import com.cartethyia.easyorange.framework.file.entity.UploadFileDO;
 import com.cartethyia.easyorange.framework.file.mapper.UploadFileMapper;
 import com.cartethyia.easyorange.framework.file.storage.FileStoragePort;
+import java.io.Serializable;
 import java.util.Base64;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -141,5 +143,47 @@ class FileServiceTest {
                 .hasMessageContaining("未登录");
 
         verify(uploadFileMapper, never()).insert(any(UploadFileDO.class));
+    }
+
+    @Test
+    @DisplayName("deleteFile：文件不存在抛 FILE_NOT_FOUND")
+    void deleteFile_notFound_throws() {
+        when(uploadFileMapper.selectById("f-1")).thenReturn(null);
+
+        assertThatThrownBy(() -> newService().deleteFile("f-1")).isInstanceOf(FileException.class);
+        verify(uploadFileMapper, never()).deleteById((Serializable) any());
+    }
+
+    @Test
+    @DisplayName("deleteFile：非上传者无权限（读接口匿名，服务层是唯一鉴权点）")
+    void deleteFile_notOwner_throws() {
+        when(uploadFileMapper.selectById("f-1")).thenReturn(entityWithUploader("999"));
+        loginAs("1");
+
+        assertThatThrownBy(() -> newService().deleteFile("f-1"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("无权限");
+        verify(uploadFileMapper, never()).deleteById((Serializable) any());
+    }
+
+    @Test
+    @DisplayName("deleteFile：上传者本人删除存储层文件与元数据行")
+    void deleteFile_owner_deletesStorageAndRow() throws java.io.IOException {
+        when(uploadFileMapper.selectById("f-1")).thenReturn(entityWithUploader("1"));
+        loginAs("1");
+
+        newService().deleteFile("f-1");
+
+        verify(fileStorage).delete(any());
+        verify(uploadFileMapper).deleteById("f-1");
+    }
+
+    private UploadFileDO entityWithUploader(String uploaderId) {
+        var entity = new UploadFileDO();
+        entity.setId("f-1");
+        entity.setFileName("a.png");
+        entity.setStorageKey("k/a.png");
+        entity.setUploaderId(uploaderId);
+        return entity;
     }
 }

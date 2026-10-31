@@ -168,9 +168,6 @@ public class SlowSqlInterceptor implements Interceptor {
                 value = parameterObject;
             } else if (boundSql.hasAdditionalParameter(property)) {
                 value = boundSql.getAdditionalParameter(property);
-            } else if (property.startsWith("__frch_")) {
-                // MyBatis-Plus / foreach 生成的参数
-                value = metaObject.getValue(property);
             } else {
                 value = metaObject.getValue(property);
             }
