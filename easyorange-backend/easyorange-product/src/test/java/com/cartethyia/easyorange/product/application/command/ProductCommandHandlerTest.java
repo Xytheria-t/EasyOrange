@@ -214,6 +214,34 @@ class ProductCommandHandlerTest {
     }
 
     @Test
+    @DisplayName("重复扣减投递时库存已被后续订单消耗到不足本次数量——幂等落账权先于超卖守卫，应静默跳过而非抛超卖")
+    void decrementStock_redeliveryAfterStockConsumedBelowQuantity_shouldSkipSilently() {
+        var lowStockProduct = ProductTestFixture.onlineProductWithStock(1);
+        when(productRepository.findById(any(ProductId.class))).thenReturn(Optional.of(lowStockProduct));
+        when(stockLedgerRepository.recordIfAbsent(any())).thenReturn(false);
+
+        commandHandler.decrementStock("order-1", PRODUCT_ID, 2);
+
+        verify(productRepository, never()).save(any());
+        verify(domainEventPublisher, never()).publish(any());
+        verify(businessMetricsService).incrementStockChangeSkipped();
+    }
+
+    @Test
+    @DisplayName("重复恢复投递时商品已下架——幂等落账权先于状态守卫，应静默跳过而非抛非法状态")
+    void restoreStock_redeliveryAfterProductOffline_shouldSkipSilently() {
+        var offlineProduct = existingProduct.takeOffline().aggregate();
+        when(productRepository.findById(any(ProductId.class))).thenReturn(Optional.of(offlineProduct));
+        when(stockLedgerRepository.recordIfAbsent(any())).thenReturn(false);
+
+        commandHandler.restoreStock("order-1", PRODUCT_ID, 3);
+
+        verify(productRepository, never()).save(any());
+        verify(domainEventPublisher, never()).publish(any());
+        verify(businessMetricsService).incrementStockChangeSkipped();
+    }
+
+    @Test
     @DisplayName("库存流水拒绝无业务单号的扣减/恢复变更")
     void stockChange_shouldRequireBizIdForOrderDrivenTypes() {
         var productId = ProductId.of(PRODUCT_ID);

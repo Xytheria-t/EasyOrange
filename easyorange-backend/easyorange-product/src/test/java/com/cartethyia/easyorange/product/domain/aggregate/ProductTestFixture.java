@@ -86,4 +86,11 @@ public final class ProductTestFixture {
         var p = t.aggregate().assignId("1");
         return p.putOnline().aggregate();
     }
+
+    /** 指定初始库存的在售商品 — 库存相关守卫/幂等用例用（如「重投递时库存已不足」）。 */
+    public static Product onlineProductWithStock(int stock) {
+        var t = Product.create(aProduct().stock(stock).build());
+        var p = t.aggregate().assignId("1");
+        return p.putOnline().aggregate();
+    }
 }

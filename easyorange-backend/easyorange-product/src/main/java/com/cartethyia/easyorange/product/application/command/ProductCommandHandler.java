@@ -107,34 +107,36 @@ public class ProductCommandHandler {
      * 下单扣减库存 — 先以 {@code (DECREASE, orderId, productId)} 抢占流水落账权，再改库存并发布事件。
      * <p>
      * 抢不到（该订单已扣过这件商品）说明是重复投递，直接返回：库存与事件都不再重复发生。
-     * 落账与库存更新同事务，任一失败整体回滚。
+     * 守卫必须在落账权之后：重投递时库存可能已被后续订单消耗到不足本次数量，先变后查会让超卖守卫
+     * 把「应静默跳过」的重投递打成失败进 DLQ，幂等第二道防线失效。stockAfter 向下截 0 只为构造过账参数——
+     * 持久化的行随事务提交，而提交以守卫通过为前提（足扣 ⟹ 截断不生效）；首投递不足的路径守卫抛出后
+     * 连流水一并回滚。落账与库存更新同事务，任一失败整体回滚。
      */
     public void decrementStock(String orderId, String productId, int quantity) {
         var pid = ProductId.of(productId);
         var product = findByIdOrThrow(pid);
-        var result = product.decrementStock(quantity);
-
-        if (!claimStockChange(StockChange.decrease(
-                orderId, pid, quantity, result.aggregate().getStock().value()))) {
+        int currentStock = product.getStock() == null ? 0 : product.getStock().value();
+        if (!claimStockChange(StockChange.decrease(orderId, pid, quantity, Math.max(0, currentStock - quantity)))) {
             return;
         }
+        var result = product.decrementStock(quantity);
         productRepository.save(result.aggregate());
         domainEventPublisher.publish(result.event());
     }
 
     /**
      * 取消 / 退款恢复库存 — 幂等语义同 {@link #decrementStock}：同一订单对同一商品只恢复一次，
-     * 恢复数量取下单时扣减的数量（由订单事件携带），不做「无条件 +1」。
+     * 恢复数量取下单时扣减的数量（由订单事件携带），不做「无条件 +1」。落账权同样先于状态守卫
+     * （重投递时商品可能已售出/下架，先守卫会把重复投递打成 invalidStatus 进 DLQ）。
      */
     public void restoreStock(String orderId, String productId, int quantity) {
         var pid = ProductId.of(productId);
         var product = findByIdOrThrow(pid);
-        var result = product.restoreStock(quantity);
-
-        if (!claimStockChange(StockChange.restore(
-                orderId, pid, quantity, result.aggregate().getStock().value()))) {
+        int currentStock = product.getStock() == null ? 0 : product.getStock().value();
+        if (!claimStockChange(StockChange.restore(orderId, pid, quantity, currentStock + quantity))) {
             return;
         }
+        var result = product.restoreStock(quantity);
         productRepository.save(result.aggregate());
         domainEventPublisher.publish(result.event());
     }
