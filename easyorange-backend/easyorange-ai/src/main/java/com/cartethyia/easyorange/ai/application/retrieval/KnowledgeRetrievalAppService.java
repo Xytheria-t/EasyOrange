@@ -1,6 +1,6 @@
 package com.cartethyia.easyorange.ai.application.retrieval;
 
-import com.cartethyia.easyorange.ai.application.support.ModelCaller;
+import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
 import com.cartethyia.easyorange.ai.domain.annotation.TokenBudget;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunkHit;

@@ -5,11 +5,11 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
 import com.cartethyia.easyorange.ai.adapter.outbound.budget.InMemoryTokenBudgetStore;
-import com.cartethyia.easyorange.ai.application.support.ModelCallGuard;
-import com.cartethyia.easyorange.ai.application.support.ModelCallRecorder;
-import com.cartethyia.easyorange.ai.application.support.ModelCaller;
-import com.cartethyia.easyorange.ai.application.support.ModelCircuitBreakerRegistry;
-import com.cartethyia.easyorange.ai.application.support.ModelRouter;
+import com.cartethyia.easyorange.ai.application.llm.ModelCallGuard;
+import com.cartethyia.easyorange.ai.application.llm.ModelCallRecorder;
+import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
+import com.cartethyia.easyorange.ai.application.llm.ModelCircuitBreakerRegistry;
+import com.cartethyia.easyorange.ai.application.llm.ModelRouter;
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.port.ModelCallLogPort;
 import com.cartethyia.easyorange.ai.domain.port.TokenBudgetStorePort;

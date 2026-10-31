@@ -1,7 +1,7 @@
 package com.cartethyia.easyorange.ai.application.eval;
 
-import com.cartethyia.easyorange.ai.application.support.ModelCaller;
-import com.cartethyia.easyorange.ai.application.support.ModelRouter;
+import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
+import com.cartethyia.easyorange.ai.application.llm.ModelRouter;
 import com.cartethyia.easyorange.ai.domain.port.PromptRegistryPort;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;

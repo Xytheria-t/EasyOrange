@@ -1,9 +1,9 @@
-package com.cartethyia.easyorange.ai.application.support;
+package com.cartethyia.easyorange.ai.application.llm;
 
-import static com.cartethyia.easyorange.ai.application.support.ModelCallRecorder.UsageAccumulator;
-import static com.cartethyia.easyorange.ai.application.support.ModelCallRecorder.usageOf;
+import static com.cartethyia.easyorange.ai.application.llm.ModelCallRecorder.UsageAccumulator;
+import static com.cartethyia.easyorange.ai.application.llm.ModelCallRecorder.usageOf;
 
-import com.cartethyia.easyorange.ai.application.support.ModelCallRecorder.CallOutcome;
+import com.cartethyia.easyorange.ai.application.llm.ModelCallRecorder.CallOutcome;
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;

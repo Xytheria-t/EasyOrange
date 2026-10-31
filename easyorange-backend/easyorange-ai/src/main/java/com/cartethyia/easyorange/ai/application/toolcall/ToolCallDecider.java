@@ -1,8 +1,8 @@
 package com.cartethyia.easyorange.ai.application.toolcall;
 
+import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
+import com.cartethyia.easyorange.ai.application.llm.ModelRouter;
 import com.cartethyia.easyorange.ai.application.support.FailureMessages;
-import com.cartethyia.easyorange.ai.application.support.ModelCaller;
-import com.cartethyia.easyorange.ai.application.support.ModelRouter;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import java.util.List;
 import java.util.function.Function;

@@ -9,7 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.ai.application.chat.ChatTools;
-import com.cartethyia.easyorange.ai.application.support.ModelCaller;
+import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;

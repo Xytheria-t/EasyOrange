@@ -1,6 +1,6 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
-import com.cartethyia.easyorange.ai.application.support.TokenBudgetGuard;
+import com.cartethyia.easyorange.ai.application.llm.TokenBudgetGuard;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.port.TokenBudgetStorePort.TokenReservation;
 import lombok.RequiredArgsConstructor;

@@ -1,5 +1,6 @@
-package com.cartethyia.easyorange.ai.application.support;
+package com.cartethyia.easyorange.ai.application.llm;
 
+import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.port.ModelCallLogPort;

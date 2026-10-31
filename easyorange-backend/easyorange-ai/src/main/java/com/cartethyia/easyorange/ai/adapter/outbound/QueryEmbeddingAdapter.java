@@ -1,7 +1,7 @@
 package com.cartethyia.easyorange.ai.adapter.outbound;
 
-import com.cartethyia.easyorange.ai.application.support.ModelCallRecorder;
-import com.cartethyia.easyorange.ai.application.support.ModelCaller;
+import com.cartethyia.easyorange.ai.application.llm.ModelCallRecorder;
+import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
 import com.cartethyia.easyorange.ai.domain.annotation.TokenBudget;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.product.application.port.query.QueryEmbeddingPort;

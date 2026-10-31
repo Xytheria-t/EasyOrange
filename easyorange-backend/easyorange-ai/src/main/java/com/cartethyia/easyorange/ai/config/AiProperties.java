@@ -171,7 +171,7 @@ public record AiProperties(
 
     /**
      * 模型路由配置 — 键为模型角色名（常量定义见
-     * {@link com.cartethyia.easyorange.ai.application.support.ModelRouter}），值为 Spring bean 名；未配置的角色回退
+     * {@link com.cartethyia.easyorange.ai.application.llm.ModelRouter}），值为 Spring bean 名；未配置的角色回退
      * {@code defaultModel}，换模型只改配置代码零改动，judge 指向独立评审模型即可消除自评偏差。
      *
      * @param fallbackModel 主模型熔断 / 持续失败时的备用 bean 名（留空 = 不启用主备切换）；只对生成流程生效，

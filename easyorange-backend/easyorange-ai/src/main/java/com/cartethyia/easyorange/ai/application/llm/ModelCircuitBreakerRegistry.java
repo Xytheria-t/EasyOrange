@@ -1,4 +1,4 @@
-package com.cartethyia.easyorange.ai.application.support;
+package com.cartethyia.easyorange.ai.application.llm;
 
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import io.micrometer.core.instrument.MeterRegistry;

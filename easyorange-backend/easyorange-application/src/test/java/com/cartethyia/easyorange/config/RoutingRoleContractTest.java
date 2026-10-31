@@ -2,7 +2,7 @@ package com.cartethyia.easyorange.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.cartethyia.easyorange.ai.application.support.ModelRouter;
+import com.cartethyia.easyorange.ai.application.llm.ModelRouter;
 import java.io.InputStream;
 import java.util.Map;
 import java.util.Set;

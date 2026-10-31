@@ -10,7 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.ai.application.dto.ChatAnswer;
-import com.cartethyia.easyorange.ai.application.support.ModelCaller;
+import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
 import com.cartethyia.easyorange.ai.application.support.SemanticCacheMetrics;
 import com.cartethyia.easyorange.ai.application.support.SemanticCacheMetrics.Outcome;
 import com.cartethyia.easyorange.ai.config.AiProperties;

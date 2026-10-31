@@ -1,6 +1,6 @@
 package com.cartethyia.easyorange.ai.adapter.outbound.budget;
 
-import com.cartethyia.easyorange.ai.application.support.TokenBudgetGuard;
+import com.cartethyia.easyorange.ai.application.llm.TokenBudgetGuard;
 import com.cartethyia.easyorange.ai.domain.annotation.TokenBudget;
 import com.cartethyia.easyorange.ai.domain.exception.TokenBudgetExceededException;
 import lombok.RequiredArgsConstructor;
