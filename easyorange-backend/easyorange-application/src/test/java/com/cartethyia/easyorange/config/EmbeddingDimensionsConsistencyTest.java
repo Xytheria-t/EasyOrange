@@ -80,8 +80,6 @@ class EmbeddingDimensionsConsistencyTest {
         }
     }
 
-    /** 逐层取嵌套 map 的键值，缺失即 null（不抛 NPE，让断言去报「哪里缺了」而不是一个无信息的栈）。 */
-
     /**
      * 取 mapping 里 dense_vector 字段的 dims —— 只认 dense_vector 字段，避免改到无关数值字段时误报。
      * 两个 mapping 的顶层就是 {@code properties}（不带 {@code mappings} 包装层）。
