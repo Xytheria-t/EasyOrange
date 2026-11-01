@@ -18,7 +18,8 @@ import org.yaml.snakeyaml.Yaml;
  * <p>
  * <b>加载即校验</b>：scope 只认 {@code chat} / {@code retrieval} / {@code listing}，chat 必须有参考回答，
  * retrieval 必须有 gold_doc_ids 且不得标路由，listing 必须标路由且不得带参考回答 / gold 文档（串了指标
- * 照样算得出来但悄悄失真，这类错误必须在加载期炸掉）；{@code expected_tools} 按 scope 对应工具名强校验。
+ * 照样算得出来但悄悄失真，这类错误必须在加载期炸掉）；{@code expected_tools} 按 scope 对应工具名强校验；
+ * {@code follow_ups} 只允许 chat（多轮只测生成），且多轮用例不标路由 —— 路由线只跑第一轮。
  */
 @Slf4j
 @Component
@@ -54,9 +55,21 @@ public class GoldenSetLoader {
     /** 用例自洽性校验：scope 合法 + 该 scope 必需的字段齐全 + 期望工具名合法。包可见静态便于单测直接覆盖。 */
     static void validate(GoldenSetCase testCase) {
         String id = testCase.id() == null ? "(缺少 id)" : testCase.id();
+        if (!testCase.followUps().isEmpty()) {
+            if (!SCOPE_CHAT.equals(testCase.scope())) {
+                throw new IllegalStateException("金标准用例 " + id + " 的 follow_ups 只支持 chat scope（多轮不测检索与路由）");
+            }
+            if (testCase.followUps().stream().anyMatch(q -> q == null || q.isBlank())) {
+                throw new IllegalStateException("金标准用例 " + id + " 的 follow_ups 不能是空串");
+            }
+        }
         if (SCOPE_CHAT.equals(testCase.scope())) {
             if (testCase.referenceAnswer() == null || testCase.referenceAnswer().isBlank()) {
                 throw new IllegalStateException("金标准用例 " + id + " 是 chat 用例，必须提供 reference_answer");
+            }
+            // 路由线只跑第一句，多轮路径命中率算不出来 —— 标了只会得到一条永远对不上的记录
+            if (!testCase.followUps().isEmpty() && !testCase.expectedTools().isEmpty()) {
+                throw new IllegalStateException("金标准用例 " + id + " 是多轮用例，路由只跑第一轮，不能标 expected_tools");
             }
             validateExpectedTools(id, testCase.expectedTools(), ChatTools.TOOL_NAMES, "chat");
             return;
@@ -141,7 +154,8 @@ public class GoldenSetLoader {
                 (String) raw.get("question"),
                 (String) raw.get("reference_answer"),
                 stringList(raw.get("gold_doc_ids")),
-                stringList(raw.get("expected_tools")));
+                stringList(raw.get("expected_tools")),
+                stringList(raw.get("follow_ups")));
     }
 
     private static List<String> stringList(Object value) {

@@ -121,6 +121,31 @@ class GoldenSetEvaluatorTest {
     }
 
     @Test
+    @DisplayName("多轮用例：两句共享一个新会话，只对最后一句的回答打分")
+    void evaluateGeneration_multiTurnSharesSession() {
+        setUp();
+        when(loader.load())
+                .thenReturn(new GoldenSet(List.of(
+                        new GoldenSetCase("chat-027", "chat", "问题A", "参考A", List.of(), List.of(), List.of("追问B")))));
+        when(idGenerator.generateId()).thenReturn("run-1");
+        when(chatService.answer(any(ChatRequest.class), eq(ChatToolLoop.MACHINE_SUBJECT), isNull()))
+                .thenReturn(new ChatAnswer("第一轮回答", List.of(), "eval-run-1", false))
+                .thenReturn(new ChatAnswer("第二轮回答", List.of(), "eval-run-1", false));
+        when(aiJudge.judgeAgainstReference("参考A", "第二轮回答")).thenReturn(Optional.of(new Judge.Judgement(4, "ok")));
+
+        GenerationReport report = evaluator.evaluateGeneration();
+
+        assertThat(report.judgedCases()).isEqualTo(1);
+        ArgumentCaptor<ChatRequest> requests = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatService, times(2)).answer(requests.capture(), eq(ChatToolLoop.MACHINE_SUBJECT), isNull());
+        assertThat(requests.getAllValues()).extracting(ChatRequest::question).containsExactly("问题A", "追问B");
+        // 两句必须落在同一个非空会话里，否则测不到「第二轮接不接得上第一轮」
+        assertThat(requests.getAllValues().get(0).sessionId()).isNotBlank();
+        assertThat(requests.getAllValues().get(1).sessionId())
+                .isEqualTo(requests.getAllValues().get(0).sessionId());
+    }
+
+    @Test
     @DisplayName("RAG 双臂对照：逐条配对跑两臂，均值只算两臂都评上分的配对；评估请求不挂会话")
     void evaluateRagArmComparison_pairedDiffs() {
         setUp();

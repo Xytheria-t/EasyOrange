@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -32,7 +33,7 @@ import org.springframework.stereotype.Component;
  * （期望工具路径命中率），外加按需跑的双臂对照（RAG 有效性）；三条线读同一份用例集、各按 scope 取子集。
  * <p>
  * 生成线对每个 chat 用例调 {@link ChatAppService#answer}（forceFresh 跳过缓存；显式传机器主体
- * {@link ChatToolLoop#MACHINE_SUBJECT} 与空会话，偏好不落库、记忆不参与）对照参考回答打分取均值；
+ * {@link ChatToolLoop#MACHINE_SUBJECT}；单轮传空会话不碰记忆，多轮每次评估新开独立会话）对照参考回答打分取均值；
  * 检索线逐条落 eo_retrieval_metric；路由线对标了 {@code expected_tools} 的用例跑一次工具循环。
  * <p>
  * <b>路由线只跑循环不跑生成</b>：它量的是选路，生成那步属生成分。两条线按 scope 字段分流，不用
@@ -131,20 +132,31 @@ public class GoldenSetEvaluator {
     }
 
     /**
-     * 跑一臂并评分 — {@code allowedTools} 为 null 即全量工具集（与生产路径同一条流程）。会话传 null：
-     * 评估是无状态单轮，不读也不写会话记忆；挂 {@code eval-<caseId>} 当会话键会串历史 —— 无检索臂读到
-     * 有检索臂刚落的那轮（历史同时进决策与生成 prompt），配对差被稀释。
+     * 跑一臂并评分 — {@code allowedTools} 为 null 即全量工具集（与生产路径同一条流程）。单轮用例传 null
+     * 会话：评估无状态，不读也不写记忆；多轮用例按 follow_ups 顺序在同一新会话里跑完、只对最后一句打分，
+     * 会话 ID 每次调用重新生成 —— 两臂各跑各的，避免读到对方刚落的那轮（历史会同时进决策与生成 prompt）。
      */
     private Optional<Judge.Judgement> scoreCase(GoldenSetCase c, @Nullable Set<String> allowedTools) {
         try {
+            String sessionId = c.followUps().isEmpty() ? null : "eval-" + idGenerator.generateId();
+            List<String> turns = turnsOf(c);
             ChatAnswer answer = chatService.answer(
-                    new ChatRequest(c.question(), null, true), ChatToolLoop.MACHINE_SUBJECT, allowedTools);
+                    new ChatRequest(turns.get(0), sessionId, true), ChatToolLoop.MACHINE_SUBJECT, allowedTools);
+            for (int i = 1; i < turns.size(); i++) {
+                answer = chatService.answer(
+                        new ChatRequest(turns.get(i), sessionId, true), ChatToolLoop.MACHINE_SUBJECT, allowedTools);
+            }
             // 只有对照参考回答这一条评分路径：chat 用例必带 reference_answer，加载期已强校验
             return aiJudge.judgeAgainstReference(c.referenceAnswer(), answer.answer());
         } catch (Exception e) {
             log.warn("golden case {} generation eval failed: {}", c.id(), e.getMessage());
             return Optional.empty();
         }
+    }
+
+    /** 用例的实际对话轮次：第一句 + 追问；单轮用例只有一句。 */
+    private static List<String> turnsOf(GoldenSetCase c) {
+        return Stream.concat(Stream.of(c.question()), c.followUps().stream()).toList();
     }
 
     /** 占比 / 均值 —— 空样本报 0 而不是 NaN：门禁要看到的是「没有样本」这一个信号。 */

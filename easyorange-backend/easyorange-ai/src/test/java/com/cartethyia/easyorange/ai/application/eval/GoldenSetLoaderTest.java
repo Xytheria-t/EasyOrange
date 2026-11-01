@@ -20,20 +20,20 @@ class GoldenSetLoaderTest {
     private final GoldenSetLoader loader = new GoldenSetLoader();
 
     @Test
-    @DisplayName("加载 golden-set.yaml -> 62 条用例（22 chat + 30 retrieval + 10 listing）")
+    @DisplayName("加载 golden-set.yaml -> 70 条用例（23 chat + 34 retrieval + 13 listing）")
     void load_allCases() {
         GoldenSet goldenSet = loader.load();
 
-        assertThat(goldenSet.cases()).hasSize(62);
-        assertThat(scoped(goldenSet, GoldenSetLoader.SCOPE_CHAT)).hasSize(22);
-        assertThat(scoped(goldenSet, GoldenSetLoader.SCOPE_RETRIEVAL)).hasSize(30);
-        assertThat(scoped(goldenSet, GoldenSetLoader.SCOPE_LISTING)).hasSize(10);
+        assertThat(goldenSet.cases()).hasSize(70);
+        assertThat(scoped(goldenSet, GoldenSetLoader.SCOPE_CHAT)).hasSize(23);
+        assertThat(scoped(goldenSet, GoldenSetLoader.SCOPE_RETRIEVAL)).hasSize(34);
+        assertThat(scoped(goldenSet, GoldenSetLoader.SCOPE_LISTING)).hasSize(13);
         assertThat(goldenSet.cases().stream().filter(c -> c.id().startsWith("chat-")))
-                .hasSize(22);
+                .hasSize(23);
         assertThat(goldenSet.cases().stream().filter(c -> c.id().startsWith("retr-")))
-                .hasSize(30);
+                .hasSize(34);
         assertThat(goldenSet.cases().stream().filter(c -> c.id().startsWith("list-")))
-                .hasSize(10);
+                .hasSize(13);
     }
 
     @Test
@@ -129,6 +129,37 @@ class GoldenSetLoaderTest {
                         new GoldenSetCase("list-995", "listing", "q", null, List.of(), List.of("remember_preference"))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("未知工具");
+    }
+
+    @Test
+    @DisplayName("校验：follow_ups 只允许 chat，且多轮用例不能标 expected_tools")
+    void validate_followUpsRules() {
+        assertThatThrownBy(() -> GoldenSetLoader.validate(new GoldenSetCase(
+                        "chat-998", "chat", "q", "a", List.of(), List.of(ChatTools.TOOL_FINISH), List.of("追问"))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("多轮用例");
+        assertThatThrownBy(() -> GoldenSetLoader.validate(new GoldenSetCase(
+                        "retr-998", "retrieval", "q", null, List.of("kb-0001"), List.of(), List.of("追问"))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("只支持 chat");
+        assertThatThrownBy(() -> GoldenSetLoader.validate(
+                        new GoldenSetCase("chat-997", "chat", "q", "a", List.of(), List.of(), List.of(" "))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("空串");
+        assertThatCode(() -> GoldenSetLoader.validate(
+                        new GoldenSetCase("chat-996", "chat", "q", "a", List.of(), List.of(), List.of("那它呢？"))))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("多轮用例 -> follow_ups 解析出来，且只出现在 chat scope")
+    void load_multiTurnCases() {
+        GoldenSet goldenSet = loader.load();
+
+        var multiTurn =
+                goldenSet.cases().stream().filter(c -> !c.followUps().isEmpty()).toList();
+        assertThat(multiTurn).hasSize(2);
+        assertThat(multiTurn).allMatch(c -> GoldenSetLoader.SCOPE_CHAT.equals(c.scope()));
     }
 
     @Test

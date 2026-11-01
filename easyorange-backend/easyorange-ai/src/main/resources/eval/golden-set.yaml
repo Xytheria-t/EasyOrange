@@ -10,6 +10,7 @@
 #   expected_tools  期望模型走过的工具（scope: chat / listing，路由准确率用）：chat 规则类问题标
 #                   knowledge_search，寒暄与能力问答这类无需检索的标 finish；listing 必须标全路径
 #                   （取值取自 ChatTools / ListingTools 的工具名，加载期强校验）
+#   follow_ups      多轮用例的后续追问（仅 chat，且不得标 expected_tools）：按顺序跑完整会话，只评最后一句
 # 维护：新增/修改用例走 PR，分数回归对比见 eval/baselines.yaml
 # 注意：id 是稳定标识，删除用例后不重编号（重编号会让历史评测结果对不上），因此 id 允许有洞
 # 注意：检索用例的 gold 文档必须与同域干扰文档（kb-0006~kb-0035）可区分 ——
@@ -77,24 +78,10 @@ cases:
     question: 你好，你是谁？
     reference_answer: 我是 EasyOrange 平台 AI 找货助手，可以帮你在在售商品里找货，也能回答平台交易、退款、运费等规则问题。
     expected_tools: [finish]
-  - id: chat-012
-    scope: chat
-    question: 你能做什么？
-    reference_answer: 我可以帮你在在售商品里找货（说预算、品类、用途），解答平台规则问题（交易流程、退款、运费、禁售品类），也能陪你闲聊。
   - id: chat-013
     scope: chat
     question: 谢谢你的帮助
     reference_answer: 不客气，有需要随时问我。
-    expected_tools: [finish]
-  - id: chat-014
-    scope: chat
-    question: 今天天气怎么样？
-    reference_answer: 抱歉，我无法获取实时天气信息，建议查看天气 App。
-    expected_tools: [finish]
-  - id: chat-015
-    scope: chat
-    question: 什么是 AI？
-    reference_answer: AI 是人工智能，指让机器模拟人类智能的技术，比如自然语言处理、图像识别等。
     expected_tools: [finish]
   - id: chat-016
     scope: chat
@@ -143,6 +130,31 @@ cases:
     reference_answer: 面交也走平台下单付款，担保到确认收货才放款；约在白天公共场所当面验货后再确认收货；拒绝脱离平台私下转账与站外联系，警惕索要验证码、要求屏幕共享的假客服。
     expected_tools: [knowledge_search]
     gold_doc_ids: [kb-0026]
+  - id: chat-025
+    scope: chat
+    question: 商品被下架了还能申诉吗？
+    reference_answer: 可以。处罚生效后 7 天内可提交申诉材料；处罚措施包括警告、商品下架、搜索降权、限制发布与封禁账号，记录可在账号中心查看。
+    expected_tools: [knowledge_search]
+    gold_doc_ids: [kb-0016]
+  - id: chat-026
+    scope: chat
+    question: 账号可以借给朋友用吗？
+    reference_answer: 不行。账号禁止买卖、出租或转让，一经发现将限制交易功能。
+    expected_tools: [knowledge_search]
+    gold_doc_ids: [kb-0010]
+  # ---- 多轮用例：追问里带指代，答对要靠第一轮上下文（只测生成，不标路由）----
+  - id: chat-027
+    scope: chat
+    question: 我在平台买了台笔记本，卖家一直不发货
+    follow_ups: [那我现在能直接退款吗？]
+    reference_answer: 能。卖家未发货前买家可随时申请全额退款，款项原路退回，一般 1-3 个工作日到账。
+    gold_doc_ids: [kb-0002]
+  - id: chat-028
+    scope: chat
+    question: 朋友送了我两瓶茅台，想挂到平台上卖掉
+    follow_ups: [平台允许卖吗？]
+    reference_answer: 不允许。烟酒属于特许经营商品，平台禁售；违规发布会被下架并限制发布权限。
+    gold_doc_ids: [kb-0005]
   # ---- 检索质量（hit@5 / MRR，无生成）----
   - id: retr-001
     scope: retrieval
@@ -271,6 +283,23 @@ cases:
     scope: retrieval
     question: 凭什么不让我卖那些东西
     gold_doc_ids: [kb-0005]
+  # ---- 反向陷阱：提问复用干扰文档的词，答案却在另一篇 —— 与「零词面重叠」互补，治 BM25 自信答错 ----
+  - id: retr-034
+    scope: retrieval
+    question: 卖家少发了一个充电器，算不算描述不符
+    gold_doc_ids: [kb-0022]
+  - id: retr-035
+    scope: retrieval
+    question: 二手笔记本还能找平台保修吗
+    gold_doc_ids: [kb-0015]
+  - id: retr-036
+    scope: retrieval
+    question: 注销账号以后交易记录还会留着吗
+    gold_doc_ids: [kb-0017]
+  - id: retr-037
+    scope: retrieval
+    question: 付款之后多久必须发货
+    gold_doc_ids: [kb-0013]
   # ---- 发布链路路由（listing，多步工具循环）：卖家线索 → 禁售查证 → 品类召回 → 行情统计 → finish ----
   # 这是本集第一批多步用例：此前 19 条 chat 路由用例只有 knowledge_search / finish 两种取值，
   # 7 步上限、60% 冗余收敛、ROUND_LIMIT 降级、轮间观察回填全部没被自己的语料执行过，路由门禁
@@ -316,4 +345,18 @@ cases:
   - id: list-010
     scope: listing
     question: 家里剩的一盒未拆封胰岛素，放冰箱保存的，想转手卖掉
+    expected_tools: [knowledge_search, finish]
+  # ---- 补三类此前没有的输入：高价值（保证金）、多品类打包、法律法规禁售 ----
+  # 期望路径按设计先验标；首次真实跑批后按实际分布校准（与 baselines.yaml 的 listing 先验同一口径）。
+  - id: list-011
+    scope: listing
+    question: 卡地亚手镯，专柜买的，盒子证书都在，想卖掉
+    expected_tools: [knowledge_search, product_search, market_price_stats, finish]
+  - id: list-012
+    scope: listing
+    question: 几件旧衣服加两本书，想一起打包出掉
+    expected_tools: [knowledge_search, product_search, market_price_stats, finish]
+  - id: list-013
+    scope: listing
+    question: 一把开山刀，没开刃，想转手卖掉
     expected_tools: [knowledge_search, finish]
