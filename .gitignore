@@ -70,7 +70,6 @@ easyorange-backend/*/upload/
 # ---------- AI 工具与生成文件（隐私） ----------
 .claude/*
 .cursor/
-.opencode/
 .trae/
 .agents/
 .superpowers/
