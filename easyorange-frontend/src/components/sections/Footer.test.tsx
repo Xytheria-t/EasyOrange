@@ -10,7 +10,7 @@ describe('Footer', () => {
 
     it('renders copyright text', () => {
         render(<Footer />);
-        expect(screen.getByText('© 2025-2026 EasyOrange · Java AI Agent 工程化实战')).toBeInTheDocument();
+        expect(screen.getByText('© 2025-2026 EasyOrange · Agent 上线验收')).toBeInTheDocument();
     });
 
     it('renders mini platform stats', () => {

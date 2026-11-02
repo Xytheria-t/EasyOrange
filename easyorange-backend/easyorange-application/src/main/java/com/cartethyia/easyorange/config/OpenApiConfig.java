@@ -35,7 +35,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("EasyOrange API")
                         .description("""
-                                EasyOrange · Java AI Agent 工程化实战。
+                                EasyOrange · Agent 上线验收。
                                 AI 链路可换供应商、可降级、可观测、可评估。
                                 """)
                         .version("v1")

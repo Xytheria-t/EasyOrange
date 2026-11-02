@@ -1,10 +1,10 @@
-# EasyOrange · Java AI Agent 工程化实战
+# EasyOrange · Agent 上线验收
 
-> **EasyOrange** — 按生产级标准做 LLM Agent 工程化：自治式 Agent 工具循环（多步 ReAct + 工具面分层）· RAG 检索增强（kNN + BM25 两路召回 + RRF 融合）· 评估闭环进 CI · 限流 / Token 预算 / stale 降级 · LLM 专用可观测——AI 链路**可换供应商、可降级、可观测、可评估**。
+> **EasyOrange** — Agent 上线验收：从 Demo 到生产，质量、成本、延迟、安全、降级、人工验收，六类证据缺一不上线。用 C2C 商品流转这条真实链路跑穿：自治式 Agent 工具循环（多步 ReAct + 工具面分层）· RAG 检索增强（kNN + BM25 两路召回 + RRF 融合）· 评估闭环进 CI · 限流 / Token 预算 / stale 降级 · LLM 专用可观测——AI 链路**可换供应商、可降级、可观测、可评估**。
 >
 > **Maven 多模块解耦 · Port 接口编译期隔离 · 事件驱动 + DLQ 三级重试 · ADR 决策记录 · 全量测试守卫 · AI 两条主线链路 × 8 项工程化**
 >
-> 业务载体：C2C 商品流转（固定价格 + 直发 + 平台不碰货），把复杂度留给 AI 工程化与架构落地。
+> 业务是测试链路，不是命题：C2C 商品流转（固定价格 + 直发 + 平台不碰货）故意压低业务复杂度，把问题留给 Agent 上线验收与架构落地。
 
 [![License](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-25-ED8B00)](https://openjdk.java.net/)
@@ -16,7 +16,9 @@
 
 - **评估与数字补测**：Agent 循环三口径（平均轮数 / 降级率 / 步级延迟 p95）+ trace 覆盖率实测回填，Langfuse 面板演示录屏
 
-## 业务边界（刻意聚焦）
+## 测试链路边界（刻意聚焦）
+
+业务不是命题：这条链路只负责把 Agent 上线验收的六类证据跑穿；固定价、不碰钱货是为了压低业务复杂度，不是业务主张。
 
 | 维度 | 聚焦决策 | 原因 |
 |---|---|---|
@@ -243,6 +245,6 @@ EasyOrange/
 
 <div align="center">
 
-**EasyOrange** · Java AI Agent 工程化实战 · Java + Spring Boot + Spring AI · Agent 编排 + RAG + 评估闭环 + DDD + 事件驱动可靠性 · [GitHub](https://github.com/Xytheria-t/EasyOrange)
+**EasyOrange** · Agent 上线验收 · Java + Spring Boot + Spring AI · Agent 编排 + RAG + 评估闭环 + DDD + 事件驱动可靠性 · [GitHub](https://github.com/Xytheria-t/EasyOrange)
 
 </div>

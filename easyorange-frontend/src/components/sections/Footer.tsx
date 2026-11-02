@@ -140,7 +140,7 @@ export default function Footer() {
                         <span className="heart-icon">💛</span>
                         Made with care for AI-driven commerce
                     </p>
-                    <p className="copyright-info">© 2025-2026 EasyOrange · Java AI Agent 工程化实战</p>
+                    <p className="copyright-info">© 2025-2026 EasyOrange · Agent 上线验收</p>
                 </div>
             </div>
         </footer>
