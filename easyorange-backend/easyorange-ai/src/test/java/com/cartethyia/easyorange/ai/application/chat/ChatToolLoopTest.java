@@ -468,7 +468,7 @@ class ToolCallLoopTest {
 
         Result result = run("怎么退款？");
 
-        assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.BUDGET);
+        assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.BUDGET_OR_DEADLINE);
         assertThat(result.rounds()).isEqualTo(1);
         verify(modelCaller, times(1)).requestToolCalls(any(), any(), anyList(), anyList());
     }

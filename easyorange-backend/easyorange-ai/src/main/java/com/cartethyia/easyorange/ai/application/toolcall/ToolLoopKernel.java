@@ -122,15 +122,15 @@ public class ToolLoopKernel {
                         "action=tool_call_loop_degraded, reason=budget, sessionId={}, rounds={}",
                         spec.sessionId(),
                         rounds);
-                return new Result(ToolLoopOutcome.BUDGET, rounds, List.copyOf(toolPath));
+                return new Result(ToolLoopOutcome.BUDGET_OR_DEADLINE, rounds, List.copyOf(toolPath));
             }
             if (round > 1 && spec.deadlineExceeded().getAsBoolean()) {
-                // 与 token 预算同一个降级动作（观察不丢），日志 reason 分开归因：时间打满和额度打满的处置不同
+                // 时间也是预算：处置与额度耗尽相同（拿已有观察生成），故走同一出口，仅 reason 分开归因
                 log.warn(
                         "action=tool_call_loop_degraded, reason=deadline, sessionId={}, rounds={}",
                         spec.sessionId(),
                         rounds);
-                return new Result(ToolLoopOutcome.BUDGET, rounds, List.copyOf(toolPath));
+                return new Result(ToolLoopOutcome.BUDGET_OR_DEADLINE, rounds, List.copyOf(toolPath));
             }
             if (round == spec.maxRounds()) {
                 transcript.appendReminder(LAST_ROUND_REMINDER);

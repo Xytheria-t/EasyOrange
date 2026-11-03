@@ -19,8 +19,8 @@ public enum ToolLoopOutcome {
 
     ROUND_LIMIT("step_limit"),
 
-    /** 预算耗尽：用户 token 日限或循环墙钟截止（同一个降级动作，日志 reason 分开归因）。 */
-    BUDGET("budget"),
+    /** 预算耗尽或墙钟截止：同一个降级动作，日志 reason 分开归因；tag 沿用 budget 保指标时序连续。 */
+    BUDGET_OR_DEADLINE("budget"),
 
     DECISION_FAILED("decision_failed"),
 

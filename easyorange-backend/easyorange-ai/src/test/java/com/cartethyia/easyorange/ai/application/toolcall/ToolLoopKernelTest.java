@@ -231,7 +231,7 @@ class ToolLoopKernelTest {
                 .budgetExhausted(() -> checks.incrementAndGet() > 0)
                 .build());
 
-        assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.BUDGET);
+        assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.BUDGET_OR_DEADLINE);
         assertThat(result.rounds()).isEqualTo(1);
         assertThat(checks.get()).isEqualTo(1);
         assertThat(listener.events).containsExactly("tool:tool_a", "loop:budget:1");
@@ -248,7 +248,7 @@ class ToolLoopKernelTest {
                 .deadlineExceeded(() -> checks.incrementAndGet() > 0)
                 .build());
 
-        assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.BUDGET);
+        assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.BUDGET_OR_DEADLINE);
         assertThat(result.rounds()).isEqualTo(1);
         assertThat(checks.get()).isEqualTo(1);
         assertThat(listener.events).containsExactly("tool:tool_a", "loop:budget:1");
