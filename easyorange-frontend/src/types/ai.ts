@@ -64,7 +64,7 @@ export interface AgentStep {
 
 /**
  * 工具循环结局（与后端 ToolLoopOutcomeView 对齐：outcome 事件载荷）。
- * `outcome` 是后端固化的标签（finished / step_limit / budget / decision_failed），
+ * `outcome` 是后端固化的标签（finished / step_limit / budget_or_deadline / decision_failed），
  * 与降级率指标的 tag 同一个来源——界面标注和监控看的是同一件事。
  */
 export interface AgentLoopOutcome {

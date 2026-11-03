@@ -221,7 +221,7 @@ class ToolLoopKernelTest {
     }
 
     @Test
-    @DisplayName("预算耗尽 — 首轮不问预算（round > 1 才检查），第二次检查命中即从 budget 出口收口")
+    @DisplayName("预算耗尽 — 首轮不问预算（round > 1 才检查），第二次检查命中即从 budget_or_deadline 出口收口")
     void budgetExitSkipsFirstRoundCheck() {
         var decider = new ScriptedDecider().decide(List.of(step("c-1", "tool_a")));
         var listener = new RecordingListener();
@@ -234,11 +234,11 @@ class ToolLoopKernelTest {
         assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.BUDGET_OR_DEADLINE);
         assertThat(result.rounds()).isEqualTo(1);
         assertThat(checks.get()).isEqualTo(1);
-        assertThat(listener.events).containsExactly("tool:tool_a", "loop:budget:1");
+        assertThat(listener.events).containsExactly("tool:tool_a", "loop:budget_or_deadline:1");
     }
 
     @Test
-    @DisplayName("墙钟截止 — 首轮不问截止，第二次检查命中即从 budget 出口收口，已执行工具照常记账")
+    @DisplayName("墙钟截止 — 首轮不问截止，第二次检查命中即从 budget_or_deadline 出口收口，已执行工具照常记账")
     void deadlineExitSkipsFirstRoundCheck() {
         var decider = new ScriptedDecider().decide(List.of(step("c-1", "tool_a")));
         var listener = new RecordingListener();
@@ -251,7 +251,7 @@ class ToolLoopKernelTest {
         assertThat(result.outcome()).isEqualTo(ToolLoopOutcome.BUDGET_OR_DEADLINE);
         assertThat(result.rounds()).isEqualTo(1);
         assertThat(checks.get()).isEqualTo(1);
-        assertThat(listener.events).containsExactly("tool:tool_a", "loop:budget:1");
+        assertThat(listener.events).containsExactly("tool:tool_a", "loop:budget_or_deadline:1");
     }
 
     @Test
