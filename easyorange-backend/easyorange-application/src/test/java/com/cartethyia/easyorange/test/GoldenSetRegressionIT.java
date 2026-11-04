@@ -54,33 +54,28 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
         // 覆盖率先行：评审大面积失败时均分是「幸存者平均」，不能拿它当质量结论
         EvalGate.GateResult coverage = EvalGate.checkCoverage(
                 GoldenSetLoader.SCOPE_CHAT, report.judgedCases(), report.totalCases(), thresholds.minCoverage());
-        recordRun(
+        assertGate(
+                coverage,
                 GoldenSetLoader.SCOPE_CHAT,
                 "generation_coverage",
-                coverage.actual(),
                 report.judgedCases(),
-                thresholds.minCoverage(),
-                coverage.passed());
-        assertThat(coverage.passed())
-                .as(
-                        "chat 用例评审覆盖率 %.0f%%（%d/%d）低于下限 %.0f%%，均分不可信",
-                        coverage.actual() * 100, report.judgedCases(), report.totalCases(), coverage.baseline() * 100)
-                .isTrue();
+                "chat 用例评审覆盖率 %.0f%%（%d/%d）低于下限 %.0f%%，均分不可信",
+                coverage.actual() * 100,
+                report.judgedCases(),
+                report.totalCases(),
+                coverage.baseline() * 100);
 
-        EvalGate.GateResult gate = EvalGate.check(
+        EvalGate.GateResult score = EvalGate.check(
                 GoldenSetLoader.SCOPE_CHAT, report.avgScore(), thresholds.scoreBaseline(), thresholds.scoreTolerance());
-        recordRun(
+        assertGate(
+                score,
                 GoldenSetLoader.SCOPE_CHAT,
                 "generation_score",
-                report.avgScore(),
                 report.judgedCases(),
+                "chat 平均分 %.2f 低于基线 %.2f - %.2f（阈值见 eval/baselines.yaml），AI 质量发生回归",
+                report.avgScore(),
                 thresholds.scoreBaseline(),
-                gate.passed());
-        assertThat(gate.passed())
-                .as(
-                        "chat 平均分 %.2f 低于基线 %.2f - %.2f（阈值见 eval/baselines.yaml），AI 质量发生回归",
-                        report.avgScore(), thresholds.scoreBaseline(), thresholds.scoreTolerance())
-                .isTrue();
+                thresholds.scoreTolerance());
     }
 
     @Test
@@ -88,17 +83,14 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
         double minHitAt5 = loader.loadBaselines().retrieval().minHitAt5();
         RetrievalReport report = evaluator.evaluateRetrieval();
 
-        recordRun(
+        assertThat(report.totalCases()).as("金标准集检索用例应非空").isGreaterThan(0);
+        assertGate(
+                EvalGate.check(GoldenSetLoader.SCOPE_RETRIEVAL, report.hitRateAt5(), minHitAt5, 0),
                 GoldenSetLoader.SCOPE_RETRIEVAL,
                 "hit_at_5",
-                report.hitRateAt5(),
                 report.totalCases(),
-                minHitAt5,
-                report.hitRateAt5() >= minHitAt5);
-        assertThat(report.totalCases()).as("金标准集检索用例应非空").isGreaterThan(0);
-        assertThat(report.hitRateAt5())
-                .as("hit@5 低于下限 %.2f（阈值见 eval/baselines.yaml）：语料含同域干扰文档，命中不再是必然", minHitAt5)
-                .isGreaterThanOrEqualTo(minHitAt5);
+                "hit@5 低于下限 %.2f（阈值见 eval/baselines.yaml）：语料含同域干扰文档，命中不再是必然",
+                minHitAt5);
     }
 
     @Test
@@ -108,13 +100,16 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
 
         assertThat(report.totalCases()).as("金标准集应存在标了 expected_tools 的 chat 用例").isGreaterThan(0);
         // 容差取 0 = 这是下限不是基线：路由错一步就直接答错，给容忍带等于把回归藏起来
-        EvalGate.GateResult gate = EvalGate.check("routing", report.accuracy(), minAccuracy, 0);
-        recordRun("routing", "routing_accuracy", report.accuracy(), report.totalCases(), minAccuracy, gate.passed());
-        assertThat(gate.passed())
-                .as(
-                        "路由准确率 %.0f%%（%d/%d）低于下限 %.0f%%：模型选错工具这件事生成分门禁量不到",
-                        report.accuracy() * 100, report.correctCases(), report.totalCases(), minAccuracy * 100)
-                .isTrue();
+        assertGate(
+                EvalGate.check("routing", report.accuracy(), minAccuracy, 0),
+                "routing",
+                "routing_accuracy",
+                report.totalCases(),
+                "路由准确率 %.0f%%（%d/%d）低于下限 %.0f%%：模型选错工具这件事生成分门禁量不到",
+                report.accuracy() * 100,
+                report.correctCases(),
+                report.totalCases(),
+                minAccuracy * 100);
     }
 
     @Test
@@ -124,23 +119,28 @@ class GoldenSetRegressionIT extends AbstractIntegrationTest {
 
         assertThat(report.totalCases()).as("金标准集应存在 listing 路由用例").isGreaterThan(0);
         // 与 chat 路由同一条容差口径；阈值按多步链路单独标定（baselines.yaml 的 routing.listing-min-accuracy）
-        EvalGate.GateResult gate = EvalGate.check("listing-routing", report.accuracy(), minAccuracy, 0);
-        recordRun(
+        assertGate(
+                EvalGate.check("listing-routing", report.accuracy(), minAccuracy, 0),
                 "listing-routing",
                 "routing_accuracy",
-                report.accuracy(),
                 report.totalCases(),
-                minAccuracy,
-                gate.passed());
-        assertThat(gate.passed())
-                .as(
-                        "发布链路路由准确率 %.0f%%（%d/%d）低于下限 %.0f%%：禁售查证 / 品类召回 / 行情统计的多步路径选错"
-                                + "只有独立看工具路径才量得到（逐用例 outcome/rounds/toolPath 见运行日志）",
-                        report.accuracy() * 100, report.correctCases(), report.totalCases(), minAccuracy * 100)
-                .isTrue();
+                "发布链路路由准确率 %.0f%%（%d/%d）低于下限 %.0f%%：禁售查证 / 品类召回 / 行情统计的多步路径选错"
+                        + "只有独立看工具路径才量得到（逐用例 outcome/rounds/toolPath 见运行日志）",
+                report.accuracy() * 100,
+                report.correctCases(),
+                report.totalCases(),
+                minAccuracy * 100);
     }
 
-    /** 评测结果落库 —— Grafana「Judge 均分趋势」读这张表；断言失败也先写，红 run 的质量数字才留得下。 */
+    /** 门禁判定 + 落库：先写后断言，红 run 的质量数字才留得下。scope 由调用方给 —— 覆盖率门禁的 scope
+     * 自带 {@code -coverage} 后缀，落表仍按用例 scope 记，与 Grafana 面板的分组口径一致。 */
+    private void assertGate(
+            EvalGate.GateResult gate, String scope, String metric, int sampleSize, String failure, Object... args) {
+        recordRun(scope, metric, gate.actual(), sampleSize, gate.baseline(), gate.passed());
+        assertThat(gate.passed()).as(failure, args).isTrue();
+    }
+
+    /** 评测结果落库 —— Grafana「Judge 均分趋势」读这张表。 */
     private void recordRun(String scope, String metric, double value, int sampleSize, double baseline, boolean passed) {
         jdbcTemplate.update(
                 """

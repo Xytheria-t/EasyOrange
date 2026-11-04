@@ -2,8 +2,12 @@ package com.cartethyia.easyorange.ai.application.eval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * 门禁自证 — 用生产 {@code eval/baselines.yaml} 的阈值反证「门禁真的会拦」。
@@ -33,24 +37,32 @@ class EvalGateSelfCheckTest {
         assertThat(routing.listingMinAccuracy()).isGreaterThan(0.0).isLessThanOrEqualTo(1.0);
     }
 
-    @Test
-    @DisplayName("分数门禁：基线通过、恰好等于基线-容忍度通过、再低一点即失败")
-    void generationGate_failsBelowProductionFloor() {
-        EvalBaselines.Generation generation = baselines.generation();
-        double floor = generation.scoreBaseline() - generation.scoreTolerance();
+    /** 四条分数型门禁（生成分 / hit@5 / chat 路由 / listing 路由）—— 阈值全部读生产配置。 */
+    static Stream<Arguments> scoreGates() {
+        EvalBaselines b = new GoldenSetLoader().loadBaselines();
+        return Stream.of(
+                Arguments.of(
+                        "chat 生成分",
+                        "chat",
+                        b.generation().scoreBaseline(),
+                        b.generation().scoreTolerance()),
+                Arguments.of("hit@5", "retrieval", b.retrieval().minHitAt5(), 0.0),
+                Arguments.of("chat 路由", "routing", b.routing().minAccuracy(), 0.0),
+                Arguments.of("listing 路由", "listing-routing", b.routing().listingMinAccuracy(), 0.0));
+    }
 
-        assertThat(EvalGate.check(
-                                "chat",
-                                generation.scoreBaseline(),
-                                generation.scoreBaseline(),
-                                generation.scoreTolerance())
-                        .passed())
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("scoreGates")
+    @DisplayName("分数门禁：恰好落在「基线 − 容忍度」通过，再低一点即失败")
+    void scoreGateFailsBelowProductionFloor(String label, String scope, double baseline, double tolerance) {
+        double floor = baseline - tolerance;
+
+        assertThat(EvalGate.check(scope, floor, baseline, tolerance).passed())
+                .as("%s：恰好落在下限 %.4f 应通过", label, floor)
                 .isTrue();
-        assertThat(EvalGate.check("chat", floor, generation.scoreBaseline(), generation.scoreTolerance())
+        assertThat(EvalGate.check(scope, Math.nextDown(floor), baseline, tolerance)
                         .passed())
-                .isTrue();
-        assertThat(EvalGate.check("chat", Math.nextDown(floor), generation.scoreBaseline(), generation.scoreTolerance())
-                        .passed())
+                .as("%s：低于下限 %.4f 应失败", label, floor)
                 .isFalse();
     }
 
@@ -67,40 +79,5 @@ class EvalGateSelfCheckTest {
                         .passed())
                 .isFalse();
         assertThat(EvalGate.checkCoverage("chat", 0, 0, minCoverage).passed()).isFalse();
-    }
-
-    @Test
-    @DisplayName("检索门禁：hit@5 达到下限通过，低于下限失败")
-    void retrievalGate_failsBelowProductionFloor() {
-        double minHitAt5 = baselines.retrieval().minHitAt5();
-
-        assertThat(EvalGate.check("retrieval", minHitAt5, minHitAt5, 0).passed())
-                .isTrue();
-        assertThat(EvalGate.check("retrieval", Math.nextDown(minHitAt5), minHitAt5, 0)
-                        .passed())
-                .isFalse();
-    }
-
-    @Test
-    @DisplayName("路由门禁：chat / listing 各自达到下限通过，低于下限失败（容差为 0）")
-    void routingGate_failsBelowProductionFloors() {
-        EvalBaselines.Routing routing = baselines.routing();
-
-        assertThat(EvalGate.check("routing", routing.minAccuracy(), routing.minAccuracy(), 0)
-                        .passed())
-                .isTrue();
-        assertThat(EvalGate.check("routing", Math.nextDown(routing.minAccuracy()), routing.minAccuracy(), 0)
-                        .passed())
-                .isFalse();
-        assertThat(EvalGate.check("listing-routing", routing.listingMinAccuracy(), routing.listingMinAccuracy(), 0)
-                        .passed())
-                .isTrue();
-        assertThat(EvalGate.check(
-                                "listing-routing",
-                                Math.nextDown(routing.listingMinAccuracy()),
-                                routing.listingMinAccuracy(),
-                                0)
-                        .passed())
-                .isFalse();
     }
 }
