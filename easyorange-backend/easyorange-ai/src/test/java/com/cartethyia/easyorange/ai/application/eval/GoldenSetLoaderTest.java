@@ -66,15 +66,16 @@ class GoldenSetLoaderTest {
     }
 
     @Test
-    @DisplayName("检索用例覆盖的目标文档互不重复（同一文档不应被多条用例当唯一答案）")
-    void load_retrievalTargetsAreDistinct() {
+    @DisplayName("检索用例的目标文档覆盖足够宽（同一文档允许被多条不同难度用例引用）")
+    void load_retrievalTargetsSpreadOverCorpus() {
         GoldenSet goldenSet = loader.load();
 
         Set<String> targets = scoped(goldenSet, GoldenSetLoader.SCOPE_RETRIEVAL).stream()
                 .flatMap(c -> c.goldDocIds().stream())
                 .collect(Collectors.toSet());
 
-        // 目标文档集合应有一定宽度，否则指标只在一个文档上打转
+        // 同一文档被多条用例引用是有意为之（理想形态 / 零词面重叠 / 反向陷阱三种问法各考一个维度），
+        // 这里只卡宽度：目标文档集合太窄，指标就只在一个文档上打转
         assertThat(targets).hasSizeGreaterThanOrEqualTo(5);
     }
 
@@ -91,6 +92,11 @@ class GoldenSetLoaderTest {
                 .hasMessageContaining("reference_answer");
         assertThatThrownBy(() -> GoldenSetLoader.validate(
                         new GoldenSetCase("retr-999", "retrieval", "q", null, List.of(), List.of())))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("gold_doc_ids");
+        // chat 标 gold_doc_ids 属「标了没人看」：检索线只取 retrieval scope，留着会被读成引用溯源已评测
+        assertThatThrownBy(() -> GoldenSetLoader.validate(
+                        new GoldenSetCase("chat-998", "chat", "q", "a", List.of("kb-0001"), List.of())))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("gold_doc_ids");
 

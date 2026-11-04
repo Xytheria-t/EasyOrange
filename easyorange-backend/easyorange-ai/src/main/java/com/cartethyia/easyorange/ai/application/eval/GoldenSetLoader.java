@@ -7,7 +7,6 @@ import com.cartethyia.easyorange.ai.domain.model.GoldenSetCase;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.yaml.snakeyaml.Yaml;
@@ -16,12 +15,12 @@ import org.yaml.snakeyaml.Yaml;
  * 金标准评测集加载器 — 从 classpath 读 {@code eval/golden-set.yaml} 与 {@code eval/baselines.yaml}；
  * 评测集是 YAML（版本化、可评审 diff）不落库，与 Prompt YAML 同是「配置即代码」。
  * <p>
- * <b>加载即校验</b>：scope 只认 {@code chat} / {@code retrieval} / {@code listing}，chat 必须有参考回答，
- * retrieval 必须有 gold_doc_ids 且不得标路由，listing 必须标路由且不得带参考回答 / gold 文档（串了指标
- * 照样算得出来但悄悄失真，这类错误必须在加载期炸掉）；{@code expected_tools} 按 scope 对应工具名强校验；
- * {@code follow_ups} 只允许 chat（多轮只测生成），且多轮用例不标路由 —— 路由线只跑第一轮。
+ * <b>加载即校验</b>：scope 只认 {@code chat} / {@code retrieval} / {@code listing}；chat 必须有参考回答、
+ * 不得标 gold_doc_ids（只有检索线消费它），retrieval 必须有 gold_doc_ids 且不得标路由，listing 必须标
+ * 路由且不得带参考回答 / gold 文档 —— 串了指标照样算得出来但悄悄失真，这类错误必须在加载期炸掉；
+ * {@code expected_tools} 按 scope 对应工具名强校验；{@code follow_ups} 只允许 chat（多轮只测生成），
+ * 且多轮用例不标路由 —— 路由线只跑第一轮。
  */
-@Slf4j
 @Component
 public class GoldenSetLoader {
 
@@ -66,6 +65,10 @@ public class GoldenSetLoader {
         if (SCOPE_CHAT.equals(testCase.scope())) {
             if (testCase.referenceAnswer() == null || testCase.referenceAnswer().isBlank()) {
                 throw new IllegalStateException("金标准用例 " + id + " 是 chat 用例，必须提供 reference_answer");
+            }
+            // 只有检索线读 gold_doc_ids：chat 标它会被误读成「引用溯源已评测」，实际没有任何断言消费
+            if (!testCase.goldDocIds().isEmpty()) {
+                throw new IllegalStateException("金标准用例 " + id + " 是 chat 用例，只有 retrieval 用例消费 gold_doc_ids，不能标");
             }
             // 路由线只跑第一句，多轮路径命中率算不出来 —— 标了只会得到一条永远对不上的记录
             if (!testCase.followUps().isEmpty() && !testCase.expectedTools().isEmpty()) {
