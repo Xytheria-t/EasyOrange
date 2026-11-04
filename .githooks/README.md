@@ -57,7 +57,6 @@ SKIP=1        git commit -m "..."   # 任何非空值都视为跳过
 | `**/*.java`（后端主源码） | 跨层级重复注释校验（方法 / 行内注释未复述类注释） | `python3 check-comment-dup.py` |
 | `**/*.java`（后端主源码） | 注释预算（类 javadoc 长度 / 注释密度 / TODO） | `python3 check-comment-budget.py` |
 | `**/*.md` | 文档链接与锚点可解析 | `python3 check-doc-links.py` |
-| `**/*.md` / `**/*.java` | 走读类名巡检（`doc/interview/02` 散文里提到的类在源码里还在不在） | `python3 ../doc/interview/check-drift.py --symbols` |
 | 纯文档/Markdown/YAML | 跳过（仅过密钥扫描 + 口径校验） | — |
 
 > 文档不复刻版本号（权威源只有 `pom.xml` / `package.json` / `compose.yaml`），因此**没有版本漂移校验**。
