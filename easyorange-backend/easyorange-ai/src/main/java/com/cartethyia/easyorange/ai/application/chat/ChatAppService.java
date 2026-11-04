@@ -176,7 +176,7 @@ public class ChatAppService {
             handler.onError(EMPTY_QUESTION_TEXT);
             return;
         }
-        try (var ignored = AiMdcContext.open(userId, request.sessionId())) {
+        try (var _ = AiMdcContext.open(userId, request.sessionId())) {
             try {
                 switch (runTurn(request, userId, handler, null)) {
                     case TurnResult.Generated generated ->
