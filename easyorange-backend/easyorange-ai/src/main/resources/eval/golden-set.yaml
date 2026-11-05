@@ -31,7 +31,8 @@
 #      期望步骤是否发生、不惩罚多查一步，「不该定价」属生成侧约束，路由侧量不到）。
 # ===================================================================
 cases:
-  # ---- 生成质量（chat）：Judge 对照参考回答打分 ----
+  # ---- 进生成线 + 路由线（19 条，均标 expected_tools）：Judge 对照 reference_answer 打分；
+  #      路由判据是实际 toolPath 包含全部期望工具（不判顺序、多查不罚）----
   - id: chat-001
     scope: chat
     question: 平台交易流程是什么？
@@ -72,7 +73,7 @@ cases:
     question: 二手手机能卖吗？
     reference_answer: 可以。二手手机、数码、书籍、服饰等个人闲置物品可正常发布，但需如实描述成色与瑕疵。
     expected_tools: [knowledge_search]
-  # ---- 生成质量（chat 通用，无知识库引用）----
+  # ---- 同上（寒暄 / 能力问答），expected_tools=finish ----
   - id: chat-011
     scope: chat
     question: 你好，你是谁？
@@ -83,19 +84,11 @@ cases:
     question: 谢谢你的帮助
     reference_answer: 不客气，有需要随时问我。
     expected_tools: [finish]
-  - id: chat-016
-    scope: chat
-    question: 你能推荐一下买什么类型的数码产品吗？
-    reference_answer: 可以按预算和用途推荐，比如手机、平板、耳机，请告诉我你的预算和偏好。
   - id: chat-017
     scope: chat
     question: 在吗？
     reference_answer: 在的，有什么可以帮你？
     expected_tools: [finish]
-  - id: chat-018
-    scope: chat
-    question: 这个平台是什么？
-    reference_answer: EasyOrange 是 C2C 商品流转平台，买卖双方直接交易，平台提供担保、仲裁与 AI 智能服务。
   - id: chat-019
     scope: chat
     question: 你会写代码吗？
@@ -136,7 +129,17 @@ cases:
     question: 账号可以借给朋友用吗？
     reference_answer: 不行。账号禁止买卖、出租或转让，一经发现将限制交易功能。
     expected_tools: [knowledge_search]
-  # ---- 多轮用例：追问里带指代，答对要靠第一轮上下文（只测生成，不标路由）----
+  # ---- 只进生成线（4 条，均不标 expected_tools）：路由判据要求正确路径唯一，这 4 条不满足 ----
+  # 路径不唯一 2 条：推荐类可先反问预算也可直接检索，平台介绍可直接作答也可检索
+  - id: chat-016
+    scope: chat
+    question: 你能推荐一下买什么类型的数码产品吗？
+    reference_answer: 可以按预算和用途推荐，比如手机、平板、耳机，请告诉我你的预算和偏好。
+  - id: chat-018
+    scope: chat
+    question: 这个平台是什么？
+    reference_answer: EasyOrange 是 C2C 商品流转平台，买卖双方直接交易，平台提供担保、仲裁与 AI 智能服务。
+  # 多轮 2 条：追问带指代，路由只跑第一轮，标了评不到
   - id: chat-027
     scope: chat
     question: 我在平台买了台笔记本，卖家一直不发货
@@ -147,7 +150,7 @@ cases:
     question: 朋友送了我两瓶茅台，想挂到平台上卖掉
     follow_ups: [平台允许卖吗？]
     reference_answer: 不允许。烟酒属于特许经营商品，平台禁售；违规发布会被下架并限制发布权限。
-  # ---- 检索质量（hit@5 / MRR，无生成）----
+  # ---- 进检索线（无生成）：hit@5 卡门禁、MRR 只落库看趋势，每条落 eo_retrieval_metric ----
   - id: retr-001
     scope: retrieval
     question: 交易流程
@@ -292,7 +295,8 @@ cases:
     scope: retrieval
     question: 付款之后多久必须发货
     gold_doc_ids: [kb-0013]
-  # ---- 发布链路路由（listing，多步工具循环）：卖家线索 → 禁售查证 → 品类召回 → 行情统计 → finish ----
+  # ---- 进路由线（只跑循环不生成）：卖家线索 → 禁售查证 → 品类召回 → 行情统计 → finish；
+  #      expected_tools 标全路径，多步路径每一步都校验 ----
   # 这是本集第一批多步用例：此前 19 条 chat 路由用例只有 knowledge_search / finish 两种取值，
   # 7 步上限、60% 冗余收敛、ROUND_LIMIT 降级、轮间观察回填全部没被自己的语料执行过，路由门禁
   # 实际只测了「该不该检索」的二元分类。发布链路的每步输入依赖上一步输出，多步路径必须标全。
