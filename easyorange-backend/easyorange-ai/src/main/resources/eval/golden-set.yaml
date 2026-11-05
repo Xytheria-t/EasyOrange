@@ -1,6 +1,13 @@
 # ===================================================================
 # EasyOrange 金标准评测集（Golden Set）
 # 用途：评估进 CI — Judge 回归打分 + 检索指标（hit@5 / MRR）采样 + 路由准确率
+# 消费方对照（改字段前先确认谁会读它 —— 每个 scope 恰好一个读者，不交叉）：
+#   chat      → GoldenSetEvaluator.evaluateGeneration（Judge 均分 / 评审覆盖率）+ evaluateRouting
+#               （路由线只取标了 expected_tools 的 19 条；多轮用例不标，路由只跑第一轮）
+#   retrieval → GoldenSetEvaluator.evaluateRetrieval（hit@5 / MRR；KnowledgeRetrievalEvalIT 只读不门禁，
+#               做 kNN / BM25 / RRF 三腿消融）
+#   listing   → GoldenSetEvaluator.evaluateListingRouting（路由准确率，只跑循环不生成）
+#   阈值 eval/baselines.yaml · 执行 GoldenSetRegressionIT · 结果落 eo_ai_eval_run
 # 结构：
 #   id              用例 ID（chat-* 生成质量 / retr-* 检索质量 / list-* 发布路由）
 #   scope           场景，取值必须是 chat / retrieval / listing（GoldenSetLoader 强校验，写错直接启动失败）
