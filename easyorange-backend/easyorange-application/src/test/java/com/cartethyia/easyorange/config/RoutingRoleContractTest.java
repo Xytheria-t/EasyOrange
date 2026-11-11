@@ -11,18 +11,19 @@ import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
 /**
- * 模型路由角色契约 — 守住「代码引用的角色键必须在 yaml 配置」这条静默失效线。
+ * 模型路由角色契约 — 守住「必配角色键必须在 yaml 配置」这条静默失效线。
  *
  * <p>{@code ModelRouter.choose} 对未配置的场景回退 default-model：<b>键缺失不报错</b>，症状是「图片
  * 分析悄悄走了文本模型」这类降级而非异常。角色名在 {@link ModelRouter} 单点定义（消费方引用常量，
- * 不写字面量），本测试钉住 application.yaml 与这批常量的对应关系——加了新角色忘配 yaml，这里红。
+ * 不写字面量），本测试钉住 application.yaml 与必配角色的对应关系——加了新角色忘配 yaml，这里红；
+ * {@code text} 是可选角色（缺省落 default-model），不在必配清单。
  */
 @DisplayName("模型路由角色契约")
 class RoutingRoleContractTest {
 
     @Test
-    @DisplayName("代码引用的全部角色键都在 application.yaml 配置且 bean 名非空")
-    void yamlCoversAllReferencedRoles() throws Exception {
+    @DisplayName("必配角色键都在 application.yaml 配置且 bean 名非空")
+    void yamlCoversMandatoryRoles() throws Exception {
         Map<?, ?> scenarios = routingScenarios();
 
         for (String scenario : Set.of(ModelRouter.ROLE_DECISION, ModelRouter.ROLE_VISION, ModelRouter.ROLE_JUDGE)) {

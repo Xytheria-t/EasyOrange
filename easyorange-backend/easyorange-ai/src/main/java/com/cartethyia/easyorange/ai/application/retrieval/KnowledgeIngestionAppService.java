@@ -122,7 +122,7 @@ public class KnowledgeIngestionAppService {
         }
     }
 
-    /** 文档列表（管理端）：分页读仓储，不经检索链路 —— 看的是「库里有什么」，不是「搜得到什么」。 */
+    /** 文档列表（管理端）：分页读仓储，不经检索管线 —— 看的是「库里有什么」，不是「搜得到什么」。 */
     @Transactional(readOnly = true)
     public PageResult<KnowledgeDoc> pageDocs(int pageNum, int pageSize) {
         return repository.page(pageNum, pageSize);

@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  */
 public final class UntrustedTextSanitizer {
 
-    /** 标签形态：ASCII 字母开头、{@code >} 收尾；一路吞到第一个 {@code >}，内嵌的标签形态一并带走。 */
+    /** 标签形态：ASCII 字母开头、{@code >} 收尾；一直吞到第一个 {@code >}，内嵌的标签形态一并带走。 */
     private static final Pattern TAG_LIKE = Pattern.compile("</?[A-Za-z][^>]*>");
     // ponytail: 超长且无 > 的输入是 O(n²) 扫描；注入面长度都有上限（问题 / 描述 ≤ 2000 字符），放开上限时换线性扫描
 

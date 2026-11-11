@@ -4,10 +4,10 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * AI 调用归属的业务链路 — 一次模型调用属于哪条链路；枚举名（小写）在限流、预算、缓存键三处必须一致，
+ * AI 调用的记账场景 — 一次模型调用记到哪个场景的账上；枚举名（小写）在限流、预算、缓存键三处必须一致，
  * 否则治理各算各的：{@link #budgetScenario()} 对 {@code easyorange.ai.budget.scenarios} 的键与
  * {@code @TokenBudget(scenario=...)}，{@link #rateLimitKeyPrefix()} 对令牌桶 key，{@code uriSuffix} 对
- * HTTP 入口映射（{@link #fromUri}）。
+ * HTTP 入口映射（{@link #fromUri}）。场景按调用来源划分，不恒等于两条主线链路。
  * <p>
  * 与模型路由是两条轴（{@code ModelRouter} 按任务性质选模型）：本枚举归的是成本与限流的账，不决定用哪个模型。
  */
@@ -30,7 +30,7 @@ public enum ModelCallScope {
     /** 限流拦截器 URI 片段 — fromUri 按 {@code /api/ + uriSuffix} 路径段精确匹配，禁子串（防未来 URI 意外命中）。 */
     private final String uriSuffix;
 
-    /** 请求 URI → 业务链路；路径段精确匹配，认不出来按 chat 记。 */
+    /** 请求 URI → 记账场景；路径段精确匹配，认不出来按 chat 记。 */
     public static ModelCallScope fromUri(String uri) {
         if (uri == null) return CHAT;
         for (var scope : values()) {

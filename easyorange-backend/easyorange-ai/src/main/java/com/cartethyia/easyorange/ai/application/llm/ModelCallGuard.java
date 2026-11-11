@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 /**
  * 模型调用的熔断闸门 — 唯一把「供应商异常」翻译成「快速失败 / 切备用模型」的地方。
  * <p>
- * 在链路里的位置：{@code ModelCaller} 的每个供应商调用都从这里出。生成链路带 fallback（配置了
+ * 在链路里的位置：{@code ModelCaller} 的每个供应商调用都从这里出。生成侧带 fallback（配置了
  * {@code easyorange.ai.routing.fallback-model} 才生效），决策 / 视觉 / 评审 / Embedding 只快速失败不换模型 ——
  * 换评审员会改变评分口径，换决策模型会让路由评估不可比。
  * <p>

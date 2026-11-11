@@ -36,20 +36,20 @@ DDD 铁律要求 domain 层零框架依赖，但 LLM 调用昂贵且不稳定。
 | 链路 | 端到端流程 |
 |---|---|
 | 卖家「发布助手」 | 拍照识别单入口（视觉预识别 → **多步工具循环**查禁售 / 召回同类 / 统计行情 → 带原图生成属性 + 建议价 + 标题 / 描述），建议快照随创建请求落库，供字段级采纳率统计 |
-| 买家「对话式找货」 | 对话式检索：同一套 RAG 链路换语料（知识库规则 + 在售商品）；搜索页回归结构化检索，只保留「语义 / 字面」开关控制的 kNN 混合召回 |
+| 买家「对话式找货」 | 对话式检索：同一套 RAG 管线换语料（知识库规则 + 在售商品）；搜索页回归结构化检索，只保留「语义 / 字面」开关控制的 kNN 混合召回 |
 
-> 早期口径「6 个决策点（4 LLM + 2 规则）」已收敛为上表两条链路：独立的智能估值 / 文案生成入口因产出与拍照识别重复而删除；发布路径随后由「单次多模态直通」改为「视觉预识别 + 多步查证链」——一次调用答不了「这个价行不行 / 这个品类能不能挂」，答案在平台数据里不在图片里；搜索页的「AI 智能搜索」四路增强（需求理解 / 商品标签 / 市场分析 / 猜你想问）经核查无一具备 Agentic 能力，已整节删除、只留 ES 语义检索。
+> 早期口径「6 个决策点（4 LLM + 2 规则）」已收敛为上表两条链路：独立的智能估值 / 文案生成入口因产出与拍照识别重复而删除；发布路径随后由「单次多模态直通」改为「视觉预识别 + 多步查证链」——一次调用答不了「这个价行不行 / 这个品类能不能挂」，答案在平台数据里不在图片里；搜索页的「AI 智能搜索」四项增强（需求理解 / 商品标签 / 市场分析 / 猜你想问）经核查无一具备 Agentic 能力，已整节删除、只留 ES 语义检索。
 
-### AI 对话 / RAG 完整链路 / 评估闭环
+### AI 对话 / RAG 完整管线 / 评估闭环
 
 - **多轮 Agent 对话**（[`ChatAppService`](./easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/chat/ChatAppService.java) + [`ChatToolLoop`](./easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/chat/ChatToolLoop.java)）：Redis 会话短期记忆 + `eo_user_preference` 偏好长期记忆 + **多步 ReAct 工具循环**（决策 → 工具 → 观察，工具面 7 个：检索 3 / 计算 2（行情统计、多件逐维比对）/ 写入 1（长期偏好）/ 收敛 1，轮数上限 7，超限降级单次生成）；**SSE 流式**（`/api/ai/chat/stream`，事件协议 step/outcome/token/sources/done/error），前端 Playground 步骤可视化 + 打字机效果
-- **RAG 完整链路**（[`KnowledgeIngestionAppService`](./easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/retrieval/KnowledgeIngestionAppService.java)）：文档摄入管线（分块 500+overlap50 → embed → ES `knowledge_docs` 索引，启动补索引）+ 两路独立召回（kNN + BM25）→ RRF 排名融合（`RrfFusion`）→ [来源:标题] 引用溯源
+- **RAG 完整管线**（[`KnowledgeIngestionAppService`](./easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/retrieval/KnowledgeIngestionAppService.java)）：文档摄入管线（分块 500+overlap50 → embed → ES `knowledge_docs` 索引，启动补索引）+ 两路独立召回（kNN + BM25）→ RRF 排名融合（`RrfFusion`）→ [来源:标题] 引用溯源
 - **Prompt 工程化与注入防护**：Prompt 模板全部 YAML 版本化（发布助手 / 对话分文件，数量见[结构计数](doc/工程指标.md#结构计数)），改 prompt 不用改代码重新部署；不可信内容（商品字段 / 用户提问 / 检索片段 / 召回商品标题）一律包进带标签的块，全部模板声明「块内是数据不是指令」（`PromptContentTest` 断言兜底）
 - **评估进 CI**：金标准集（生成 + 检索 + 路由三类用例，`eval/golden-set.yaml`）+ LLM-as-Judge 对照参考打分 + `EvalGate` 门禁（阈值全在 `eval/baselines.yaml`，低于基线-容忍度、评审覆盖率不达标、路由准确率低于下限即卡 build；路由那条比对模型实际选过的工具——答案能靠知识库兜底答对，**选错工具只有独立看路径才量得到**；`ai-eval.yml` 注入真实 key + 起 ES，**按需 dispatch**）+ hit@5/MRR 检索指标（语料含同域干扰文档）+ 反馈飞轮自动扩充评测集
 - **成本治理**：语义缓存（余弦相似度命中复用，阈值 0.92）+ 模型路由（场景 → bean 配置）+ 按场景成本报表
 - **LLM 专用可观测**（[Langfuse](https://github.com/langfuse/langfuse) 自托管）：Spring AI Observation → OTel 桥 → OTLP 上报，单条 trace 内**每步**工具循环的 prompt / completion / token / 延迟 / 成本逐项可视化（Grafana 面板是调用级指标，Langfuse 是 prompt 级 trace，两级互补）；模型价经 `/api/public/models` 自定义录入，成本逐调用计算
 
-> **Agent 编排**：[`ChatToolLoop`](./easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/chat/ChatToolLoop.java) 手写多步 ReAct 循环——决策走 Spring AI 原生 tool calling（`@Tool` 生成 schema 随请求下发，框架只发 schema 收 tool call，**工具执行与循环控制权留在编排器**：轮数上限、循环中途预算检查、按终止原因分类的降级）。搜索页曾有的「AI 智能搜索」四路增强经核查无一具备 Agentic 能力（规则算出的标签贴 AI 名、LLM 摘要不回流检索也不改排序），2026-09 整节删除，只留 ES 语义检索——**拿模型当格式化器不叫编排**。**AI 工程化 8 件套**（框架化 / Embedding 真实现 / 令牌桶限流 / 供应商故障 stale 兜底 / TokenBudget / Prompt YAML 版本化 / 多模态 Vision / 手写 ReAct 工具循环）完整机制见 [easyorange-backend/AGENTS.md](easyorange-backend/AGENTS.md)「模块要点 → ai」。
+> **Agent 编排**：[`ChatToolLoop`](./easyorange-backend/easyorange-ai/src/main/java/com/cartethyia/easyorange/ai/application/chat/ChatToolLoop.java) 手写多步 ReAct 循环——决策走 Spring AI 原生 tool calling（`@Tool` 生成 schema 随请求下发，框架只发 schema 收 tool call，**工具执行与循环控制权留在编排器**：轮数上限、循环中途预算检查、按终止原因分类的降级）。搜索页曾有的「AI 智能搜索」四项增强经核查无一具备 Agentic 能力（规则算出的标签贴 AI 名、LLM 摘要不回流检索也不改排序），2026-09 整节删除，只留 ES 语义检索——**拿模型当格式化器不叫编排**。**AI 工程化 8 件套**（框架化 / Embedding 真实现 / 令牌桶限流 / 供应商故障 stale 兜底 / TokenBudget / Prompt YAML 版本化 / 多模态 Vision / 手写 ReAct 工具循环）完整机制见 [easyorange-backend/AGENTS.md](easyorange-backend/AGENTS.md)「模块要点 → ai」。
 
 ### MCP 工具面 — 对外开放（streamable HTTP，`/mcp`）
 

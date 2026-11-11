@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class FeedbackAppService {
 
-    /** scope 缺省即 chat：目前只有对话有可评价的回答，其余 AI 链路（发布 / 检索）没有反馈入口。 */
+    /** scope 缺省即 chat：目前只有对话有可评价的回答，其余 AI 入口（发布 / 检索）没有反馈入口。 */
     private static final String DEFAULT_SCOPE = "chat";
 
     private final FeedbackPort feedbackPort;

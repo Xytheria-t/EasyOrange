@@ -34,15 +34,14 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 所有 LLM / Embedding 调用的唯一入口 —— 统一封装 system+user 双消息、JSON 结构化输出、原生 tool calling、Embedding、
- * 多模态结构化输出几类重复调用模式，避免每个服务重复组装 {@link Prompt}。
- * <p>
- * 决策（{@code ToolCallDecider}）、生成、检索、评估四条路都从这里出。三类角色化调用（工具 / JSON / 多模态）自己经
- * {@link ModelRouter} 解析模型 bean，调用方只声明角色键；生成与向量化各自只有一个候选 bean，走角色路由没有收益，
- * 仍由调用方直接注入。带 {@link ModelCallScope} 的方法一律经 {@link ModelCallRecorder} 执行（落 eo_ai_call_log
- * 与场景预算记账），治理出口唯一；唯一例外是 {@link #callJson(String, String, String)}，专供 LLM-as-Judge
- * 离线评估、刻意不记账。按角色分隔的多轮消息走 {@link #callText(ChatModel, ModelCallScope, List)} 重载——
- * 历史不进单条 user 消息，前缀稳定才能命中供应商 KV cache 折扣计价。
+ * 所有 LLM / Embedding 调用的唯一入口 —— 收敛六种调用形态（文本 / 流式 / 工具决策 / JSON / 多模态 / 向量化），
+ * 避免每个服务重复组装 {@link Prompt}。按用途分四类消费方：决策（{@code ToolCallDecider}）、生成（两条链路）、
+ * 向量化（检索与缓存）、评估（{@code Judge}）；检索的召回与融合不在这里（kNN / BM25 两条腿在 ES 适配器）。
+ * 三类角色化调用（工具 / JSON / 多模态）经 {@link ModelRouter} 解析模型 bean，调用方只声明角色键；
+ * 文本 / 流式 / 向量化只有一个候选 bean，仍由调用方直接注入。带 {@link ModelCallScope} 的方法一律经
+ * {@link ModelCallRecorder} 执行（落 eo_ai_call_log 与场景预算记账），治理出口唯一；唯一例外是
+ * {@link #callJson(String, String, String)}，专供 LLM-as-Judge 离线评估、不记账。按角色分隔的多轮消息走
+ * {@link #callText(ChatModel, ModelCallScope, List)} 重载——历史不进单条 user 消息，前缀稳定才能命中供应商 KV cache 折扣计价。
  */
 @Slf4j
 @Component
@@ -114,7 +113,7 @@ public class ModelCaller {
                 }));
     }
 
-    /** 生成链路的主备调用 — 主模型熔断 / 失败时切配置的 fallback bean；未配置则原样抛给外层降级。 */
+    /** 生成侧的主备调用 — 主模型熔断 / 失败时切配置的 fallback bean；未配置则原样抛给外层降级。 */
     private CallOutcome<String> callChatWithFallback(
             ChatModel chatModel, ModelCallScope scope, List<Message> messages) {
         return callChatWithFallback(chatModel, model -> scopedOptions(model, scope), messages);
@@ -304,7 +303,7 @@ public class ModelCaller {
     }
 
     /** 继承模型的连接与模型名 —— 只设业务字段时 {@code model} 为 null，openai-java 回退到 SDK 默认模型名（{@code
-     * gpt-5-mini}），非 OpenAI 供应商直接 404、AI 决策点整体静默降级。 */
+     * gpt-5-mini}），非 OpenAI 供应商直接 404、AI 调用整体静默降级。 */
     private static OpenAiChatOptions.Builder inheritConnection(OpenAiChatOptions.Builder builder, ChatModel chatModel) {
         if (chatModel instanceof OpenAiChatModel openAiModel) {
             OpenAiChatOptions defaults = openAiModel.getOptions();

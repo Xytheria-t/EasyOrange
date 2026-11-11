@@ -5,7 +5,7 @@ package com.cartethyia.easyorange.ai.application.eval;
  * 同一思路：质量是可量化、可回归、可卡 CI 的数值。
  * <p>
  * 门禁查两件事：<b>覆盖率</b>（多少用例真的跑成功）与<b>分数</b>（成功的那些答得怎么样）。只卡分数会漏掉
- * 一整类回归 —— 模型或评测链路大面积失败时均分只统计幸存用例，1 条打 5 分就能让门禁变绿，覆盖率先挡住。
+ * 一整类回归 —— 模型或评测管线大面积失败时均分只统计幸存用例，1 条打 5 分就能让门禁变绿，覆盖率先挡住。
  * 阈值一律来自 {@code eval/baselines.yaml}（见 {@link EvalBaselines}），本类只做判定。
  */
 public final class EvalGate {

@@ -15,7 +15,7 @@ import org.springframework.cache.Cache;
  * CacheErrorHandler fail-open 打点 — 吞异常可以、吞统计不行。
  * <p>
  * Redis 故障时读降级直查 DB、写放弃缓存都「功能正确」，此前只有日志：降级频率靠 grep、
- * 缓存故障率不可出数。四路故障必须各自进 {@code easyorange.cache.failures}，按 op + cache 打标。
+ * 缓存故障率不可出数。四类故障必须各自进 {@code easyorange.cache.failures}，按 op + cache 打标。
  */
 @DisplayName("RedisCacheConfig CacheErrorHandler fail-open 计数")
 class RedisCacheErrorHandlerTest {
@@ -28,7 +28,7 @@ class RedisCacheErrorHandlerTest {
             new RedisCacheConfig(new CacheProperties(null, Duration.ofMinutes(30), 0.1), meterRegistry);
 
     @Test
-    @DisplayName("get/put/evict/clear 四路故障各自计数（op + cache 打标）")
+    @DisplayName("get/put/evict/clear 四类故障各自计数（op + cache 打标）")
     void errorHandler_countsFailuresPerOp() {
         var errorHandler = config.errorHandler();
         Cache cache = mock(Cache.class);

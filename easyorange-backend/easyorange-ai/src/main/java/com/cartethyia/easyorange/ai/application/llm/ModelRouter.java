@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
  * 本类不发起调用、不记账。
  * <p>
  * 与 {@link ModelCallScope} 是两条正交轴，别混：本类答「这次调用用哪个模型」（按任务性质），scope 答「这笔钱记谁头上」
- * （按业务链路）。同一次用户请求会跨多个模型角色（决策用快模型、生成用强模型），但只落一个业务链路的账。
+ * （按调用场景）。同一次用户请求会跨多个模型角色（决策用快模型、生成用强模型），但只落一个场景的账。
  */
 @Component
 @RequiredArgsConstructor
