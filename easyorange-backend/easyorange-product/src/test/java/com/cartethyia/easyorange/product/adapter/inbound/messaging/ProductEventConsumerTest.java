@@ -3,6 +3,7 @@ package com.cartethyia.easyorange.product.adapter.inbound.messaging;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
 import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
 import com.cartethyia.easyorange.product.application.query.ProductQueryHandler;
@@ -46,8 +47,8 @@ class ProductEventConsumerTest {
     @BeforeEach
     void setUp() {
         consumer = new ProductEventConsumer(
-                mock(EventIdempotencyChecker.class),
-                new EventMetricsService(new SimpleMeterRegistry()),
+                new EventConsumerHandlerFactory(
+                        mock(EventIdempotencyChecker.class), new EventMetricsService(new SimpleMeterRegistry())),
                 cacheEvictionPort,
                 productQueryHandler,
                 notificationPort,

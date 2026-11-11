@@ -1,8 +1,7 @@
 package com.cartethyia.easyorange.payment.adapter.inbound.messaging;
 
 import com.cartethyia.easyorange.framework.event.core.EventConsumerHandler;
-import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
-import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.messaging.config.RabbitMQConfig;
 import com.cartethyia.easyorange.payment.domain.event.PaymentCreatedEvent;
 import com.cartethyia.easyorange.payment.domain.event.PaymentFailedEvent;
@@ -32,12 +31,8 @@ public class PaymentMetricsConsumer {
     private final Counter paymentFailedCounter;
     private final Counter refundCounter;
 
-    public PaymentMetricsConsumer(
-            EventIdempotencyChecker idempotencyChecker,
-            EventMetricsService eventMetricsService,
-            MeterRegistry meterRegistry) {
-        this.handler =
-                new EventConsumerHandler(getClass().getSimpleName(), idempotencyChecker, eventMetricsService, false);
+    public PaymentMetricsConsumer(EventConsumerHandlerFactory handlerFactory, MeterRegistry meterRegistry) {
+        this.handler = handlerFactory.createWithoutIdempotency(getClass().getSimpleName());
         this.paymentCreatedCounter =
                 counter(meterRegistry, "payment.created.total", "Total number of payments created", "payment");
         this.paymentSuccessCounter =

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
 import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
 import com.cartethyia.easyorange.message.application.command.MessageCommandHandler;
@@ -58,7 +59,8 @@ class OrderNotificationEventConsumerTest {
     @BeforeEach
     void setUp() {
         var metricsService = new EventMetricsService(new SimpleMeterRegistry());
-        consumer = new OrderNotificationEventConsumer(idempotencyChecker, metricsService, messageCommandHandler);
+        consumer = new OrderNotificationEventConsumer(
+                new EventConsumerHandlerFactory(idempotencyChecker, metricsService), messageCommandHandler);
     }
 
     private Message buildMessage() {

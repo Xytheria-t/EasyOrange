@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 
 import com.cartethyia.easyorange.framework.audit.entity.AuditLog;
 import com.cartethyia.easyorange.framework.audit.service.AuditLogService;
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
 import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -36,7 +37,8 @@ class AuditLogEventConsumerTest {
     @BeforeEach
     void setUp() {
         var metricsService = new EventMetricsService(new SimpleMeterRegistry());
-        consumer = new AuditLogEventConsumer(idempotencyChecker, metricsService, auditLogService);
+        consumer = new AuditLogEventConsumer(
+                new EventConsumerHandlerFactory(idempotencyChecker, metricsService), auditLogService);
     }
 
     private Message buildMessage() {

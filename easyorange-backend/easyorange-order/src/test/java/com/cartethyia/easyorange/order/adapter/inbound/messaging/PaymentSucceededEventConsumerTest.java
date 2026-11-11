@@ -5,6 +5,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
 import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
 import com.cartethyia.easyorange.order.application.command.OrderCommandHandler;
@@ -39,7 +40,8 @@ class PaymentSucceededEventConsumerTest {
         // Allow idempotency claim to pass through (fail-open: returns true when Redis unavailable)
         lenient().when(idempotencyChecker.tryMark(anyString(), anyString())).thenReturn(true);
         var metricsService = new EventMetricsService(new SimpleMeterRegistry());
-        consumer = new PaymentSucceededEventConsumer(idempotencyChecker, metricsService, orderCommandHandler);
+        consumer = new PaymentSucceededEventConsumer(
+                new EventConsumerHandlerFactory(idempotencyChecker, metricsService), orderCommandHandler);
     }
 
     private Message buildMessage() {

@@ -1,8 +1,7 @@
 package com.cartethyia.easyorange.message.adapter.inbound.websocket;
 
 import com.cartethyia.easyorange.framework.event.core.EventConsumerHandler;
-import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
-import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.messaging.config.RabbitMQConfig;
 import com.cartethyia.easyorange.message.domain.event.MessageRecalledEvent;
 import org.springframework.amqp.core.Message;
@@ -25,10 +24,8 @@ public class WebSocketEventConsumer {
     private final ChatWebSocketHandler chatWebSocketHandler;
 
     public WebSocketEventConsumer(
-            EventIdempotencyChecker idempotencyChecker,
-            EventMetricsService metricsService,
-            ChatWebSocketHandler chatWebSocketHandler) {
-        this.handler = new EventConsumerHandler(getClass().getSimpleName(), idempotencyChecker, metricsService, false);
+            EventConsumerHandlerFactory handlerFactory, ChatWebSocketHandler chatWebSocketHandler) {
+        this.handler = handlerFactory.createWithoutIdempotency(getClass().getSimpleName());
         this.chatWebSocketHandler = chatWebSocketHandler;
     }
 

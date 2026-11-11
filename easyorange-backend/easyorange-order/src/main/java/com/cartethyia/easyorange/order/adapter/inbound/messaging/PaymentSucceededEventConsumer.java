@@ -1,8 +1,7 @@
 package com.cartethyia.easyorange.order.adapter.inbound.messaging;
 
 import com.cartethyia.easyorange.framework.event.core.EventConsumerHandler;
-import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
-import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.messaging.config.RabbitMQConfig;
 import com.cartethyia.easyorange.order.application.command.OrderCommandHandler;
 import com.cartethyia.easyorange.payment.domain.event.PaymentSucceededEvent;
@@ -33,10 +32,8 @@ public class PaymentSucceededEventConsumer {
     private final OrderCommandHandler orderCommandHandler;
 
     public PaymentSucceededEventConsumer(
-            EventIdempotencyChecker idempotencyChecker,
-            EventMetricsService metricsService,
-            OrderCommandHandler orderCommandHandler) {
-        this.handler = new EventConsumerHandler(getClass().getSimpleName(), idempotencyChecker, metricsService);
+            EventConsumerHandlerFactory handlerFactory, OrderCommandHandler orderCommandHandler) {
+        this.handler = handlerFactory.create(getClass().getSimpleName());
         this.orderCommandHandler = orderCommandHandler;
     }
 

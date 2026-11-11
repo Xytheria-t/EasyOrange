@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
 import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
 import com.cartethyia.easyorange.order.domain.event.OrderCancelledEvent;
@@ -57,7 +58,9 @@ class OrderEventSubscribersTest {
             lenient().when(idempotencyChecker.tryMark(anyString(), anyString())).thenReturn(true);
             var metricsService = new EventMetricsService(new SimpleMeterRegistry());
             consumer = new OrderLifecycleEventConsumer(
-                    idempotencyChecker, metricsService, productInventoryPort, paymentGatewayPort);
+                    new EventConsumerHandlerFactory(idempotencyChecker, metricsService),
+                    productInventoryPort,
+                    paymentGatewayPort);
         }
 
         private Message buildMessage() {

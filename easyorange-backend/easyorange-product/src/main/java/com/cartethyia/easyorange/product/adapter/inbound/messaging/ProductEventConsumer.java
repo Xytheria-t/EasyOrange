@@ -1,8 +1,7 @@
 package com.cartethyia.easyorange.product.adapter.inbound.messaging;
 
 import com.cartethyia.easyorange.framework.event.core.EventConsumerHandler;
-import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
-import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.messaging.config.RabbitMQConfig;
 import com.cartethyia.easyorange.product.application.query.ProductQueryHandler;
 import com.cartethyia.easyorange.product.domain.event.ProductAuditedEvent;
@@ -42,13 +41,12 @@ public class ProductEventConsumer {
     private final ProductSearchIndexPort searchIndexPort;
 
     public ProductEventConsumer(
-            EventIdempotencyChecker idempotencyChecker,
-            EventMetricsService metricsService,
+            EventConsumerHandlerFactory handlerFactory,
             ProductCacheEvictionPort productCachePort,
             ProductQueryHandler productQueryHandler,
             @Autowired(required = false) ProductNotificationPort notificationPort,
             @Autowired(required = false) ProductSearchIndexPort searchIndexPort) {
-        this.handler = new EventConsumerHandler(getClass().getSimpleName(), idempotencyChecker, metricsService, false);
+        this.handler = handlerFactory.createWithoutIdempotency(getClass().getSimpleName());
         this.productCachePort = productCachePort;
         this.productQueryHandler = productQueryHandler;
         this.notificationPort = notificationPort;

@@ -2,6 +2,7 @@ package com.cartethyia.easyorange.payment.adapter.inbound.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cartethyia.easyorange.framework.event.core.EventConsumerHandlerFactory;
 import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChecker;
 import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
 import com.cartethyia.easyorange.payment.domain.event.PaymentCreatedEvent;
@@ -35,7 +36,8 @@ class PaymentMetricsConsumerTest {
     void setUp() {
         meterRegistry = new SimpleMeterRegistry();
         EventMetricsService eventMetricsService = new EventMetricsService(meterRegistry);
-        consumer = new PaymentMetricsConsumer(idempotencyChecker, eventMetricsService, meterRegistry);
+        consumer = new PaymentMetricsConsumer(
+                new EventConsumerHandlerFactory(idempotencyChecker, eventMetricsService), meterRegistry);
     }
 
     private Message message() {
