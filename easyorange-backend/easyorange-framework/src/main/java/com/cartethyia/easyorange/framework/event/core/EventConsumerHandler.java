@@ -5,13 +5,15 @@ import com.cartethyia.easyorange.framework.event.idempotency.EventIdempotencyChe
 import com.cartethyia.easyorange.framework.event.metadata.EventMetadata;
 import com.cartethyia.easyorange.framework.event.metrics.EventMetricsService;
 import java.util.Map;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.amqp.core.Message;
 
+/** 消费横切壳（幂等领取 / 元数据回填 / 指标计时）；构造器包内可见，实例统一由 {@link EventConsumerHandlerFactory} 装配。 */
 @Slf4j
-@AllArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PACKAGE)
 public final class EventConsumerHandler {
 
     private final String consumerId;
@@ -19,7 +21,7 @@ public final class EventConsumerHandler {
     private final EventMetricsService metricsService;
     private final boolean idempotencyEnabled;
 
-    public EventConsumerHandler(
+    EventConsumerHandler(
             String consumerId, EventIdempotencyChecker idempotencyChecker, EventMetricsService metricsService) {
         this(consumerId, idempotencyChecker, metricsService, true);
     }
