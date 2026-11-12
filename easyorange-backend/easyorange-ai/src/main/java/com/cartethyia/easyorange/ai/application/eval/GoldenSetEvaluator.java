@@ -140,7 +140,7 @@ public class GoldenSetEvaluator {
         try {
             String sessionId = c.followUps().isEmpty() ? null : "eval-" + idGenerator.generateId();
             List<String> turns = turnsOf(c);
-            // 评的是用户最终看到的回答，所以走 answer() 全链路（决策 / 工具 / 检索 / 生成），任一步坏了都落在分数上；
+            // 评的是用户最终看到的回答，所以走 answer() 全链路（准备 → 循环 → 生成），任一步坏了都落在分数上；
             // forceFresh 置 true：命中语义缓存时评的是上一次的回答，等于跳过被测改动
             ChatAnswer answer = chatService.answer(
                     new ChatRequest(turns.get(0), sessionId, true), ChatToolLoop.MACHINE_SUBJECT, allowedTools);
