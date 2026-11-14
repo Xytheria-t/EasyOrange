@@ -22,6 +22,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <p>
  * 保活覆盖长静默段（视觉预识别、会话锁等待期间都没有业务事件可发）：既重置前端「无进展」超时（小于
  * 静默段上限会误杀健康流），也防代理掐空闲连接；注释帧前端解析器已兼容，业务事件协议零改动。
+ * <p>
+ * 与两个流式端点同包、保持 package-private：使用者只有它们，收紧可见性比目录整齐更值（ponytail: 出现
+ * 跨包 / 跨模块使用方时上移 {@code web/}，那时 {@code Channel} 这个名也得跟着换）。
  */
 @Slf4j
 @Component
