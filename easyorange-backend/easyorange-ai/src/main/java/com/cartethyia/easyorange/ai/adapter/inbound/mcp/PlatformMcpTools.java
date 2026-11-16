@@ -5,7 +5,7 @@ import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppSer
 import com.cartethyia.easyorange.ai.domain.model.CategorySummary;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
-import com.cartethyia.easyorange.ai.domain.port.CategoryTreePort;
+import com.cartethyia.easyorange.ai.domain.port.CategoryPort;
 import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -59,7 +59,7 @@ public class PlatformMcpTools {
     private final ProductRetrievalAppService productRetrievalService;
     private final ProductDetailPort productDetailPort;
     private final KnowledgeRetrievalAppService knowledgeRetrievalService;
-    private final CategoryTreePort categoryListPort;
+    private final CategoryPort categoryPort;
 
     private final Map<McpToolTag, Counter> callCounters;
 
@@ -67,12 +67,12 @@ public class PlatformMcpTools {
             ProductRetrievalAppService productRetrievalService,
             ProductDetailPort productDetailPort,
             KnowledgeRetrievalAppService knowledgeRetrievalService,
-            CategoryTreePort categoryListPort,
+            CategoryPort categoryPort,
             MeterRegistry meterRegistry) {
         this.productRetrievalService = productRetrievalService;
         this.productDetailPort = productDetailPort;
         this.knowledgeRetrievalService = knowledgeRetrievalService;
-        this.categoryListPort = categoryListPort;
+        this.categoryPort = categoryPort;
         this.callCounters = new EnumMap<>(McpToolTag.class);
         for (McpToolTag tool : McpToolTag.values()) {
             callCounters.put(tool, meterRegistry.counter("easyorange.mcp.tool", "name", tool.tag()));
@@ -110,7 +110,7 @@ public class PlatformMcpTools {
     public List<CategorySummary> listCategories(
             @McpToolParam(description = "父类目 ID；省略时返回一级类目", required = false) @Nullable String parentId) {
         recordCall(McpToolTag.LIST_CATEGORIES);
-        return categoryListPort.list(parentId);
+        return categoryPort.list(parentId);
     }
 
     @McpTool(

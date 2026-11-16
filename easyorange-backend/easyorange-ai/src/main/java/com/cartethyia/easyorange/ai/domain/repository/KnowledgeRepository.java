@@ -1,4 +1,4 @@
-package com.cartethyia.easyorange.ai.domain.port;
+package com.cartethyia.easyorange.ai.domain.repository;
 
 import com.cartethyia.easyorange.ai.domain.enums.KnowledgeDocStatus;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeDoc;
@@ -6,7 +6,10 @@ import com.cartethyia.easyorange.common.result.PageResult;
 import java.util.List;
 import java.util.Optional;
 
-/** 知识库文档仓储端口 — MyBatis-Plus 实现在 {@code adapter/outbound/persistence}，domain/application 不碰 mapper。 */
+/**
+ * 知识库文档仓储 — 本模块自己的聚合持久化（跨模块依赖才走 {@code domain/port}）；MyBatis-Plus 实现在
+ * {@code adapter/outbound/persistence}，domain/application 不碰 mapper。
+ */
 public interface KnowledgeRepository {
 
     /** id 为空时生成 UUID v7。 */

@@ -2,7 +2,7 @@ package com.cartethyia.easyorange.ai.application.listing;
 
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
-import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
+import com.cartethyia.easyorange.ai.domain.port.CategoryPort;
 import com.cartethyia.easyorange.ai.domain.port.MarketPriceStatsPort;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -20,10 +20,10 @@ public class ListingToolsFactory {
 
     private final KnowledgeRetrievalAppService retrievalService;
     private final ProductRetrievalAppService productRetrievalService;
-    private final CategoryCatalogPort categoryCatalogPort;
+    private final CategoryPort categoryPort;
     private final MarketPriceStatsPort priceStatsPort;
 
     ListingTools create() {
-        return new ListingTools(retrievalService, productRetrievalService, categoryCatalogPort, priceStatsPort);
+        return new ListingTools(retrievalService, productRetrievalService, categoryPort, priceStatsPort);
     }
 }

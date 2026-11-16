@@ -14,7 +14,7 @@ import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppSer
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
-import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
+import com.cartethyia.easyorange.ai.domain.port.CategoryPort;
 import com.cartethyia.easyorange.ai.domain.port.MarketPriceStatsPort;
 import java.math.BigDecimal;
 import java.util.List;
@@ -33,7 +33,7 @@ class ListingToolsTest {
 
     private final KnowledgeRetrievalAppService retrievalService = mock(KnowledgeRetrievalAppService.class);
     private final ProductRetrievalAppService productRetrievalService = mock(ProductRetrievalAppService.class);
-    private final CategoryCatalogPort categoryCatalogPort = mock(CategoryCatalogPort.class);
+    private final CategoryPort categoryCatalogPort = mock(CategoryPort.class);
     private final MarketPriceStatsPort priceStatsPort = mock(MarketPriceStatsPort.class);
 
     private ListingTools tools;

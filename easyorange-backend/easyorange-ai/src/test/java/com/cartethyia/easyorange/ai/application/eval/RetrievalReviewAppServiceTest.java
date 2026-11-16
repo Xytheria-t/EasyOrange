@@ -8,8 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.cartethyia.easyorange.ai.application.port.query.RetrievalMetricQueryRepository;
 import com.cartethyia.easyorange.ai.domain.enums.RetrievalEvalLine;
-import com.cartethyia.easyorange.ai.domain.port.RetrievalMetricQueryPort;
 import com.cartethyia.easyorange.common.result.PageResult;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class RetrievalReviewAppServiceTest {
 
     @Mock
-    private RetrievalMetricQueryPort queryPort;
+    private RetrievalMetricQueryRepository queryPort;
 
     @InjectMocks
     private RetrievalReviewAppService service;

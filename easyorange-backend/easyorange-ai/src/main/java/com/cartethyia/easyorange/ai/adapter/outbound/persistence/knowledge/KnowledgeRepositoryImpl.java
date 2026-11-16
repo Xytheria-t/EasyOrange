@@ -3,7 +3,7 @@ package com.cartethyia.easyorange.ai.adapter.outbound.persistence.knowledge;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cartethyia.easyorange.ai.domain.enums.KnowledgeDocStatus;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeDoc;
-import com.cartethyia.easyorange.ai.domain.port.KnowledgeRepository;
+import com.cartethyia.easyorange.ai.domain.repository.KnowledgeRepository;
 import com.cartethyia.easyorange.common.idgen.IdGenerator;
 import com.cartethyia.easyorange.common.repository.BaseRepository;
 import com.cartethyia.easyorange.common.result.PageResult;
@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 知识库文档仓储（MyBatis-Plus）— 实现 {@link KnowledgeRepository}，端口隔离让领域侧不直接依赖 mapper。
+ * 知识库文档仓储（MyBatis-Plus）— 实现 {@link KnowledgeRepository}，仓储接口让领域侧不直接依赖 mapper。
  * <p>
  * 读方法挂 {@code readOnly}、写方法挂 {@code rollbackFor} 而非整类统一：本类读写混装，类级注解会让写方法
  * 也走只读连接（MySQL 会拒写），或让读方法多拿一次事务开销。

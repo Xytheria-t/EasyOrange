@@ -3,7 +3,7 @@ package com.cartethyia.easyorange.adapter.outbound.elasticsearch;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunk;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunkHit;
 import com.cartethyia.easyorange.ai.domain.port.KnowledgeIndexPort;
-import com.cartethyia.easyorange.ai.domain.port.KnowledgeRepository;
+import com.cartethyia.easyorange.ai.domain.repository.KnowledgeRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PostConstruct;

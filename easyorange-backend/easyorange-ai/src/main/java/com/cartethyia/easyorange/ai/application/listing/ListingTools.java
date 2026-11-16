@@ -6,7 +6,7 @@ import com.cartethyia.easyorange.ai.application.support.RetrievalObservations;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
-import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
+import com.cartethyia.easyorange.ai.domain.port.CategoryPort;
 import com.cartethyia.easyorange.ai.domain.port.MarketPriceStatsPort;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,7 +52,7 @@ public class ListingTools {
 
     private final KnowledgeRetrievalAppService retrievalService;
     private final ProductRetrievalAppService productRetrievalService;
-    private final CategoryCatalogPort categoryCatalogPort;
+    private final CategoryPort categoryPort;
     private final MarketPriceStatsPort priceStatsPort;
 
     /** 各轮召回物累加器 — 实例独占；读取走只读快照方法，不交出可变引用。 */
@@ -142,7 +142,7 @@ public class ListingTools {
             description = "取平台可用分类清单；产出上架信息时 categoryName 必须原样取自这份清单",
             resultConverter = RetrievalObservations.ObservationTextConverter.class)
     public String listCategories(@ToolParam(description = "本步理由，不超过 20 字的中文概括") String thought) {
-        List<String> categories = categoryCatalogPort.listAvailableCategoryNames();
+        List<String> categories = categoryPort.listAvailableCategoryNames();
         if (categories.isEmpty()) {
             return "平台暂无可用分类";
         }

@@ -14,7 +14,7 @@ import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
-import com.cartethyia.easyorange.ai.domain.port.UserPreferenceRepository;
+import com.cartethyia.easyorange.ai.domain.repository.UserPreferenceRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;

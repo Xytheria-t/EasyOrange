@@ -18,6 +18,7 @@ import com.cartethyia.easyorange.ai.application.llm.ModelRouter;
 import com.cartethyia.easyorange.ai.application.llm.TokenBudgetGuard;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
+import com.cartethyia.easyorange.ai.application.toolcall.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolCallDecider;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopKernel;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolLoopOutcome;
@@ -29,8 +30,7 @@ import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepView;
 import com.cartethyia.easyorange.ai.domain.model.ToolLoopOutcomeView;
-import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
-import com.cartethyia.easyorange.ai.domain.port.ChatStreamHandler;
+import com.cartethyia.easyorange.ai.domain.port.CategoryPort;
 import com.cartethyia.easyorange.ai.domain.port.MarketPriceStatsPort;
 import com.cartethyia.easyorange.ai.domain.port.PromptRegistryPort;
 import com.cartethyia.easyorange.ai.domain.port.TokenBudgetStorePort;
@@ -86,7 +86,7 @@ class AutoListingAppServiceTest {
     private ModelRouter modelRouter;
 
     @Mock
-    private CategoryCatalogPort categoryCatalogPort;
+    private CategoryPort categoryCatalogPort;
 
     @Mock
     private VisionImageLoader visionImageLoader;

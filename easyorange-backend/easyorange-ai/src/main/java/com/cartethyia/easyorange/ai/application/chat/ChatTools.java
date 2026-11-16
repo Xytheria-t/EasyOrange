@@ -9,7 +9,7 @@ import com.cartethyia.easyorange.ai.domain.model.ProductComparison;
 import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
-import com.cartethyia.easyorange.ai.domain.port.UserPreferenceRepository;
+import com.cartethyia.easyorange.ai.domain.repository.UserPreferenceRepository;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;

@@ -1,9 +1,9 @@
 package com.cartethyia.easyorange.ai.application.eval;
 
+import com.cartethyia.easyorange.ai.application.port.query.RetrievalMetricQueryRepository;
 import com.cartethyia.easyorange.ai.domain.enums.RetrievalEvalLine;
 import com.cartethyia.easyorange.ai.domain.model.RetrievalEvalCaseMetric;
 import com.cartethyia.easyorange.ai.domain.model.RetrievalEvalRun;
-import com.cartethyia.easyorange.ai.domain.port.RetrievalMetricQueryPort;
 import com.cartethyia.easyorange.common.result.PageResult;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 检索质量回看服务 — ADR-0012「参数调整可基于历史数据回看」的读侧入口：批次趋势 + 用例级下钻。
- * 只读编排，hit@5 与 MRR 的定义在 {@link RetrievalMetricQueryPort} 上声明、聚合在实现侧（JDBC）完成，
+ * 只读编排，hit@5 与 MRR 的定义在 {@link RetrievalMetricQueryRepository} 上声明、聚合在实现侧（JDBC）完成，
  * 这里只有「回看」特有的两件事：
  * <p>
  * <b>① 不替空表编数字</b>：没有任何批次时返回空列表而不是造一条 hit@5=0 的批次 ——「还没跑过评测」与
@@ -31,7 +31,7 @@ public class RetrievalReviewAppService {
     /** 下钻分页上限，与管理端其它列表页的 pageSize 上限一致。 */
     public static final int MAX_PAGE_SIZE = 100;
 
-    private final RetrievalMetricQueryPort queryPort;
+    private final RetrievalMetricQueryRepository queryPort;
 
     /** 最近批次列表（按评测线过滤，时间倒序）。 */
     @Transactional(readOnly = true)

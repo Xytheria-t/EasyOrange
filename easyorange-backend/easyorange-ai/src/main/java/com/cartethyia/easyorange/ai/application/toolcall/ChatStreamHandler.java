@@ -1,4 +1,4 @@
-package com.cartethyia.easyorange.ai.domain.port;
+package com.cartethyia.easyorange.ai.application.toolcall;
 
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.model.ChatSource;
@@ -7,9 +7,9 @@ import com.cartethyia.easyorange.ai.domain.model.ToolLoopOutcomeView;
 import java.util.List;
 
 /**
- * 流式回答回调 — 服务侧与传输侧（SseEmitter）解耦：
- * 服务只向回调推事件，SSE 适配在 Controller 层完成，便于单测。
- * <p>
+ * 流式回答回调 — 服务侧与传输侧（SseEmitter）解耦：服务只向回调推事件，SSE 适配在 Controller 层完成，
+ * 便于单测。放 {@code application/toolcall} 而非 {@code domain/port}：实现方是 Controller 的匿名类、
+ * 不是出站适配器（Rule 5 只约束出站端口），与 {@link ToolLoopListener} 同为共享回调契约。
  * 回调实现抛 {@link ChatStreamAbortedException} 表示客户端已离开，服务侧按中断静默收尾
  *（不当作模型故障，见该异常的说明）。
  */

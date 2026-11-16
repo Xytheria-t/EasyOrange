@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunkHit;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeDoc;
 import com.cartethyia.easyorange.ai.domain.port.KnowledgeIndexPort;
-import com.cartethyia.easyorange.ai.domain.port.KnowledgeRepository;
+import com.cartethyia.easyorange.ai.domain.repository.KnowledgeRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.LocalDateTime;

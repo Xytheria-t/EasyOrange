@@ -11,7 +11,7 @@ import com.cartethyia.easyorange.ai.domain.model.CategorySummary;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
-import com.cartethyia.easyorange.ai.domain.port.CategoryTreePort;
+import com.cartethyia.easyorange.ai.domain.port.CategoryPort;
 import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
@@ -37,7 +37,7 @@ class PlatformMcpToolsTest {
     private KnowledgeRetrievalAppService knowledgeRetrievalService;
 
     @Mock
-    private CategoryTreePort categoryListPort;
+    private CategoryPort categoryListPort;
 
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
 

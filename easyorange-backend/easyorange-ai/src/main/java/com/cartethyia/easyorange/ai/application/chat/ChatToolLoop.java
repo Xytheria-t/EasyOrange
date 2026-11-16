@@ -2,6 +2,7 @@ package com.cartethyia.easyorange.ai.application.chat;
 
 import com.cartethyia.easyorange.ai.application.support.FailureMessages;
 import com.cartethyia.easyorange.ai.application.support.UntrustedTextSanitizer;
+import com.cartethyia.easyorange.ai.application.toolcall.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.application.toolcall.ParsedToolCall;
 import com.cartethyia.easyorange.ai.application.toolcall.RoundPlanner;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolCallArguments;
@@ -15,7 +16,6 @@ import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.model.ProductDetail;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.model.UserPreference;
-import com.cartethyia.easyorange.ai.domain.port.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.domain.port.PromptRegistryPort;
 import java.util.Arrays;
 import java.util.List;

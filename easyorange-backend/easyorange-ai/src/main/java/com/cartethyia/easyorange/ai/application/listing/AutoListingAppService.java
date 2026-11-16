@@ -5,6 +5,7 @@ import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
 import com.cartethyia.easyorange.ai.application.llm.ModelRouter;
 import com.cartethyia.easyorange.ai.application.llm.TokenBudgetGuard;
 import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
+import com.cartethyia.easyorange.ai.application.toolcall.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.application.toolcall.ParsedToolCall;
 import com.cartethyia.easyorange.ai.application.toolcall.RoundPlanner;
 import com.cartethyia.easyorange.ai.application.toolcall.ToolCallDecider;
@@ -15,8 +16,7 @@ import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
-import com.cartethyia.easyorange.ai.domain.port.CategoryCatalogPort;
-import com.cartethyia.easyorange.ai.domain.port.ChatStreamHandler;
+import com.cartethyia.easyorange.ai.domain.port.CategoryPort;
 import com.cartethyia.easyorange.ai.domain.port.PromptRegistryPort;
 import com.cartethyia.easyorange.common.exception.BusinessException;
 import java.util.List;
@@ -58,7 +58,7 @@ public class AutoListingAppService {
 
     private final PromptRegistryPort promptRegistry;
     private final ModelCaller modelCaller;
-    private final CategoryCatalogPort categoryCatalogPort;
+    private final CategoryPort categoryPort;
     private final VisionImageLoader visionImageLoader;
     private final ToolLoopKernel loopKernel;
     private final ListingToolsFactory toolsFactory;
@@ -277,7 +277,7 @@ public class AutoListingAppService {
 
     /** 类目清单现查现用 —— 一次小 SELECT，相对模型调用耗时可忽略；清单改了下次识别即生效，省掉一层缓存失效策略。 */
     private List<String> availableCategories() {
-        return categoryCatalogPort.listAvailableCategoryNames();
+        return categoryPort.listAvailableCategoryNames();
     }
 
     /** 决策恒用 decision 快模型（纯路由任务，与买家侧同款），记账进 auto_listing 预算——账记在业务场景上，模型按职责选。 */

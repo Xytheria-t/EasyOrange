@@ -10,7 +10,6 @@ import com.cartethyia.easyorange.ai.domain.model.ChatSource;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepTrace;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepView;
 import com.cartethyia.easyorange.ai.domain.model.ToolLoopOutcomeView;
-import com.cartethyia.easyorange.ai.domain.port.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.domain.port.ToolCallStepTracePort;
 import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;

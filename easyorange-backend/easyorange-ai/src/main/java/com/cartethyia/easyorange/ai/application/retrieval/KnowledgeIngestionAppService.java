@@ -6,7 +6,7 @@ import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunk;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeDoc;
 import com.cartethyia.easyorange.ai.domain.port.KnowledgeIndexPort;
-import com.cartethyia.easyorange.ai.domain.port.KnowledgeRepository;
+import com.cartethyia.easyorange.ai.domain.repository.KnowledgeRepository;
 import com.cartethyia.easyorange.common.result.PageResult;
 import java.util.ArrayList;
 import java.util.List;

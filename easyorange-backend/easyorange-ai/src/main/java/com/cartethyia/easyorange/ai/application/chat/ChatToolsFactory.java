@@ -3,7 +3,7 @@ package com.cartethyia.easyorange.ai.application.chat;
 import com.cartethyia.easyorange.ai.application.retrieval.KnowledgeRetrievalAppService;
 import com.cartethyia.easyorange.ai.application.retrieval.ProductRetrievalAppService;
 import com.cartethyia.easyorange.ai.domain.port.ProductDetailPort;
-import com.cartethyia.easyorange.ai.domain.port.UserPreferenceRepository;
+import com.cartethyia.easyorange.ai.domain.repository.UserPreferenceRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;

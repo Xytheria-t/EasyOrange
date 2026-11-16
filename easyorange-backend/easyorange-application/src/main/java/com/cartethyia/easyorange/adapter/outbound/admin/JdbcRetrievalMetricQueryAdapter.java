@@ -1,9 +1,9 @@
 package com.cartethyia.easyorange.adapter.outbound.admin;
 
+import com.cartethyia.easyorange.ai.application.port.query.RetrievalMetricQueryRepository;
 import com.cartethyia.easyorange.ai.domain.enums.RetrievalEvalLine;
 import com.cartethyia.easyorange.ai.domain.model.RetrievalEvalCaseMetric;
 import com.cartethyia.easyorange.ai.domain.model.RetrievalEvalRun;
-import com.cartethyia.easyorange.ai.domain.port.RetrievalMetricQueryPort;
 import com.cartethyia.easyorange.common.result.PageResult;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Repository
 @RequiredArgsConstructor
-public class JdbcRetrievalMetricQueryAdapter implements RetrievalMetricQueryPort {
+public class JdbcRetrievalMetricQueryAdapter implements RetrievalMetricQueryRepository {
 
     private static final String RUNS_SQL = """
             SELECT run_id,
