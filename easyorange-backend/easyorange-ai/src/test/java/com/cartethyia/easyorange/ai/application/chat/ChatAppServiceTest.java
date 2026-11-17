@@ -387,15 +387,22 @@ class ChatAppServiceTest {
     }
 
     @Test
-    @DisplayName("forceFresh -> 跳过语义缓存（评估回归用），连查询向量化都不做")
-    void answer_forceFreshSkipsCache() {
+    @DisplayName("forceFresh -> 跳过语义缓存查找，但照常向量化并回填（重新生成的新回答成为缓存）")
+    void answer_forceFreshSkipsLookUpButWritesBack() {
+        when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
         when(modelCaller.callText(any(), any(), anyList())).thenReturn("回答");
 
         chatService.answer(new ChatRequest("问题", "sess-1", true), AUTH_USER.userId());
 
-        verify(semanticCache, never()).embedQuery(anyString());
         verify(semanticCache, never()).lookUp(any(), any(), anyString(), anyList(), any());
-        verify(semanticCache, never()).store(any(), any(), anyString(), anyList(), any());
+        verify(semanticCache).store(any(), any(), eq("问题"), eq(QUERY_EMBEDDING), any());
+        // 没查找就没进命中率分母，但绕过本身要有计数 —— 重新生成的频次靠它才看得见
+        assertThat(meterRegistry
+                        .get("easyorange.ai.semantic.cache")
+                        .tag("outcome", "bypass")
+                        .counter()
+                        .count())
+                .isEqualTo(1.0);
     }
 
     @Test
@@ -605,15 +612,15 @@ class ChatAppServiceTest {
     }
 
     @Test
-    @DisplayName("流式 forceFresh -> 跳过语义缓存读写，连向量化都不做（与非流式同口径）")
-    void stream_forceFresh_skipsCache() {
+    @DisplayName("流式 forceFresh -> 与非流式同口径：跳过查找、照常回填")
+    void stream_forceFresh_writesBack() {
+        when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
         when(modelCaller.callTextStream(any(), any(), anyList(), any())).thenReturn("回答");
 
         chatService.streamAnswer(new ChatRequest("问题", "sess-1", true), AUTH_USER.userId(), new StreamHandlerStub());
 
-        verify(semanticCache, never()).embedQuery(anyString());
         verify(semanticCache, never()).lookUp(any(), any(), anyString(), anyList(), any());
-        verify(semanticCache, never()).store(any(), any(), anyString(), anyList(), any());
+        verify(semanticCache).store(any(), any(), eq("问题"), eq(QUERY_EMBEDDING), any());
     }
 
     @Test

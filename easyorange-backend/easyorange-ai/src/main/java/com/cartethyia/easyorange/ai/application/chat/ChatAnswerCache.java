@@ -18,8 +18,9 @@ import org.springframework.stereotype.Component;
  * 在链路里的位置：{@code ChatAppService} 每次问答先 {@link #probe}、成功后 {@link #store}、故障时
  * {@link #stale}。两个缓存都按用户分桶 —— 回答里注入了该用户的偏好与历史，跨桶命中即串号。
  * <p>
- * 一次探查同时返回查询向量与命中：向量只算一次，未命中时写回复用同一个向量；向量为空同时覆盖
- * forceFresh 绕过与 embedding 不可用 —— 查找与写入一起跳过，不会把不可用写成脏缓存。
+ * 一次探查同时返回查询向量与命中：向量只算一次，未命中时写回复用同一个向量；向量为空表示缓存不可用
+ * （开关关闭 / embedding 未配置或失败），查找与写入一起跳过，不会把不可用写成脏缓存。重新生成
+ * （{@code forceFresh}）只跳过查找、向量照算 —— 新回答要回填，否则刷新后同一个问题还会回到旧答案。
  */
 @Component
 public class ChatAnswerCache {
@@ -38,7 +39,7 @@ public class ChatAnswerCache {
                 SemanticCacheMetrics.CACHE_METRIC, "outcome", SemanticCacheMetrics.Outcome.BYPASS.getTag());
     }
 
-    /** 一次探查的结果：向量（空 = 本次不读不写语义缓存）与命中回答（可空）。 */
+    /** 一次探查的结果：向量（空 = 本次没算成向量，语义缓存读写都跳过）与命中回答（可空）。 */
     record Probe(List<Float> queryEmbedding, @Nullable ChatAnswer hit) {
 
         boolean cacheable() {
@@ -47,13 +48,17 @@ public class ChatAnswerCache {
     }
 
     Probe probe(ChatRequest request, String userId) {
-        if (request.forceFresh()) {
-            bypassCounter.increment();
-            return new Probe(List.of(), null);
-        }
+        // 先向量化：重新生成不查缓存，但成功回答要回填，没有向量就写不进去
         List<Float> queryEmbedding = semanticCache.embedQuery(request.question());
+        if (request.forceFresh()) {
+            // 空向量说明缓存不可用，embedQuery 已记过 bypass / error，这里不再重复记一次
+            if (!queryEmbedding.isEmpty()) {
+                bypassCounter.increment();
+            }
+            return new Probe(queryEmbedding, null);
+        }
         if (queryEmbedding.isEmpty()) {
-            return new Probe(List.of(), null);
+            return new Probe(queryEmbedding, null);
         }
         return new Probe(
                 queryEmbedding,

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 
 /**
  * 金标准集回归门禁（评估进 CI）— 跑真实 LLM 对 golden-set.yaml 全部用例
@@ -32,6 +33,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * CI 由 ai-eval.yml 起 ES 并传 {@code -Deasyorange.search.elasticsearch.enabled=true}。
  */
 @EnabledIfEnvironmentVariable(named = "EASYORANGE_AI_API_KEY", matches = ".+")
+// 评估不碰语义缓存：读到上一次回答等于跳过被测改动，写回则白付向量化（evaluator 的 forceFresh 只保证不读）
+@TestPropertySource(properties = "easyorange.ai.semantic-cache.enabled=false")
 class GoldenSetRegressionIT extends AbstractIntegrationTest {
 
     @Autowired

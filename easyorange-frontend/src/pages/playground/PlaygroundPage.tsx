@@ -269,10 +269,11 @@ export default function PlaygroundPage() {
     }
 
     /**
-     * 重试 — 原位重跑该条助手消息：问题不重复入列（重试按钮挂在回答上，问题就在上一条），
-     * 已流出的半截回答与失败说明一并清掉，消息条数保持一问一答。
+     * 原位重跑该条助手消息 — 问题不重复入列（按钮挂在回答上，问题就在上一条），已流出的半截回答与
+     * 失败说明一并清掉，消息条数保持一问一答。forceFresh 只在「重新回答」时为 true：语义缓存命中会让
+     * 同一个问题永远拿回同一条回答，用户要换一版必须显式跳过查找。
      */
-    function handleRetry(messageId: string) {
+    function handleRestart(messageId: string, forceFresh: boolean) {
         if (isStreaming) {
             return;
         }
@@ -290,11 +291,11 @@ export default function PlaygroundPage() {
             feedback: null,
         });
         setIsStreaming(true);
-        setAnnouncement('正在生成回答');
-        void startStream(question, messageId);
+        setAnnouncement(forceFresh ? '正在重新生成回答' : '正在生成回答');
+        void startStream(question, messageId, forceFresh);
     }
 
-    async function startStream(question: string, assistantId: string) {
+    async function startStream(question: string, assistantId: string, forceFresh = false) {
         const controller = new AbortController();
         abortRef.current = controller;
 
@@ -339,7 +340,11 @@ export default function PlaygroundPage() {
         };
 
         try {
-            await aiApi.chatStream({ question, sessionId: sessionIdRef.current }, handleEvent, controller.signal);
+            await aiApi.chatStream(
+                { question, sessionId: sessionIdRef.current, forceFresh },
+                handleEvent,
+                controller.signal
+            );
             // 走到这里说明收到了终止事件（done/error），状态已在 handleEvent 里落定。
             // streamChat 对「流结束却没有终止事件」会抛错，所以这里不再补设状态 ——
             // 补设会把上面刚落的 error 覆盖成 done，重试按钮随之消失
@@ -407,6 +412,9 @@ export default function PlaygroundPage() {
         e.preventDefault();
         void handleSend();
     }
+
+    // 只给最新一条：「重新回答」是把问题再接一轮到会话末尾，重跑旧回答拿到的上下文已不是当时那段
+    const lastAssistantId = [...messages].reverse().find(message => message.role === 'assistant')?.id ?? null;
 
     return (
         <div className="playground">
@@ -493,7 +501,7 @@ export default function PlaygroundPage() {
                                             <button
                                                 type="button"
                                                 className="playground-msg__retry"
-                                                onClick={() => handleRetry(message.id)}
+                                                onClick={() => handleRestart(message.id, false)}
                                             >
                                                 <RefreshCw size={12} aria-hidden="true" />
                                                 重试
@@ -504,27 +512,39 @@ export default function PlaygroundPage() {
                                 {message.role === 'assistant' &&
                                     (message.status === 'done' || message.status === 'stopped') &&
                                     message.id !== 'welcome' && (
-                                        <fieldset className="playground-msg__feedback">
-                                            <legend className="sr-only">反馈</legend>
-                                            <button
-                                                type="button"
-                                                className={`playground-msg__feedback-btn ${message.feedback === 'helpful' ? 'is-active' : ''}`}
-                                                onClick={() => void handleFeedback(message, true)}
-                                                aria-label="有帮助"
-                                                aria-pressed={message.feedback === 'helpful'}
-                                            >
-                                                <ThumbsUp size={13} />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className={`playground-msg__feedback-btn ${message.feedback === 'unhelpful' ? 'is-active' : ''}`}
-                                                onClick={() => void handleFeedback(message, false)}
-                                                aria-label="没帮助"
-                                                aria-pressed={message.feedback === 'unhelpful'}
-                                            >
-                                                <ThumbsDown size={13} />
-                                            </button>
-                                        </fieldset>
+                                        <div className="playground-msg__actions">
+                                            <fieldset className="playground-msg__feedback">
+                                                <legend className="sr-only">反馈</legend>
+                                                <button
+                                                    type="button"
+                                                    className={`playground-msg__feedback-btn ${message.feedback === 'helpful' ? 'is-active' : ''}`}
+                                                    onClick={() => void handleFeedback(message, true)}
+                                                    aria-label="有帮助"
+                                                    aria-pressed={message.feedback === 'helpful'}
+                                                >
+                                                    <ThumbsUp size={13} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className={`playground-msg__feedback-btn ${message.feedback === 'unhelpful' ? 'is-active' : ''}`}
+                                                    onClick={() => void handleFeedback(message, false)}
+                                                    aria-label="没帮助"
+                                                    aria-pressed={message.feedback === 'unhelpful'}
+                                                >
+                                                    <ThumbsDown size={13} />
+                                                </button>
+                                            </fieldset>
+                                            {message.id === lastAssistantId && message.status === 'done' && (
+                                                <button
+                                                    type="button"
+                                                    className="playground-msg__regenerate"
+                                                    onClick={() => handleRestart(message.id, true)}
+                                                >
+                                                    <RefreshCw size={12} aria-hidden="true" />
+                                                    重新回答
+                                                </button>
+                                            )}
+                                        </div>
                                     )}
                             </div>
                         </div>

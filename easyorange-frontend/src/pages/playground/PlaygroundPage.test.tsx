@@ -330,6 +330,27 @@ describe('PlaygroundPage (AI 找货)', () => {
         );
     });
 
+    it('回答完成 -> 最新一条提供「重新回答」，点击后带 forceFresh 重发同一问题', async () => {
+        renderWithProviders(<PlaygroundPage />);
+
+        fireEvent.change(screen.getByLabelText('问题输入'), { target: { value: '怎么退款？' } });
+        fireEvent.click(screen.getByRole('button', { name: '发送' }));
+        emit([{ type: 'done', data: '签收后 7 天内支持无理由退货' }]);
+
+        fireEvent.click(await screen.findByRole('button', { name: /重新回答/ }));
+
+        await waitFor(() => {
+            expect(mockedChatStream).toHaveBeenCalledTimes(2);
+        });
+        // 普通提问走缓存，重新回答显式跳过查找，否则同一个问题永远拿回同一条回答
+        expect(mockedChatStream.mock.calls[0][0]).toEqual(expect.objectContaining({ forceFresh: false }));
+        expect(mockedChatStream).toHaveBeenLastCalledWith(
+            expect.objectContaining({ question: '怎么退款？', forceFresh: true }),
+            expect.any(Function),
+            expect.any(AbortSignal)
+        );
+    });
+
     it('生成中 -> 发送按钮变停止，点击中止后输入框解锁', async () => {
         // 挂起到 signal 触发：真实的 streamChat 收到 abort 会抛 AbortError
         mockedChatStream.mockImplementation(
