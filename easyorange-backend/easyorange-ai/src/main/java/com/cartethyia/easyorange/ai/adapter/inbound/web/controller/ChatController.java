@@ -25,9 +25,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /**
  * AI 对话端点 — 非流式（语义缓存 + Judge 回归同源）与 SSE 流式（打字机效果）。
  * <p>
- * 事件协议：step（工具循环每步：工具 + 决策理由 + 观察摘要）/ token（逐字）/ sources / degraded（stale
- * 复用，非实时生成）/ done / error（降级文案）。{@link SkipRepeatSubmit} 豁免防重（对话非写操作，误拦会以
- * 429 打断合法重试）；客户端断开视为正常收尾，不补发 error。
+ * 事件协议：step（工具循环每步：工具 + 决策理由 + 观察摘要）/ outcome（工具循环结局，与降级率指标同源）/
+ * token（逐字）/ sources / degraded（stale 复用，非实时生成）/ done / error（降级文案）。
+ * {@link SkipRepeatSubmit} 豁免防重（对话非写操作，误拦会以 429 打断合法重试）；客户端断开视为正常收尾，
+ * 不补发 error。
  */
 @SkipRateLimit
 @SkipRepeatSubmit
@@ -64,7 +65,7 @@ public class ChatController {
         try {
             chatService.streamAnswer(request, userId, chatHandler(emitter));
         } catch (ChatStreamAbortedException e) {
-            // 客户端断开（含 emitter 已完成：中途刷新 / 连发竞态）— 静默收尾，不补发 error
+            // 兜底：streamAnswer 已吞掉 aborted 并记指标，这里只在服务改为上抛时负责收尾（不补发 error）
             SseChannel.completeQuietly(emitter);
         } catch (Exception e) {
             // 适配层兜底（业务异常已由 streamAnswer 内部路由到 onError）
@@ -77,33 +78,33 @@ public class ChatController {
         return new ChatStreamHandler() {
             @Override
             public void onStep(ToolCallStepView step) {
-                SseChannel.send(emitter, SseEmitter.event().name("step").data(step));
+                SseChannel.send(emitter, "step", step);
             }
 
             @Override
             public void onLoopOutcome(ToolLoopOutcomeView outcome) {
-                SseChannel.send(emitter, SseEmitter.event().name("outcome").data(outcome));
+                SseChannel.send(emitter, "outcome", outcome);
             }
 
             @Override
             public void onDegraded() {
                 // stale 复用不是实时生成：正文照常回放，前端据此标注，别把旧回答当成本次模型输出
-                SseChannel.send(emitter, SseEmitter.event().name("degraded").data(true));
+                SseChannel.send(emitter, "degraded", true);
             }
 
             @Override
             public void onToken(String token) {
-                SseChannel.send(emitter, SseEmitter.event().name("token").data(token));
+                SseChannel.send(emitter, "token", token);
             }
 
             @Override
             public void onSources(List<ChatSource> sources) {
-                SseChannel.send(emitter, SseEmitter.event().name("sources").data(sources));
+                SseChannel.send(emitter, "sources", sources);
             }
 
             @Override
             public void onDone(String fullAnswer) {
-                SseChannel.send(emitter, SseEmitter.event().name("done").data(fullAnswer));
+                SseChannel.send(emitter, "done", fullAnswer);
                 SseChannel.completeQuietly(emitter);
             }
 

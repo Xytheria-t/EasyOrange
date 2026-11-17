@@ -123,6 +123,11 @@ class SseChannel {
         }
     }
 
+    /** 事件名与负载分参传入 —— 省略 {@code SseEmitter.event()} 的构建噪音，协议仍由端点持有。 */
+    static void send(SseEmitter emitter, String name, Object data) {
+        send(emitter, SseEmitter.event().name(name).data(data));
+    }
+
     /** 完成 emitter — 已完成时的二次 complete 同样只降 debug（done / error / 超时 / 异常收尾共用）。 */
     static void completeQuietly(SseEmitter emitter) {
         try {

@@ -75,7 +75,7 @@ public class ListingController {
         try {
             AutoListingResult result =
                     autoListingService.generateListing(imageUrls, sellerNote, userId, listingHandler(emitter));
-            SseChannel.send(emitter, SseEmitter.event().name("done").data(result));
+            SseChannel.send(emitter, "done", result);
             SseChannel.completeQuietly(emitter);
         } catch (ChatStreamAbortedException e) {
             // 客户端中途离开（步骤推送时断开）— 静默收尾，不当作服务故障
@@ -94,12 +94,12 @@ public class ListingController {
         return new ChatStreamHandler() {
             @Override
             public void onStep(ToolCallStepView step) {
-                SseChannel.send(emitter, SseEmitter.event().name("step").data(step));
+                SseChannel.send(emitter, "step", step);
             }
 
             @Override
             public void onLoopOutcome(ToolLoopOutcomeView outcome) {
-                SseChannel.send(emitter, SseEmitter.event().name("outcome").data(outcome));
+                SseChannel.send(emitter, "outcome", outcome);
             }
 
             @Override
