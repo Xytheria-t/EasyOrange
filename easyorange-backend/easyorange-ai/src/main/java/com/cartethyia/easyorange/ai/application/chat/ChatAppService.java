@@ -20,12 +20,10 @@ import com.cartethyia.easyorange.common.exception.BaseBusinessException;
 import com.cartethyia.easyorange.common.exception.BusinessException;
 import com.cartethyia.easyorange.framework.lock.DistributedLockPort;
 import com.cartethyia.easyorange.framework.lock.LockAcquisitionException;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.Timer;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.messages.Message;
@@ -45,15 +43,10 @@ import org.springframework.util.StringUtils;
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class ChatAppService {
 
     private static final String CHAT_PROMPT = "ai_chat_system";
-
-    private static final String DEGRADED_METRIC = "easyorange.ai.chat.degraded";
-    private static final String SESSION_BUSY_METRIC = "easyorange.ai.chat.session.busy";
-    private static final String STREAM_ABORTED_METRIC = "easyorange.ai.chat.stream.aborted";
-    /** 一次成功问答的端到端耗时（循环 + 生成 + 落盘）— 对外引用的延迟数字只有这一处指标源；缓存命中、空问题与失败轮不进分布，否则 p95 与真实生成延迟不可比。 */
-    private static final String TURN_DURATION_METRIC = "easyorange.ai.chat.turn.duration";
 
     private static final String EMPTY_QUESTION_TEXT = "请描述你的问题";
 
@@ -80,54 +73,7 @@ public class ChatAppService {
     private final ChatContextTrimmer contextTrimmer;
     private final DistributedLockPort distributedLockPort;
     private final AiProperties aiProperties;
-
-    /**
-     * 降级计数按原因分两个实例 —— MeterRegistry 的 {@code reason} tag 是监控面板的过滤键：改字段名可以，改 tag 值不行
-     * （构造期注册，热路径零查找）。STALE = 供应商故障时复用旧回答；UNAVAILABLE = 无旧回答可复用，返回统一降级文案。
-     */
-    private final Counter staleDegradedCounter;
-
-    private final Counter unavailableDegradedCounter;
-
-    private final Counter sessionBusyCounter;
-
-    private final Counter streamAbortedCounter;
-
-    private final Timer turnTimer;
-
-    public ChatAppService(
-            ChatModel chatModel,
-            PromptRegistryPort promptRegistry,
-            ModelCaller modelCaller,
-            ChatAnswerCache answerCache,
-            ChatSessionPort sessionStore,
-            UserPreferenceRepository preferenceRepository,
-            ChatToolLoop toolCallLoop,
-            ChatTokenBudget budgetGuard,
-            ChatContextTrimmer contextTrimmer,
-            DistributedLockPort distributedLockPort,
-            AiProperties aiProperties,
-            MeterRegistry meterRegistry) {
-        this.chatModel = chatModel;
-        this.promptRegistry = promptRegistry;
-        this.modelCaller = modelCaller;
-        this.answerCache = answerCache;
-        this.sessionStore = sessionStore;
-        this.preferenceRepository = preferenceRepository;
-        this.toolCallLoop = toolCallLoop;
-        this.budgetGuard = budgetGuard;
-        this.contextTrimmer = contextTrimmer;
-        this.distributedLockPort = distributedLockPort;
-        this.aiProperties = aiProperties;
-        this.staleDegradedCounter = meterRegistry.counter(DEGRADED_METRIC, "reason", "stale");
-        this.unavailableDegradedCounter = meterRegistry.counter(DEGRADED_METRIC, "reason", "unavailable");
-        this.sessionBusyCounter = meterRegistry.counter(SESSION_BUSY_METRIC);
-        this.streamAbortedCounter = meterRegistry.counter(STREAM_ABORTED_METRIC);
-        this.turnTimer = Timer.builder(TURN_DURATION_METRIC)
-                .description("一次成功问答的端到端耗时（循环 + 生成 + 落盘，不含缓存命中、锁等待与失败轮）")
-                .publishPercentileHistogram()
-                .register(meterRegistry);
-    }
+    private final ChatMetrics metrics;
 
     /**
      * 非流式回答 — 供应商故障不抛异常：有旧回答（stale）就复用、没有就返回统一降级文案，两者都标 degraded 并计降级指标
@@ -198,7 +144,7 @@ public class ChatAppService {
             } catch (ChatStreamAbortedException e) {
                 // 客户端中途离开（刷新 / 关页）是正常中断而非模型故障：不打 ERROR、不计入 chat.degraded（否则每次刷新都虚高降级率）、不回 onError（事件已无听众）
                 log.debug("action=chat_stream_aborted, question={}", request.question());
-                streamAbortedCounter.increment();
+                metrics.streamAborted();
             }
         }
     }
@@ -247,7 +193,7 @@ public class ChatAppService {
                         "action=chat_degraded, reason=stale, question={}, cause={}",
                         request.question(),
                         e.getMessage());
-                staleDegradedCounter.increment();
+                metrics.staleDegraded();
                 return new TurnResult.Replayed(stale.asDegraded().withSessionId(request.sessionId()));
             }
             recordUnavailableDegradation(request.question(), e);
@@ -293,12 +239,12 @@ public class ChatAppService {
 
     private void recordSessionBusy(String sessionId) {
         log.warn("action=chat_session_busy, sessionId={}", sessionId);
-        sessionBusyCounter.increment();
+        metrics.sessionBusy();
     }
 
     private void recordUnavailableDegradation(String question, Exception cause) {
         log.error("action=chat_degraded, reason=unavailable, question={}", question, cause);
-        unavailableDegradedCounter.increment();
+        metrics.unavailableDegraded();
     }
 
     /**
@@ -375,7 +321,7 @@ public class ChatAppService {
                     request.sessionId(),
                     List.of(ChatTurn.user(request.question()), ChatTurn.assistant(answer)));
             // 只圈跑通生成的请求：失败轮（含超时 / 断流）不进 p95，否则分布被故障样本拖偏
-            turnTimer.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
+            metrics.turn(System.nanoTime() - start);
             return new ChatAnswer(answer, sources, request.sessionId(), false);
         } catch (ChatStreamAbortedException e) {
             // 中断轮照落历史：预算已花、半截回答用户已看到，不落盘则刷新后追问「继续」丢上下文；

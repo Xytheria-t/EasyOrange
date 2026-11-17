@@ -1014,7 +1014,7 @@ class ChatAppServiceTest {
                 new ChatContextTrimmer(aiProperties, meterRegistry),
                 lockPort,
                 aiProperties,
-                meterRegistry);
+                new ChatMetrics(meterRegistry));
     }
 
     private static DistributedLockPort lockTimeoutPort() {
