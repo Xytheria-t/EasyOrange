@@ -1001,20 +1001,24 @@ class ChatAppServiceTest {
 
     /** 锁端口可替换装配 —— 常规用例直通，busy 用例注入「等待超时」桩。 */
     private ChatAppService newChatService(DistributedLockPort lockPort) {
-        return new ChatAppService(
+        ChatMetrics metrics = new ChatMetrics(meterRegistry);
+        // 真实实例：默认预算 2000 token，测试历史远小于预算，行为等同直通
+        ChatTurnGenerator generator = new ChatTurnGenerator(
                 chatModel,
                 promptRegistry,
                 modelCaller,
-                new ChatAnswerCache(semanticCache, staleCache, meterRegistry),
                 sessionStore,
                 preferenceRepository,
                 toolCallLoop,
+                new ChatContextTrimmer(aiProperties, metrics),
+                metrics);
+        return new ChatAppService(
+                new ChatAnswerCache(semanticCache, staleCache, meterRegistry),
+                generator,
                 budgetGuard,
-                // 真实实例：默认预算 2000 token，测试历史远小于预算，行为等同直通
-                new ChatContextTrimmer(aiProperties, meterRegistry),
                 lockPort,
                 aiProperties,
-                new ChatMetrics(meterRegistry));
+                metrics);
     }
 
     private static DistributedLockPort lockTimeoutPort() {

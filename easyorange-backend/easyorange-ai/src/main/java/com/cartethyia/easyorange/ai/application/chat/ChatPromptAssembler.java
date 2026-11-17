@@ -8,16 +8,19 @@ import com.cartethyia.easyorange.ai.domain.model.ProductHit;
 import com.cartethyia.easyorange.ai.domain.model.UserPreference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 
 /**
- * 生成回答前的 prompt 装配 — 纯函数，只管「生成时消息长什么样」（什么时候生成、拿什么生成在 {@link ChatAppService}）。
+ * 决策与生成两侧的 prompt 装配 — 纯函数，只管「消息长什么样」（什么时候生成、拿什么生成在 {@link ChatAppService}，
+ * 循环怎么跑在 {@link ChatToolLoop}）。决策侧给首轮 user 消息（历史 / 偏好 / 问题），生成侧给
+ * system + 多轮历史 + 末尾带召回物的当前消息。
  * <p>
  * 两条必须守住的约定：历史按原始角色传多消息 —— 跨轮前缀稳定，供应商的上下文缓存折扣才有效；不可信内容一律进标签块，
- * 且进块前过 {@link UntrustedTextSanitizer#stripTags}。
+ * 且进块前过 {@link UntrustedTextSanitizer#stripTags}（两侧都要剥：决策侧决定调哪个工具）。
  */
 final class ChatPromptAssembler {
 
@@ -36,6 +39,40 @@ final class ChatPromptAssembler {
         }
         messages.add(new UserMessage(buildCurrentUserMessage(question, prefs, run)));
         return messages;
+    }
+
+    /**
+     * 决策侧首条 user 消息 — 每请求固定、全部轮次共享：改一个字节这轮的 KV cache 就作废。块序按
+     * 「已写字节不再重写」排：历史追加式增长（跨轮前缀逐字节复用）→ 偏好少变 → 问题每轮必变，殿后兼取「数据在前、
+     * 任务在后」。三个分量剥掉标签形态后统一进块（与生成侧同形）—— 这条上下文决定调哪个工具，散文小标题能被块内
+     * 用户文本仿写，剥掉后仿不出来。
+     */
+    static String decisionMessage(String question, List<ChatTurn> history, List<UserPreference> prefs) {
+        String historyText = UntrustedTextSanitizer.stripTags(formatHistory(history));
+        String preferencesText = UntrustedTextSanitizer.stripTags(UserPreference.format(prefs));
+        String questionText = UntrustedTextSanitizer.stripTags(question);
+        return """
+                <history>
+                %s
+                </history>
+
+                <user_preferences>
+                %s
+                </user_preferences>
+
+                <user_question>
+                %s
+                </user_question>
+                """.formatted(historyText, preferencesText, questionText);
+    }
+
+    private static String formatHistory(List<ChatTurn> history) {
+        if (history.isEmpty()) {
+            return "(无)";
+        }
+        return history.stream()
+                .map(turn -> (turn.role().isUser() ? "用户" : "助手") + ": " + turn.content())
+                .collect(Collectors.joining("\n"));
     }
 
     private static String buildCurrentUserMessage(

@@ -15,14 +15,16 @@ import org.junit.jupiter.api.Test;
 class ChatContextTrimmerTest {
 
     private SimpleMeterRegistry meterRegistry;
+    private ChatMetrics metrics;
     private AiProperties aiProperties;
     private ChatContextTrimmer trimmer;
 
     @BeforeEach
     void setUp() {
         meterRegistry = new SimpleMeterRegistry();
+        metrics = new ChatMetrics(meterRegistry);
         aiProperties = PropertyBindings.bind(AiProperties.class);
-        trimmer = new ChatContextTrimmer(aiProperties, meterRegistry);
+        trimmer = new ChatContextTrimmer(aiProperties, metrics);
     }
 
     /** 每条 n 个 ASCII 字符 ≈ n × 0.3 token 向上取整。 */
@@ -63,7 +65,7 @@ class ChatContextTrimmerTest {
                 asciiTurn(ChatTurn.Role.USER, 400),
                 asciiTurn(ChatTurn.Role.ASSISTANT, 400));
         trimmer = new ChatContextTrimmer(
-                PropertyBindings.bind(AiProperties.class, "chat.max-history-tokens", "300"), meterRegistry);
+                PropertyBindings.bind(AiProperties.class, "chat.max-history-tokens", "300"), metrics);
 
         List<ChatTurn> kept = trimmer.trim(history);
 
@@ -84,7 +86,7 @@ class ChatContextTrimmerTest {
                 asciiTurn(ChatTurn.Role.USER, 400),
                 asciiTurn(ChatTurn.Role.ASSISTANT, 400));
         trimmer = new ChatContextTrimmer(
-                PropertyBindings.bind(AiProperties.class, "chat.max-history-tokens", "600"), meterRegistry);
+                PropertyBindings.bind(AiProperties.class, "chat.max-history-tokens", "600"), metrics);
 
         List<ChatTurn> kept = trimmer.trim(history);
 
@@ -97,7 +99,7 @@ class ChatContextTrimmerTest {
     void trim_neverReturnsEmpty() {
         List<ChatTurn> history = List.of(asciiTurn(ChatTurn.Role.ASSISTANT, 10_000));
         trimmer = new ChatContextTrimmer(
-                PropertyBindings.bind(AiProperties.class, "chat.max-history-tokens", "100"), meterRegistry);
+                PropertyBindings.bind(AiProperties.class, "chat.max-history-tokens", "100"), metrics);
 
         List<ChatTurn> kept = trimmer.trim(history);
 
@@ -110,7 +112,7 @@ class ChatContextTrimmerTest {
     void trim_disabled() {
         List<ChatTurn> history = List.of(asciiTurn(ChatTurn.Role.USER, 100), asciiTurn(ChatTurn.Role.ASSISTANT, 100));
         trimmer = new ChatContextTrimmer(
-                PropertyBindings.bind(AiProperties.class, "chat.max-history-tokens", "0"), meterRegistry);
+                PropertyBindings.bind(AiProperties.class, "chat.max-history-tokens", "0"), metrics);
 
         List<ChatTurn> kept = trimmer.trim(history);
 

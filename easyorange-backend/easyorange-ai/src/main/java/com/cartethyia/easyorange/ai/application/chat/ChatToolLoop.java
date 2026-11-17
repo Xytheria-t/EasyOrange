@@ -1,7 +1,6 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
 import com.cartethyia.easyorange.ai.application.support.FailureMessages;
-import com.cartethyia.easyorange.ai.application.support.UntrustedTextSanitizer;
 import com.cartethyia.easyorange.ai.application.toolcall.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.application.toolcall.ParsedToolCall;
 import com.cartethyia.easyorange.ai.application.toolcall.RoundPlanner;
@@ -20,7 +19,6 @@ import com.cartethyia.easyorange.ai.domain.port.PromptRegistryPort;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,9 +30,9 @@ import org.springframework.stereotype.Component;
 /**
  * 买家「找货对话」的多步工具循环（ReAct 编排器）—— 一次提问进来，逐轮「决策 → 执行工具 → 回填观察」，直到模型认为信息已够。
  * <p>
- * 调用位置：上游 {@code ChatAppService} 装配好问题、历史、偏好与工具白名单传进来；循环机制（for 循环、四条出口、
- * 协议回填）在 {@link ToolLoopKernel}，与卖家发布流程共用。本类只提供买家这条流程的配置：system prompt、首轮上下文、
- * 工具集、轮数上限、预算判定与降级动作；不写循环、不调模型、不查库。
+ * 调用位置：上游 {@code ChatTurnGenerator} 装配好问题、历史、偏好与工具白名单传进来；循环机制（for 循环、四条出口、
+ * 协议回填）在 {@link ToolLoopKernel}，与卖家发布流程共用。本类只提供买家这条流程的配置：system prompt、工具集、
+ * 轮数上限、预算判定与降级动作（首轮上下文文本由 {@link ChatPromptAssembler} 生成）；不写循环、不调模型、不查库。
  * <p>
  * 降级动作 = 已积累观察不丢弃：轮数 / 预算超限 → 用已积累观察直接生成；决策失败 → 补一次检索（白名单未含检索的消融臂
  * 跳过 —— 补检索会把该臂的检索来源加回来）。
@@ -146,7 +144,7 @@ public class ChatToolLoop {
     private ToolLoopKernel.Spec spec(Input input, ChatTools tools) {
         return ToolLoopKernel.Spec.builder()
                 .systemPrompt(promptRegistry.require(CHAT_TOOL_PROMPT))
-                .firstUserMessage(firstUserMessage(input))
+                .firstUserMessage(ChatPromptAssembler.decisionMessage(input.question(), input.history(), input.prefs()))
                 .toolCallbacks(toolCallbacks(tools, input))
                 .maxRounds(aiProperties.toolLoop().maxRounds())
                 .roundDecider(roundDecider())
@@ -175,42 +173,6 @@ public class ChatToolLoop {
         return Arrays.stream(ToolCallbacks.from(tools))
                 .filter(callback -> input.allows(callback.getToolDefinition().name()))
                 .toList();
-    }
-
-    // ── 首轮上下文 ──
-
-    /**
-     * 首条 user 消息（历史 / 偏好 / 问题）— 每请求固定、全部轮次共享：改一个字节这轮的 KV cache 就作废。块序按
-     * 「已写字节不再重写」排：历史追加式增长（跨轮前缀逐字节复用）→ 偏好少变 → 问题每轮必变，殿后兼取「数据在前、
-     * 任务在后」。三个分量剥掉标签形态后统一进块（与生成侧同形）—— 这条上下文决定调哪个工具，散文小标题能被块内
-     * 用户文本仿写，剥掉后仿不出来。
-     */
-    private static String firstUserMessage(Input input) {
-        String history = UntrustedTextSanitizer.stripTags(formatHistory(input.history()));
-        String preferences = UntrustedTextSanitizer.stripTags(UserPreference.format(input.prefs()));
-        String question = UntrustedTextSanitizer.stripTags(input.question());
-        return """
-                <history>
-                %s
-                </history>
-
-                <user_preferences>
-                %s
-                </user_preferences>
-
-                <user_question>
-                %s
-                </user_question>
-                """.formatted(history, preferences, question);
-    }
-
-    private static String formatHistory(List<ChatTurn> history) {
-        if (history.isEmpty()) {
-            return "(无)";
-        }
-        return history.stream()
-                .map(turn -> (turn.role().isUser() ? "用户" : "助手") + ": " + turn.content())
-                .collect(Collectors.joining("\n"));
     }
 
     // ── 决策 ──

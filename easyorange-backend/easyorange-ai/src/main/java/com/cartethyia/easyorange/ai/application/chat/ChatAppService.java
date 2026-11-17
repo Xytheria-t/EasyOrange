@@ -6,18 +6,10 @@ import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
 import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
 import com.cartethyia.easyorange.ai.application.toolcall.ChatStreamHandler;
 import com.cartethyia.easyorange.ai.config.AiProperties;
-import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.exception.ChatStreamAbortedException;
 import com.cartethyia.easyorange.ai.domain.exception.TokenBudgetExceededException;
-import com.cartethyia.easyorange.ai.domain.model.ChatSource;
-import com.cartethyia.easyorange.ai.domain.model.ChatTurn;
-import com.cartethyia.easyorange.ai.domain.model.UserPreference;
-import com.cartethyia.easyorange.ai.domain.port.ChatSessionPort;
-import com.cartethyia.easyorange.ai.domain.port.PromptRegistryPort;
-import com.cartethyia.easyorange.ai.domain.repository.UserPreferenceRepository;
 import com.cartethyia.easyorange.common.exception.BaseBusinessException;
-import com.cartethyia.easyorange.common.exception.BusinessException;
 import com.cartethyia.easyorange.framework.lock.DistributedLockPort;
 import com.cartethyia.easyorange.framework.lock.LockAcquisitionException;
 import java.util.List;
@@ -26,27 +18,20 @@ import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
-import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 /**
- * AI 智能对话（多轮记忆 + 多步工具循环 + 引用溯源 + 语义缓存 + 预算治理）。
+ * AI 智能对话的用例入口 —— 治理决策与交付都在本类：语义缓存探查 / 日预算预留与释放 / 同会话串行锁 / 四类结局的
+ * 归因与呈现；生成细节（历史裁剪 → 工具循环 → prompt → 模型 → 落盘）在 {@link ChatTurnGenerator}。
  * <p>
- * 流程：装配记忆（Redis 会话窗口 + 用户偏好，经 {@link ChatContextTrimmer} 裁 token）→ 工具循环（{@link ChatToolLoop}，
- * 模型自己决定查几轮，轮数或预算用完就拿已查到的结果直接作答）→ 生成回答（{@link ChatPromptAssembler}，
- * 末尾附 [来源:标题] 溯源）。与搜索页「一次查询定结果」互补：那边结构化检索，这边模型自主决策。
- * <p>
- * 流式与非流式共用 {@link #runTurn} 一条生命周期（缓存探查 → 预算预留 → 会话锁 → 生成 → 写回），
- * 差异只在结局的交付方式（返回值 / 异常 vs SSE 事件）——两套各写一遍，四类结局会逐条分叉、改一处漏一处。
+ * 流式与非流式共用 {@link #runTurn} 一条生命周期（缓存探查 → 预算预留 → 会话锁 → 生成 → 写回），差异只在结局的
+ * 交付方式（返回值 / 异常 vs SSE 事件）——两套各写一遍，四类结局会逐条分叉、改一处漏一处。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChatAppService {
-
-    private static final String CHAT_PROMPT = "ai_chat_system";
 
     private static final String EMPTY_QUESTION_TEXT = "请描述你的问题";
 
@@ -57,20 +42,11 @@ public class ChatAppService {
     /** 会话串行锁键前缀 —— 锁粒度 = 会话，后到请求排队到前一轮完整落盘之后。 */
     private static final String SESSION_LOCK_PREFIX = "eo:chat:session-lock:";
 
-    /** 引用来源下发条数上限 — product_detail 的观察物不单列：它查的就是 product_search 已召回的商品，重复下发挤掉新召回。 */
-    private static final int SOURCE_LIMIT = 3;
-
     private static final int CACHE_REPLAY_CHUNK_CHARS = 8;
 
-    private final ChatModel chatModel;
-    private final PromptRegistryPort promptRegistry;
-    private final ModelCaller modelCaller;
     private final ChatAnswerCache answerCache;
-    private final ChatSessionPort sessionStore;
-    private final UserPreferenceRepository preferenceRepository;
-    private final ChatToolLoop toolCallLoop;
+    private final ChatTurnGenerator answerGenerator;
     private final ChatTokenBudget budgetGuard;
-    private final ChatContextTrimmer contextTrimmer;
     private final DistributedLockPort distributedLockPort;
     private final AiProperties aiProperties;
     private final ChatMetrics metrics;
@@ -266,75 +242,13 @@ public class ChatAppService {
         String sessionId = request.sessionId();
         if (!StringUtils.hasText(sessionId)) {
             // 无会话即无共享状态，没有需要串行化的 load→save，直接执行
-            return generateWithToolLoop(request, userId, handler, allowedTools, deadlineNanos);
+            return answerGenerator.generate(request, userId, handler, allowedTools, deadlineNanos);
         }
         // 同会话串行：load→loop→save 非原子，并发请求会互相串写历史（读到半轮、写丢轮）；per-session
         // 锁把后到请求排队到前一轮完整落盘之后，等待超时按业务提示返回不伪装成降级；无事务上下文，锁在方法返回即释放
         return distributedLockPort.executeWithLocks(
                 List.of(SESSION_LOCK_PREFIX + userId + ":" + sessionId),
                 aiProperties.chat().sessionLockWaitSeconds(),
-                () -> generateWithToolLoop(request, userId, handler, allowedTools, deadlineNanos));
-    }
-
-    private ChatAnswer generateWithToolLoop(
-            ChatRequest request,
-            String userId,
-            @Nullable ChatStreamHandler handler,
-            @Nullable Set<String> allowedTools,
-            long deadlineNanos) {
-        long start = System.nanoTime();
-        try {
-            // token 级上下文治理：轮数窗口（存储侧）之上再按 token 预算裁注入窗口，一处裁、决策与生成两处生效
-            List<ChatTurn> history = contextTrimmer.trim(sessionStore.loadRecent(userId, request.sessionId()));
-            // 机器主体在写侧被 ChatTools 拒收偏好，此处查到的恒为空表，无需特判
-            List<UserPreference> prefs = preferenceRepository.findByUserId(userId);
-
-            ChatToolLoop.Result loopResult = toolCallLoop.run(new ChatToolLoop.Input(
-                    request.question(),
-                    request.sessionId(),
-                    userId,
-                    history,
-                    prefs,
-                    handler,
-                    allowedTools,
-                    deadlineNanos));
-
-            List<ChatSource> sources =
-                    ChatSource.merge(loopResult.knowledgeHits(), loopResult.productHits(), SOURCE_LIMIT);
-            if (handler != null && !sources.isEmpty()) {
-                handler.onSources(sources);
-            }
-
-            List<Message> messages = ChatPromptAssembler.assemble(
-                    promptRegistry.require(CHAT_PROMPT), request.question(), history, prefs, loopResult);
-            String answer = handler != null
-                    ? modelCaller.callTextStream(chatModel, ModelCallScope.CHAT, messages, handler::onToken)
-                    : modelCaller.callText(chatModel, ModelCallScope.CHAT, messages);
-            if (answer == null || answer.isBlank()) {
-                // 空回答 = 模型没给可用结果：抛显式业务码而非裸 IllegalStateException（后者落 500）
-                throw BusinessException.of(AiResultCode.AI_UNAVAILABLE, "模型返回空回答");
-            }
-
-            // 一轮对话一次写入（提问 + 回答），存储侧一次落盘也不会留下半轮记忆
-            sessionStore.saveTurns(
-                    userId,
-                    request.sessionId(),
-                    List.of(ChatTurn.user(request.question()), ChatTurn.assistant(answer)));
-            // 只圈跑通生成的请求：失败轮（含超时 / 断流）不进 p95，否则分布被故障样本拖偏
-            metrics.turn(System.nanoTime() - start);
-            return new ChatAnswer(answer, sources, request.sessionId(), false);
-        } catch (ChatStreamAbortedException e) {
-            // 中断轮照落历史：预算已花、半截回答用户已看到，不落盘则刷新后追问「继续」丢上下文；
-            // 空 partial（循环阶段就中断）与空 sessionId（无会话）都无需落盘，saveTurns 对空参幂等跳过。
-            // 原样上抛，由 streamAnswer 按中断静默收尾（不打错误、不进降级率）
-            String partial = e.partialText();
-            if (partial != null && !partial.isBlank()) {
-                sessionStore.saveTurns(
-                        userId,
-                        request.sessionId(),
-                        List.of(ChatTurn.user(request.question()), ChatTurn.assistant(partial)));
-            }
-            throw e;
-        }
+                () -> answerGenerator.generate(request, userId, handler, allowedTools, deadlineNanos));
     }
 }
