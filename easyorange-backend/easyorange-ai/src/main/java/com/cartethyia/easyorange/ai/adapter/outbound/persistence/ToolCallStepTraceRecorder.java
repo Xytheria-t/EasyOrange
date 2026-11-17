@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.adapter.outbound.persistence;
 
 import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
+import com.cartethyia.easyorange.ai.application.support.Texts;
 import com.cartethyia.easyorange.ai.domain.model.ToolCallStepTrace;
 import com.cartethyia.easyorange.ai.domain.port.ToolCallStepTracePort;
 import com.cartethyia.easyorange.common.idgen.IdGenerator;
@@ -45,12 +46,12 @@ public class ToolCallStepTraceRecorder implements ToolCallStepTracePort {
                     trace.userId() != null ? trace.userId() : AiMdcContext.userId(),
                     trace.stepIndex(),
                     trace.tool(),
-                    truncate(trace.toolInput(), 512),
-                    truncate(trace.thought(), 255),
-                    truncate(trace.observation(), 512),
+                    Texts.truncate(trace.toolInput(), 512),
+                    Texts.truncate(trace.thought(), 255),
+                    Texts.truncate(trace.observation(), 512),
                     Math.max(trace.latencyMs(), 0),
                     trace.success() ? 1 : 0,
-                    truncate(trace.errorMsg(), 512));
+                    Texts.truncate(trace.errorMsg(), 512));
         } catch (Exception e) {
             log.warn(
                     "Tool call step trace record failed (sessionId={}, step={}): {}",
@@ -58,13 +59,6 @@ public class ToolCallStepTraceRecorder implements ToolCallStepTracePort {
                     trace.stepIndex(),
                     e.getMessage());
         }
-    }
-
-    private static String truncate(String value, int max) {
-        if (value == null || value.length() <= max) {
-            return value;
-        }
-        return value.substring(0, max);
     }
 
     /** 无 trace 上下文（单测 / 非 HTTP 入口）时补一个 32 位 id，列 NOT NULL 不允许空值。 */

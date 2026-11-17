@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.adapter.outbound.persistence;
 
 import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
+import com.cartethyia.easyorange.ai.application.support.Texts;
 import com.cartethyia.easyorange.ai.domain.port.ModelCallLogPort;
 import com.cartethyia.easyorange.common.idgen.IdGenerator;
 import lombok.RequiredArgsConstructor;
@@ -64,7 +65,7 @@ public class ModelCallLogRecorder implements ModelCallLogPort {
                     Math.max(tokenOutput, 0),
                     Math.max(tokenCacheRead, 0),
                     success ? 1 : 0,
-                    errorMsg != null && errorMsg.length() > 512 ? errorMsg.substring(0, 512) : errorMsg);
+                    Texts.truncate(errorMsg, 512));
         } catch (Exception e) {
             log.warn("AI call log record failed (scope={}): {}", scope, e.getMessage());
         }

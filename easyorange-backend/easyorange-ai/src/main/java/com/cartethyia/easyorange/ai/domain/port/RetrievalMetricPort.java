@@ -6,5 +6,9 @@ package com.cartethyia.easyorange.ai.domain.port;
  */
 public interface RetrievalMetricPort {
 
-    void record(String runId, String caseId, String query, String goldDocIds, boolean hit, double reciprocalRank);
+    /**
+     * @param hitAt5 召回窗口（生产 topK=5）内是否命中任一 gold 文档 —— 与 {@code reciprocalRank} 同源但都落列：
+     *               趋势查询要按它直接聚合，不必再在 SQL 里对 reciprocalRank 做条件判断
+     */
+    void record(String runId, String caseId, String query, String goldDocIds, boolean hitAt5, double reciprocalRank);
 }

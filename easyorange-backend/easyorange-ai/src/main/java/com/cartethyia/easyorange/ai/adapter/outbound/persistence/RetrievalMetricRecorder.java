@@ -29,7 +29,7 @@ public class RetrievalMetricRecorder implements RetrievalMetricPort {
 
     @Override
     public void record(
-            String runId, String caseId, String query, String goldDocIds, boolean hit, double reciprocalRank) {
+            String runId, String caseId, String query, String goldDocIds, boolean hitAt5, double reciprocalRank) {
         try {
             jdbcTemplate.update(
                     INSERT_SQL,
@@ -38,7 +38,7 @@ public class RetrievalMetricRecorder implements RetrievalMetricPort {
                     caseId,
                     query,
                     goldDocIds,
-                    hit ? 1 : 0,
+                    hitAt5 ? 1 : 0,
                     reciprocalRank);
         } catch (Exception e) {
             log.warn("Record retrieval metric failed, skip", e);

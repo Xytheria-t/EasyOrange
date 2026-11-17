@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.application.listing;
 
 import com.cartethyia.easyorange.ai.application.dto.AutoListingResult;
+import com.cartethyia.easyorange.ai.application.support.Texts;
 import com.cartethyia.easyorange.ai.domain.model.PriceStats;
 import com.cartethyia.easyorange.product.domain.enums.ConditionLevel;
 import java.math.BigDecimal;
@@ -82,15 +83,9 @@ final class ListingResultSanitizer {
         return priceStats != null && !priceStats.isReasonable(price) ? null : price;
     }
 
-    /** 截断按码点而非 char：直接 substring 会把 emoji 的代理对切成非法字符。 */
+    /** 去首尾空白后截断 —— 码点口径见 {@link Texts#truncate}（不切 emoji 的代理对）。 */
     private static @Nullable String truncate(@Nullable String value, int maxChars) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.codePointCount(0, trimmed.length()) > maxChars
-                ? trimmed.substring(0, trimmed.offsetByCodePoints(0, maxChars))
-                : trimmed;
+        return value == null ? null : Texts.truncate(value.trim(), maxChars);
     }
 
     private static int lengthOf(@Nullable String value) {

@@ -302,7 +302,7 @@ public class ChatTools {
     private static String formatDetailObservation(ProductDetail detail) {
         return "描述：%s｜成色：%s｜位置：%s｜卖家：%s｜状态：%s"
                 .formatted(
-                        truncate(detail.description()),
+                        detailExcerpt(detail.description()),
                         orDefault(detail.conditionDesc(), "未标注"),
                         orDefault(detail.location(), "未知"),
                         orDefault(detail.sellerName(), "未知"),
@@ -317,7 +317,8 @@ public class ChatTools {
         return isBlank(value) ? fallback : value;
     }
 
-    private static String truncate(String value) {
+    /** 工具描述摘成一句给下一轮看 —— 缺省「无」、超长补省略号；展示用，不落库。 */
+    private static String detailExcerpt(String value) {
         String text = orDefault(value, "无");
         return text.length() > DETAIL_DESC_MAX_CHARS ? text.substring(0, DETAIL_DESC_MAX_CHARS) + "…" : text;
     }

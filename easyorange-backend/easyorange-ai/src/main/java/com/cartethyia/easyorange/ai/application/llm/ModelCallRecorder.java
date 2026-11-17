@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.application.llm;
 
 import com.cartethyia.easyorange.ai.application.support.AiMdcContext;
+import com.cartethyia.easyorange.ai.application.support.Texts;
 import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.port.ModelCallLogPort;
@@ -87,7 +88,7 @@ public class ModelCallRecorder {
                     tokens.output(),
                     tokens.cacheRead(),
                     outcome != null,
-                    truncate(errorMsg));
+                    Texts.truncate(errorMsg, ERROR_MSG_MAX));
         } catch (Exception e) {
             // callLogPort 实现内部已吞异常，此处兜底；副产物写不进去不该让人误以为主链路也挂了
             log.debug("action=ai_call_log_failed, scope={}, reason={}", scope, e.getMessage());
@@ -126,14 +127,6 @@ public class ModelCallRecorder {
         } catch (Exception e) {
             log.debug("action=ai_budget_record_failed, scenario={}, reason={}", scope.budgetScenario(), e.getMessage());
         }
-    }
-
-    /** 异常体常含完整 HTTP 响应（供应商动辄几 KB），按列宽截断保住可读前缀。 */
-    private static @Nullable String truncate(@Nullable String errorMsg) {
-        if (errorMsg == null || errorMsg.length() <= ERROR_MSG_MAX) {
-            return errorMsg;
-        }
-        return errorMsg.substring(0, ERROR_MSG_MAX);
     }
 
     private static String md5(String input) {
