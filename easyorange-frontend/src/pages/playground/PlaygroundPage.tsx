@@ -270,10 +270,9 @@ export default function PlaygroundPage() {
 
     /**
      * 原位重跑该条助手消息 — 问题不重复入列（按钮挂在回答上，问题就在上一条），已流出的半截回答与
-     * 失败说明一并清掉，消息条数保持一问一答。forceFresh 只在「重新回答」时为 true：语义缓存命中会让
-     * 同一个问题永远拿回同一条回答，用户要换一版必须显式跳过查找。
+     * 失败说明一并清掉，消息条数保持一问一答。
      */
-    function handleRestart(messageId: string, forceFresh: boolean) {
+    function restart(messageId: string, regenerate: boolean) {
         if (isStreaming) {
             return;
         }
@@ -291,11 +290,21 @@ export default function PlaygroundPage() {
             feedback: null,
         });
         setIsStreaming(true);
-        setAnnouncement(forceFresh ? '正在重新生成回答' : '正在生成回答');
-        void startStream(question, messageId, forceFresh);
+        setAnnouncement(regenerate ? '正在重新生成回答' : '正在生成回答');
+        void startStream(question, messageId, regenerate);
     }
 
-    async function startStream(question: string, assistantId: string, forceFresh = false) {
+    /** 重试：失败 / 主动停止后重发，照常走语义缓存 —— 原问题的回答本来就没落进缓存 */
+    function handleRetry(messageId: string) {
+        restart(messageId, false);
+    }
+
+    /** 重新回答：显式跳过语义缓存查找换一版，新回答回填缓存 */
+    function handleRegenerate(messageId: string) {
+        restart(messageId, true);
+    }
+
+    async function startStream(question: string, assistantId: string, regenerate = false) {
         const controller = new AbortController();
         abortRef.current = controller;
 
@@ -341,7 +350,7 @@ export default function PlaygroundPage() {
 
         try {
             await aiApi.chatStream(
-                { question, sessionId: sessionIdRef.current, forceFresh },
+                { question, sessionId: sessionIdRef.current, regenerate },
                 handleEvent,
                 controller.signal
             );
@@ -501,7 +510,7 @@ export default function PlaygroundPage() {
                                             <button
                                                 type="button"
                                                 className="playground-msg__retry"
-                                                onClick={() => handleRestart(message.id, false)}
+                                                onClick={() => handleRetry(message.id)}
                                             >
                                                 <RefreshCw size={12} aria-hidden="true" />
                                                 重试
@@ -538,7 +547,7 @@ export default function PlaygroundPage() {
                                                 <button
                                                     type="button"
                                                     className="playground-msg__regenerate"
-                                                    onClick={() => handleRestart(message.id, true)}
+                                                    onClick={() => handleRegenerate(message.id)}
                                                 >
                                                     <RefreshCw size={12} aria-hidden="true" />
                                                     重新回答

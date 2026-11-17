@@ -330,7 +330,7 @@ describe('PlaygroundPage (AI 找货)', () => {
         );
     });
 
-    it('回答完成 -> 最新一条提供「重新回答」，点击后带 forceFresh 重发同一问题', async () => {
+    it('回答完成 -> 最新一条提供「重新回答」，点击后带 regenerate 重发同一问题', async () => {
         renderWithProviders(<PlaygroundPage />);
 
         fireEvent.change(screen.getByLabelText('问题输入'), { target: { value: '怎么退款？' } });
@@ -343,9 +343,9 @@ describe('PlaygroundPage (AI 找货)', () => {
             expect(mockedChatStream).toHaveBeenCalledTimes(2);
         });
         // 普通提问走缓存，重新回答显式跳过查找，否则同一个问题永远拿回同一条回答
-        expect(mockedChatStream.mock.calls[0][0]).toEqual(expect.objectContaining({ forceFresh: false }));
+        expect(mockedChatStream.mock.calls[0][0]).toEqual(expect.objectContaining({ regenerate: false }));
         expect(mockedChatStream).toHaveBeenLastCalledWith(
-            expect.objectContaining({ question: '怎么退款？', forceFresh: true }),
+            expect.objectContaining({ question: '怎么退款？', regenerate: true }),
             expect.any(Function),
             expect.any(AbortSignal)
         );

@@ -387,8 +387,8 @@ class ChatAppServiceTest {
     }
 
     @Test
-    @DisplayName("forceFresh -> 跳过语义缓存查找，但照常向量化并回填（重新生成的新回答成为缓存）")
-    void answer_forceFreshSkipsLookUpButWritesBack() {
+    @DisplayName("regenerate -> 跳过语义缓存查找，但照常向量化并回填（重新生成的新回答成为缓存）")
+    void answer_regenerateSkipsLookUpButWritesBack() {
         when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
         when(modelCaller.callText(any(), any(), anyList())).thenReturn("回答");
 
@@ -612,8 +612,8 @@ class ChatAppServiceTest {
     }
 
     @Test
-    @DisplayName("流式 forceFresh -> 与非流式同口径：跳过查找、照常回填")
-    void stream_forceFresh_writesBack() {
+    @DisplayName("流式 regenerate -> 与非流式同口径：跳过查找、照常回填")
+    void stream_regenerate_writesBack() {
         when(semanticCache.embedQuery(anyString())).thenReturn(QUERY_EMBEDDING);
         when(modelCaller.callTextStream(any(), any(), anyList(), any())).thenReturn("回答");
 
@@ -966,8 +966,8 @@ class ChatAppServiceTest {
     }
 
     @Test
-    @DisplayName("forceFresh 成功回答同样写入降级缓存（后续故障可兜底）")
-    void answer_forceFreshWritesStaleCache() {
+    @DisplayName("regenerate 成功回答同样写入降级缓存（后续故障可兜底）")
+    void answer_regenerateWritesStaleCache() {
         when(modelCaller.callText(any(), any(), anyList()))
                 .thenReturn("新鲜回答")
                 .thenThrow(new RuntimeException("DeepSeek 超时"));

@@ -54,7 +54,7 @@ public class ChatAppService {
     /**
      * 非流式回答 — 供应商故障不抛异常：有旧回答（stale）就复用、没有就返回统一降级文案，两者都标 degraded 并计降级指标
      * （上抛只会变成 500 + 通用错误码，也与流式路径的错误处理方式对不上）。预算超限等业务异常照旧上抛 4xx，不伪装成降级。
-     * forceFresh 只绕语义缓存：stale 旧回答随每次成功回答无条件刷新，故障时仍拿得到。身份由调用方显式传入（见 {@link #streamAnswer}）。
+     * 重新生成（{@code regenerate}）只跳过查找：stale 旧回答随每次成功回答无条件刷新，故障时仍拿得到。身份由调用方显式传入（见 {@link #streamAnswer}）。
      */
     public ChatAnswer answer(ChatRequest request, String userId) {
         return answer(request, userId, null);
@@ -163,7 +163,7 @@ public class ChatAppService {
         } catch (BaseBusinessException e) {
             return new TurnResult.BusinessFailed(e);
         } catch (Exception e) {
-            ChatAnswer stale = answerCache.stale(userId, request.question());
+            ChatAnswer stale = answerCache.staleAnswer(userId, request.question());
             if (stale != null) {
                 log.warn(
                         "action=chat_degraded, reason=stale, question={}, cause={}",

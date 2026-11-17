@@ -3,7 +3,7 @@ export interface ChatRequest {
     question: string;
     sessionId?: string;
     /** 重新回答：跳过语义缓存查找（新回答照常回填缓存） */
-    forceFresh?: boolean;
+    regenerate?: boolean;
 }
 
 /**

@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class SemanticCacheMetrics {
 
-    /** 指标名 — 公开给调用方登记同一指标的 bypass 分支（{@code forceFresh} 绕过发生在缓存实现之外）。 */
+    /** 指标名 — 公开给调用方登记同一指标的 bypass 分支（{@code regenerate} 绕过发生在缓存实现之外）。 */
     public static final String CACHE_METRIC = "easyorange.ai.semantic.cache";
 
     /** 一次语义缓存查找的结局 — tag 取值即 {@link #getTag()}，改名会断掉历史序列。 */
@@ -29,7 +29,7 @@ public class SemanticCacheMetrics {
     public enum Outcome {
         HIT("hit"),
         MISS("miss"),
-        /** 绕过：根本没查。三个来源——客户端 forceFresh、缓存开关关闭、embedding 模型不可用。 */
+        /** 绕过：根本没查。三个来源——客户端重新生成（regenerate）、缓存开关关闭、embedding 模型不可用。 */
         BYPASS("bypass"),
         ERROR("error");
 

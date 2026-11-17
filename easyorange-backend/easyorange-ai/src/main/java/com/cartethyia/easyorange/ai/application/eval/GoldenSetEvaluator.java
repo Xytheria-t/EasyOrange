@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
  * 金标准集回归评估器 — 三条评估线：生成质量（LLM-as-Judge）、检索质量（hit@5 / MRR）、路由质量
  * （期望工具路径命中率），外加按需跑的双臂对照（RAG 有效性）；三条线读同一份用例集、各按 scope 取子集。
  * <p>
- * 生成线对每个 chat 用例调 {@link ChatAppService#answer}（forceFresh 跳过缓存查找；显式传机器主体
+ * 生成线对每个 chat 用例调 {@link ChatAppService#answer}（regenerate 跳过缓存查找；显式传机器主体
  * {@link ChatToolLoop#MACHINE_SUBJECT}；单轮传空会话不碰记忆，多轮每次评估新开独立会话）对照参考回答打分取均值；
  * 检索线逐条落 eo_retrieval_metric；路由线对标了 {@code expected_tools} 的用例跑一次工具循环。
  * <p>
@@ -88,7 +88,7 @@ public class GoldenSetEvaluator {
     /**
      * RAG 有效性对照（双臂）— 同批 chat 用例跑两臂，唯一变量是检索来源：有检索臂走全量工具集，
      * 无检索臂只挂 finish（模型拿不到任何检索工具 schema）；同模型、同 Judge 提示词、同机器主体、
-     * 同 forceFresh，评分路径复用 {@link #scoreCase}，只报配对差分（{@link ArmComparisonReport}），
+     * 同 regenerate，评分路径复用 {@link #scoreCase}，只报配对差分（{@link ArmComparisonReport}），
      * 两臂绝对分不作对外质量证据。
      */
     public ArmComparisonReport evaluateRagArmComparison() {
@@ -141,7 +141,7 @@ public class GoldenSetEvaluator {
             String sessionId = c.followUps().isEmpty() ? null : "eval-" + idGenerator.generateId();
             List<String> turns = turnsOf(c);
             // 评的是用户最终看到的回答，所以走 answer() 全链路（准备 → 循环 → 生成），任一步坏了都落在分数上；
-            // forceFresh 置 true：命中语义缓存时评的是上一次的回答，等于跳过被测改动。写回侧另有评估 IT 关缓存
+            // regenerate 置 true：命中语义缓存时评的是上一次的回答，等于跳过被测改动。写回侧另有评估 IT 关缓存
             // 兜底 —— 跑批答案落进机器桶没人读，但每次白付一次向量化调用
             ChatAnswer answer = chatService.answer(
                     new ChatRequest(turns.get(0), sessionId, true), ChatToolLoop.MACHINE_SUBJECT, allowedTools);
