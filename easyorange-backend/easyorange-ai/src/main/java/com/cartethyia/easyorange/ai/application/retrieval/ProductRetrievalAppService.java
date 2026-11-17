@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.application.retrieval;
 
 import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
+import com.cartethyia.easyorange.ai.application.support.QueryEmbeddings;
 import com.cartethyia.easyorange.ai.domain.enums.AiResultCode;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.model.ProductHit;
@@ -19,7 +20,8 @@ import org.springframework.stereotype.Service;
  * <p>
  * <b>降级语义按调用方分层</b>：对话侧 {@link #search} 吞异常返空（少一次推荐好过整轮对话降级；抛出去后供应商
  * 抖动与代码缺陷在错误率大盘上分不开）；MCP 侧 {@link #searchStrict} 故障上抛（工具 description 承诺「空 =
- * 无在售匹配」，故障伪装成空会被外部模型误读成没货而盲目换词重试）。向量化失败两侧同语义：空向量只跑 BM25 一路。
+ * 无在售匹配」，故障伪装成空会被外部模型误读成没货而盲目换词重试）。向量化失败两侧同语义：空向量只跑
+ * BM25 一路（降级口径与知识检索共用，见 {@link QueryEmbeddings}）。
  */
 @Slf4j
 @Service
@@ -51,21 +53,9 @@ public class ProductRetrievalAppService {
             log.warn("Product sourcing unavailable: ES retrieval adapter not configured");
             throw BusinessException.of(AiResultCode.AI_UNAVAILABLE, "商品检索服务不可用");
         }
-        return port.search(query, embedOrEmpty(query), topK);
-    }
-
-    /** 查询向量化失败退化空向量（端口只跑 BM25 一路）—— 抛出去对话侧收成失败观察、MCP 侧变成工具报错，都比
-     * 「少一路召回」糟；占位模型（key 未配置）也是调用即抛，这条路径同时承担「AI 密钥可选、不影响启动」。 */
-    private List<Float> embedOrEmpty(String query) {
-        try {
-            List<Float> embedding = modelCaller.embed(embeddingModel, ModelCallScope.SEMANTIC, query);
-            if (embedding.isEmpty()) {
-                log.warn("Empty embedding for sourcing query, falling back to BM25-only retrieval, query={}", query);
-            }
-            return embedding;
-        } catch (Exception e) {
-            log.warn("Query embed failed, sourcing falls back to BM25-only retrieval, query={}", query, e);
-            return List.of();
-        }
+        return port.search(
+                query,
+                QueryEmbeddings.embedOrEmpty(modelCaller, embeddingModel, ModelCallScope.SEMANTIC, query, "sourcing"),
+                topK);
     }
 }

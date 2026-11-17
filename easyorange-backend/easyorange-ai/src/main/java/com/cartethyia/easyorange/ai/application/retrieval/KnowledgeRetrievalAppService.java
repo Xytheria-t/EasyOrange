@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.application.retrieval;
 
 import com.cartethyia.easyorange.ai.application.llm.ModelCaller;
+import com.cartethyia.easyorange.ai.application.support.QueryEmbeddings;
 import com.cartethyia.easyorange.ai.domain.annotation.TokenBudget;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.model.KnowledgeChunkHit;
@@ -8,7 +9,6 @@ import com.cartethyia.easyorange.ai.domain.model.KnowledgeHit;
 import com.cartethyia.easyorange.ai.domain.port.KnowledgeIndexPort;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -19,10 +19,8 @@ import org.springframework.stereotype.Service;
  * 重排是对稠密路同一向量的单调变换（等于没排），还会丢掉 BM25 的排序信号，不做。
  * <p>
  * 索引不可用（ES 关闭）时降级 MySQL 标题/正文 LIKE：只保证可用，不保证召回质量。查询向量化失败同样不
- * 放弃检索：空向量直接传端口只跑 BM25 一路，与 {@link ProductRetrievalAppService} 同口径 —— 两个检索服务
- * 都只服务对话主链路，少一路召回好过整条规则问答空掉。
+ * 放弃检索：空向量直接传端口只跑 BM25 一路，降级口径与商品检索共用一份（见 {@link QueryEmbeddings}）。
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class KnowledgeRetrievalAppService {
@@ -51,22 +49,10 @@ public class KnowledgeRetrievalAppService {
             return List.of();
         }
 
-        return toHits(port.search(query, embedOrEmpty(embeddingModel, query), topK));
-    }
-
-    /** 向量化失败退化空向量（端口只跑 BM25 一路）—— 抛出去会让整条规则问答答不出；占位模型（key 未配置）
-     * 也是调用即抛，这条路径同时承担「AI 密钥可选、不影响启动」的契约。 */
-    private List<Float> embedOrEmpty(EmbeddingModel embeddingModel, String query) {
-        try {
-            List<Float> embedding = modelCaller.embed(embeddingModel, ModelCallScope.KNOWLEDGE, query);
-            if (embedding.isEmpty()) {
-                log.warn("Empty embedding for knowledge query, falling back to BM25-only retrieval, query={}", query);
-            }
-            return embedding;
-        } catch (Exception e) {
-            log.warn("Query embed failed, knowledge search falls back to BM25-only retrieval, query={}", query, e);
-            return List.of();
-        }
+        return toHits(port.search(
+                query,
+                QueryEmbeddings.embedOrEmpty(modelCaller, embeddingModel, ModelCallScope.KNOWLEDGE, query, "knowledge"),
+                topK));
     }
 
     private static List<KnowledgeHit> toHits(List<KnowledgeChunkHit> matches) {
