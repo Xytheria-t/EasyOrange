@@ -44,6 +44,7 @@
 
 ## 参考索引
 
+- 新接手 / 要跑通 / 不知道先读哪 → [上手路线](doc/上手路线.md)（跑通 → 跟一条请求 → 改一处，别通读文档）
 - 状态机 / AI 调用术语 / 领域术语 → [领域参考](doc/agents/领域参考.md)；模块职责 / 错误码 / 异常判据 → [架构参考](doc/agents/架构参考.md)
 - 后端 / 前端约定 → [后端](easyorange-backend/AGENTS.md) · [前端](easyorange-frontend/AGENTS.md)
 - 构建 / 测试 / 部署 / 启动 / gh / CI / 校验脚本 → [常用命令](doc/agents/常用命令.md)；技术栈选型 → [README](README.md#技术栈)

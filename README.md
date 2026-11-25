@@ -25,6 +25,22 @@
 | 价格机制 | **固定价格** | 议价 / 阶梯降价会引入复杂状态机，侵蚀架构主线 |
 | 物流与资金 | **C2C 直发、不经手资金** | 平台不碰货、不囤货，规避支付牌照与备付金合规复杂度；支付仅是「记账 + 状态推进」 |
 
+## 快速开始
+
+```bash
+git clone https://github.com/Xytheria-t/EasyOrange.git && cd EasyOrange
+scripts/dev-up.sh     # 基础设施 + 后端 :8080 + 前端 :5173；首次自动装前端依赖并打包后端
+```
+
+末行打印 `status: frontend=up backend=up elasticsearch=up` 即就绪，打开 <http://localhost:5173> 用 `testuser / Password123` 登录。日志在 `/tmp/easyorange-dev/`，收工 `scripts/dev-down.sh`，跑没跑用 `scripts/dev-up.sh --status`。
+
+- **不建 `.env` 也能启动**：变量在 `application*.yaml` / `compose.yaml` 里都有开发默认值；要覆盖就复制 `.env.example` → `.env`（脚本自动导入）。
+- **AI 两条主线需要 key**（`AI_TEXT_API_KEY` / `AI_VISION_API_KEY` / `EMBEDDING_API_KEY`，槽位含义见 `.env.example`）。不配同样能启动，AI 页走降级文案，其余功能正常。
+- 内存紧就加 `--no-es`：不起 Elasticsearch 并关掉后端检索，搜索与 AI 找货降级。
+- 手工起服务、单模块测试、压测 / 多实例 / 观测栈 / 生产部署形态见 [常用命令](doc/agents/常用命令.md)。
+
+> 第一次读这个仓库：按 [上手路线](doc/上手路线.md) 跑通 → 跟一条请求走完 → 改一处并跑测试，最后再读 ADR 与架构治理；从 README 往下通读是最慢的路径。
+
 ## AI 应用工程化（主线）
 
 ### 核心矛盾与解法
@@ -191,27 +207,6 @@ flowchart TB
 
 > 各模块「能放什么」与依赖规则见 [doc/agents/架构参考.md](doc/agents/架构参考.md)。
 
-## 快速开始
-
-```bash
-git clone https://github.com/Xytheria-t/EasyOrange.git && cd EasyOrange
-docker compose -f compose.yaml up -d                               # MySQL / Redis / RabbitMQ
-docker compose --profile search up -d elasticsearch                # ES（IK 分词，首次构建镜像略慢）
-                                                                   # dev 默认启用检索，起后端前必须先起 ES，否则启动期建索引失败
-cd easyorange-backend && ./mvnw install -DskipTests && ./mvnw spring-boot:run -pl easyorange-application   # :8080
-cd easyorange-frontend && npm install && npm run dev               # :5173
-
-# 压测 / 多实例 / 可观测（详见 doc/工程指标.md §2.3；fullstack profile 下裸 up -d 不受影响）
-docker compose --profile fullstack up -d --build                           # 一键全栈：后端 + 前端(:80) + ES + 观测栈 + Langfuse(:3001)
-docker compose --profile fullstack up -d --build --scale easyorange-app=2  # 后端多实例（nginx 自动 LB；ES 同 profile 随 app 拉起）
-docker compose up -d prometheus grafana                                    # Prometheus :9090 + Grafana :3000
-k6 run --vus 50 --duration 30s load-tests/product-list.js                  # k6 压测（阈值 p95<500ms 内置）
-```
-
-> 部署形态：本地与演示用 Compose 一条命令起全栈（后端多副本 + 前端 Nginx + 中间件 + 观测），日常热循环仍走 `npm run dev` :5173。生产部署方案（Registry + 编排层扩缩容 + 入口 TLS + 托管中间件 + 集中观测）见 [doc/agents/常用命令.md](doc/agents/常用命令.md#常用命令)。
-
-> 零配置启动：全部变量在 `application*.yaml` / `compose.yaml` 内都有开发默认值，**不建 `.env` 也能启动**；需要覆盖默认值时复制 `.env.example` → `.env`。完整命令（PIT 变异测试、JaCoCo、OWASP、E2E）见 [doc/agents/常用命令.md](doc/agents/常用命令.md)。
-
 ## 项目结构
 
 ```
@@ -228,6 +223,7 @@ EasyOrange/
 
 | 资源 | 内容 |
 |---|---|
+| [doc/上手路线.md](doc/上手路线.md) | **先读这个**：跑通 → 跟一条请求 → 改一处 → 再读架构；含零 key 能力边界与代码入口表 |
 | [AGENTS.md](./AGENTS.md) | 唯一规范来源 + 参考索引；后端 / 前端编码约定见各自目录下的 [AGENTS.md](./easyorange-backend/AGENTS.md) |
 | [doc/adr/](doc/adr/) | 架构决策记录 |
 | [doc/agents/](doc/agents/) | 按需读取参考：架构（错误码 / 依赖边 / 异常 / 可观测）/ 领域 / 常用命令 |
