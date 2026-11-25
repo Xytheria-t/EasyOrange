@@ -36,7 +36,8 @@ usage() {
 用法：scripts/dev-up.sh [选项]
   （无参数）      基础设施 + 后端 + 前端；后端源码无改动则跳过打包
   --status        只报告当前状态，不做任何启停
-  --no-es         不起 Elasticsearch（省 ~1.0G 常驻内存，搜索/AI 找货不可用）
+  --no-es         不起 Elasticsearch，并关掉后端检索（省 ~1.0G 常驻内存；
+                  搜索与 AI 找货走降级，其余功能正常）
   --skip-build    直接用磁盘上已有的 jar，完全不碰后端源码。
                   源码改到一半编译不过、又还想起服务看效果时用
   --no-backend    只起基础设施 + 前端（后端在 IDE 里跑时用这条）
@@ -142,6 +143,16 @@ start_frontend() {
         echo "▶ 前端已在 5173 运行，跳过"
         return
     fi
+    # 全新 clone 没有 node_modules（.gitignore 排除），而 dev.mjs 直接 node node_modules/vite/bin/vite.js：
+    # 缺依赖时 npm run dev 会 MODULE_NOT_FOUND 秒退、端口永不监听 —— 症状是「前端没起来」而不是报错。
+    # 首次装依赖放这里，别让人先去读文档才知道要 npm install（2026-11-25 实测空 node_modules 下复现）
+    if [ ! -d "$FRONTEND_DIR/node_modules/vite" ]; then
+        echo "▶ 安装前端依赖（node_modules 缺失，仅首次）…"
+        if ! (cd "$FRONTEND_DIR" && npm ci --no-audit --no-fund) >"$RUN_DIR/npm.log" 2>&1; then
+            echo "前端依赖安装失败，看 $RUN_DIR/npm.log" >&2
+            exit 1
+        fi
+    fi
     # 整组重定向（含 stdin、含 exec 后的子进程）：只重定向 npm 的话，
     # 包装用的 subshell 仍攥着调用方的 stdout，脚本被管道接住时会一直不返回
     (cd "$FRONTEND_DIR" && exec npm run dev) >"$FRONTEND_LOG" 2>&1 </dev/null &
@@ -200,7 +211,13 @@ start_backend() {
     fi
     local jar
     jar="$(ls -t "$BACKEND_DIR"/easyorange-application/target/easyorange-application-*.jar | head -1)"
-    (cd "$BACKEND_DIR" && exec java --sun-misc-unsafe-memory-access=allow -jar "$jar") \
+    local -a java_env=()
+    if [ "$WITH_ES" = "0" ]; then
+        # --no-es 不能只是「不拉起容器」：application-dev.yaml 把检索固定开着，
+        # ElasticsearchIndexManager 建索引失败会直接崩掉启动。关掉检索与健康检查，后端才是真能裸跑
+        java_env=(EASYORANGE_SEARCH_ELASTICSEARCH_ENABLED=false MANAGEMENT_HEALTH_ELASTICSEARCH_ENABLED=false)
+    fi
+    (cd "$BACKEND_DIR" && exec env "${java_env[@]}" java --sun-misc-unsafe-memory-access=allow -jar "$jar") \
         >"$BACKEND_LOG" 2>&1 </dev/null &
     echo $! >"$RUN_DIR/backend.pid"
     BACKEND_STARTED=1
@@ -236,9 +253,28 @@ fi
 #    判据用「本脚本是否真的拉起了它」，而不是「端口现在通不通」——
 #    端口恰恰在自己启动后才通，用它当条件会永远跳过等待、报出一个假的就绪时间
 # ---------------------------------------------------------------------------
-if [ "${FRONTEND_STARTED:-0}" = "1" ] && port_busy 5173; then
-    # 自请求一次：让 vite 的入口模块转换在后台跑完，别把冷转换的等待留到你打开浏览器
-    curl -s -o /dev/null --max-time 5 http://localhost:5173/ || true
+if [ "${FRONTEND_STARTED:-0}" = "1" ]; then
+    echo -n "▶ 等待前端就绪"
+    FRONTEND_READY=0
+    for _ in $(seq 1 30); do
+        if port_busy 5173; then
+            FRONTEND_READY=1
+            echo " ✓"
+            break
+        fi
+        echo -n "."
+        sleep 1
+    done
+    if [ "$FRONTEND_READY" = "1" ]; then
+        # 自请求一次：让 vite 的入口模块转换在后台跑完，别把冷转换的等待留到你打开浏览器
+        curl -s -o /dev/null --max-time 5 http://localhost:5173/ || true
+    else
+        # 起过却没监听 = 真的失败：不能报完 status 就退 0，否则接入方（人或脚本）会以为栈是好的
+        echo " ✗" >&2
+        echo "前端未监听 5173，看 $FRONTEND_LOG：" >&2
+        tail -n 20 "$FRONTEND_LOG" >&2 || true
+        exit 1
+    fi
 fi
 
 if [ "${BACKEND_STARTED:-0}" = "1" ]; then
@@ -253,7 +289,12 @@ if [ "${BACKEND_STARTED:-0}" = "1" ]; then
         echo -n "."
         sleep 1
     done
-    [ "$READY" = "1" ] || echo " ✗（超时，看 $BACKEND_LOG）"
+    if [ "$READY" != "1" ]; then
+        echo " ✗" >&2
+        echo "后端 90s 内未就绪，看 $BACKEND_LOG：" >&2
+        tail -n 20 "$BACKEND_LOG" >&2 || true
+        exit 1
+    fi
 fi
 
 echo
@@ -265,7 +306,7 @@ echo "  收工   scripts/dev-down.sh"
 if [ "$WITH_ES" = "1" ]; then
     docker stats --no-stream --format "  内存  {{.Name}} {{.MemUsage}}" 2>/dev/null | sed 's|easyorange-||'
 else
-    echo "  ES 未启动：搜索与 AI 找货不可用（需要时去掉 --no-es）"
+    echo "  ES 未启动：检索走 LIKE 兜底，语义召回不可用（需要时去掉 --no-es）"
 fi
 echo "──────────────────────────────────────────────"
 # 末行固定格式：接脚本的一方（人或 AI）不用再 grep ss/端口来判断成没成

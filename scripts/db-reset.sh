@@ -54,7 +54,7 @@ cat <<'EOF'
 
 重置完成。后续步骤：
   1. 启动 dev 应用（Flyway 自动执行 V1 + 种子，含 db/dev 演示数据）：
-       cd easyorange-backend && ./mvnw spring-boot:run -pl easyorange-application
+       scripts/dev-up.sh
   2. 需要 ES 检索时全量重建索引（应用启动后，需 admin token，可在 /swagger-ui.html 获取）：
        POST /api/admin/search/reindex
 EOF
