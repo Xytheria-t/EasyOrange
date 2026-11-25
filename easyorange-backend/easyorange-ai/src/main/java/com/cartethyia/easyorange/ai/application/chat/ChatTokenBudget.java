@@ -1,6 +1,7 @@
 package com.cartethyia.easyorange.ai.application.chat;
 
 import com.cartethyia.easyorange.ai.application.llm.TokenBudgetGuard;
+import com.cartethyia.easyorange.ai.config.AiProperties;
 import com.cartethyia.easyorange.ai.domain.enums.ModelCallScope;
 import com.cartethyia.easyorange.ai.domain.port.TokenBudgetStorePort.TokenReservation;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
  * 流式路径手动预留而不挂 {@code @TokenBudget}：切面在<b>代理边界</b>抛预算异常、早于方法体，{@code streamAnswer}
  * 转 error 事件的路由接不到，预算提示会落成 Controller 的通用降级文案。不放进工具调用循环：预算是「这次调用还能
  * 不能发出去」的治理决策，属 chat 特性而非循环执行器；兜底值须与 {@code application.yaml} 的 chat 场景一致。
+ * <p>{@code budget.enabled=false} 与切面同语义（整条治理关闭）；只关切面那条路会让同一开关在两条链路上给出相反结果。
  */
 @Component
 @RequiredArgsConstructor
@@ -31,6 +33,7 @@ public class ChatTokenBudget {
     static final int DEFAULT_DAILY_LIMIT = 300_000;
 
     private final TokenBudgetGuard tokenBudgetGuard;
+    private final AiProperties aiProperties;
 
     /** 流式入口的原子预留 — 预留失败（返回 null）即日预算耗尽，调用方转 error 事件；成功必须配对释放（请求结束 finally），
      * 与切面同一条 tryReserve 协议，只是流式路径没有切面边界。 */
@@ -40,6 +43,10 @@ public class ChatTokenBudget {
 
     /** 带用户归属的预留 — 全局日限与用户日限同时判，任一不足即拒绝（用户限未配置时等价于全局） 。 */
     public @Nullable TokenReservation tryReserve(@Nullable String userId) {
+        if (!aiProperties.budget().enabled()) {
+            // 治理关闭时放行且不占额度：空句柄的 release 无副作用，调用方的 finally 照常成立
+            return TokenReservation.NOOP;
+        }
         var budget = tokenBudgetGuard.resolve(CHAT_SCENARIO, DEFAULT_MAX_TOKENS_PER_CALL, DEFAULT_DAILY_LIMIT);
         return tokenBudgetGuard.tryReserve(CHAT_SCENARIO, budgetSubject(userId), budget);
     }
@@ -51,6 +58,9 @@ public class ChatTokenBudget {
 
     /** 带用户归属的只读检查 — 循环每轮问一次，防止单用户请求在会话锁内绕过用户配额。 */
     public boolean exhausted(@Nullable String userId) {
+        if (!aiProperties.budget().enabled()) {
+            return false;
+        }
         return tokenBudgetGuard.exhausted(
                 CHAT_SCENARIO, budgetSubject(userId), DEFAULT_MAX_TOKENS_PER_CALL, DEFAULT_DAILY_LIMIT);
     }

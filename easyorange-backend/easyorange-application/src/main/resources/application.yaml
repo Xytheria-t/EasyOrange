@@ -441,9 +441,11 @@ easyorange:
       # 多副本路径已各自覆盖：application-prod.yaml 与 compose.yaml 的 fullstack app 服务（跑 dev profile）
       store: memory
       # 按场景配置 token 预算 — 覆盖 @TokenBudget 注解默认值，运维可热更新而无需发版
+      # 键名必须是 scenarios（绑 AiProperties.Budget.scenarios）：写成 roles 不会报错，整段被静默忽略、
+      # 全部场景回退代码兜底值（含 chat 单用户日限消失）—— BudgetScenarioContractTest 钉着这条
       # scenario 键与 ModelCallScope 枚举名（小写）对齐：auto_listing/semantic/chat/knowledge
       # 缺一个场景的后果不是「不限额」而是「该场景的用量恒记 0」——预算里看不见的调用照样在供应商那边计费
-      roles:
+      scenarios:
         auto_listing:      # 拍照识别（发布助手）— Vision + LLM JSON，~3000 token/call
           max-tokens-per-call: 3000
           daily-token-limit: 500000

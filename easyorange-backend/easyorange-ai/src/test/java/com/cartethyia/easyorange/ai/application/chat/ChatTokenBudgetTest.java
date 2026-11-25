@@ -2,6 +2,7 @@ package com.cartethyia.easyorange.ai.application.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.ai.application.llm.TokenBudgetGuard;
@@ -125,6 +126,19 @@ class ChatTokenBudgetTest {
     }
 
     @Test
+    @DisplayName("budget.enabled=false 与切面同语义：不预检、不拒绝，也不碰存储")
+    void disabledBudgetSkipsPrecheck() {
+        var properties = PropertyBindings.bind(AiProperties.class, "budget.enabled", "false");
+        var budget = guard(properties);
+
+        assertThat(budget.tryReserve()).isNotNull();
+        assertThat(budget.tryReserve("user-1")).isNotNull();
+        assertThat(budget.exhausted()).isFalse();
+
+        verifyNoInteractions(budgetStore);
+    }
+
+    @Test
     @DisplayName("评估跑批（machine）不占用户配额 —— 只走全局日限")
     void tryReserve_machineSubject_usesGlobalOnly() {
         var properties = PropertyBindings.bind(
@@ -143,7 +157,7 @@ class ChatTokenBudgetTest {
     }
 
     private ChatTokenBudget guard(AiProperties properties) {
-        return new ChatTokenBudget(new TokenBudgetGuard(budgetStore, properties, meterRegistry));
+        return new ChatTokenBudget(new TokenBudgetGuard(budgetStore, properties, meterRegistry), properties);
     }
 
     private TokenBudgetStorePort.TokenUsage usage(int total) {

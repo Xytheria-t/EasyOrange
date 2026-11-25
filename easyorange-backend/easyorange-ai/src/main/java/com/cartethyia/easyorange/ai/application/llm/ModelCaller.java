@@ -313,7 +313,7 @@ public class ModelCaller {
     }
 
     /** 场景的单次调用输出上限；无配置或非正返回 null（不下发，保持供应商默认）。刻意不受 {@code budget.enabled} 控制：
-     * 那个开关只关记账累计，而 {@code max_tokens} 是供应商侧硬约束 —— 跟着关掉等于「省统计」变「放开成本」。 */
+     * 那个开关关的是预算治理（预检 + 记账），而 {@code max_tokens} 是供应商侧硬约束 —— 跟着关掉等于「省统计」变「放开成本」。 */
     private @Nullable Integer maxTokensOf(ModelCallScope scope) {
         var configured = aiProperties.budget().resolve(scope.budgetScenario());
         return configured != null && configured.maxTokensPerCall() > 0 ? configured.maxTokensPerCall() : null;
