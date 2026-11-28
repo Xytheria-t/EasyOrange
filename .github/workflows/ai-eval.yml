@@ -111,7 +111,7 @@ jobs:
       # 分两步（同 pit-mutation 模式）：先 install 上游模块（-DskipTests 跳过执行、保留编译），
       # 再对 application 单模块跑 failsafe——避免整仓单测重跑，信号聚焦评测门禁。
       - name: Build upstream modules (skip tests)
-        run: ./mvnw -pl easyorange-application -am install -DskipTests -B
+        run: ./mvnw -pl easyorange-application -am install -DskipTests -DskipITs -B
         working-directory: easyorange-backend
 
       # 检索指标必须有 ES：金标准集的 gold_doc_ids 按 ES 索引设计（dense_vector kNN + BM25 排名融合，

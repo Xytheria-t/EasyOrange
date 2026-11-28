@@ -39,7 +39,7 @@ jobs:
       # pitest:mutationCoverage 直接 goal 会在 reactor 内每个上游模块（common/framework/
       # product/user/payment）上各跑一遍，耗时数分钟且偏离「仅两模块」意图。
       - name: Build upstream modules (skip PIT)
-        run: ./mvnw -pl easyorange-order,easyorange-product -am install -DskipTests -B
+        run: ./mvnw -pl easyorange-order,easyorange-product -am install -DskipTests -DskipITs -B
         working-directory: easyorange-backend
 
       # 阈值按 2026-10-13 实测留了余量标定（order 78/81、product 83/89）：

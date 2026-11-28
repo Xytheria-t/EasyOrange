@@ -43,7 +43,7 @@ jobs:
       # verify -Powasp：仅激活 OWASP dependency-check（NVD 漏洞扫描），reactor 含全部后端模块，
       # 依赖树从 reactor 解析，无需先 install。-DskipTests=true 跳过测试执行（测试编译仍发生）
       - name: OWASP dependency-check (NVD)
-        run: ./mvnw verify -B -Powasp -DskipTests=true
+        run: ./mvnw verify -B -Powasp -DskipTests=true -DskipITs=true
         working-directory: easyorange-backend
         env:
           # pom 的 nvdApiKeyEnvironmentVariable 指定读这个名字。不写成 -D 参数：会进日志
