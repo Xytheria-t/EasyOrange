@@ -4,7 +4,7 @@
 
 ## 构建 / 启动 / 环境
 
-- 启动统一 `./mvnw spring-boot:run -pl easyorange-application`；**禁终端 / IDE 混跑**；改子模块后先 `mvnw install -DskipTests`，删资源后 `clean`
+- 启动统一 `./mvnw spring-boot:run -pl easyorange-application`；**禁终端 / IDE 混跑**；改子模块后先 `mvnw install -DskipTests -DskipITs`，删资源后 `clean`
 - ES 版本硬锁；环境变量单一来源根 `.env`；YAML 占位符用 `${VAR:default}`、compose/shell 用 `${VAR:-default}`
 - IDEA「more than one bean」是插件误报，处置见[常用命令 · IDE 假告警](../doc/agents/常用命令.md#ide-假告警idea)；禁加 `@Primary` / `@Qualifier` / `@MapperScan`
 - 完整环境清单与踩坑见[后端机制 · 构建与启动](../doc/agents/后端机制.md#构建与启动)
