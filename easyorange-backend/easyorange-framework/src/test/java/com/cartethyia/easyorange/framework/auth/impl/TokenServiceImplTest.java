@@ -3,7 +3,6 @@ package com.cartethyia.easyorange.framework.auth.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -20,11 +19,11 @@ import com.cartethyia.easyorange.framework.testsupport.PropertyBindings;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -111,10 +110,7 @@ class TokenServiceImplTest {
 
         tokenService.revokeAccessToken("access-token");
 
-        verify(valueOps)
-                .set(
-                        eq(LoginCacheConstants.TOKEN_BLACKLIST_KEY + "jti-1"), eq("1"),
-                        anyLong(), eq(TimeUnit.SECONDS));
+        verify(valueOps).set(eq(LoginCacheConstants.TOKEN_BLACKLIST_KEY + "jti-1"), eq("1"), any(Duration.class));
     }
 
     // ==================== refresh token：create ====================
@@ -126,7 +122,7 @@ class TokenServiceImplTest {
 
         assertThat(token).isNotBlank();
         var hash = sha256(token);
-        verify(valueOps).set(eq(SESSION + hash), eq(USER_ID), eq(7L * 24 * 3600), eq(TimeUnit.SECONDS));
+        verify(valueOps).set(eq(SESSION + hash), eq(USER_ID), eq(Duration.ofDays(7)));
         verify(setOps).add(USER_KEYPREFIX + USER_ID, hash);
     }
 
@@ -150,9 +146,9 @@ class TokenServiceImplTest {
         assertThat(rotation.userId()).isEqualTo(USER_ID);
         assertThat(rotation.newToken()).isNotBlank();
         verify(stringRedisTemplate).delete(SESSION + oldHash);
-        verify(valueOps).set(eq(USED + oldHash), anyString(), any(Long.class), eq(TimeUnit.SECONDS));
+        verify(valueOps).set(eq(USED + oldHash), anyString(), any(Duration.class));
         var newHash = sha256(rotation.newToken());
-        verify(valueOps).set(eq(SESSION + newHash), eq(USER_ID), any(Long.class), eq(TimeUnit.SECONDS));
+        verify(valueOps).set(eq(SESSION + newHash), eq(USER_ID), any(Duration.class));
         verify(setOps).remove(USER_KEYPREFIX + USER_ID, oldHash);
         verify(setOps).add(USER_KEYPREFIX + USER_ID, newHash);
     }
@@ -172,7 +168,7 @@ class TokenServiceImplTest {
 
         // 吊销所有会话
         verify(stringRedisTemplate).delete(SESSION + otherHash);
-        verify(valueOps).set(eq(USED + otherHash), anyString(), any(Long.class), eq(TimeUnit.SECONDS));
+        verify(valueOps).set(eq(USED + otherHash), anyString(), any(Duration.class));
         verify(stringRedisTemplate).delete(USER_KEYPREFIX + USER_ID);
     }
 
@@ -213,7 +209,7 @@ class TokenServiceImplTest {
         tokenService.revokeRefreshToken(token);
 
         verify(stringRedisTemplate).delete(SESSION + hash);
-        verify(valueOps).set(eq(USED + hash), anyString(), any(Long.class), eq(TimeUnit.SECONDS));
+        verify(valueOps).set(eq(USED + hash), anyString(), any(Duration.class));
         verify(setOps).remove(USER_KEYPREFIX + USER_ID, hash);
     }
 
@@ -240,13 +236,10 @@ class TokenServiceImplTest {
 
         verify(stringRedisTemplate).delete(SESSION + h1);
         verify(stringRedisTemplate).delete(SESSION + h2);
-        verify(valueOps).set(eq(USED + h1), anyString(), any(Long.class), eq(TimeUnit.SECONDS));
-        verify(valueOps).set(eq(USED + h2), anyString(), any(Long.class), eq(TimeUnit.SECONDS));
+        verify(valueOps).set(eq(USED + h1), anyString(), any(Duration.class));
+        verify(valueOps).set(eq(USED + h2), anyString(), any(Duration.class));
         verify(stringRedisTemplate).delete(USER_KEYPREFIX + USER_ID);
-        verify(valueOps)
-                .set(
-                        eq(LoginCacheConstants.FORCE_LOGOUT_KEY + USER_ID), anyString(),
-                        anyLong(), eq(TimeUnit.MINUTES));
+        verify(valueOps).set(eq(LoginCacheConstants.FORCE_LOGOUT_KEY + USER_ID), anyString(), any(Duration.class));
     }
 
     // ==================== helpers ====================

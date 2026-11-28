@@ -3,7 +3,6 @@ package com.cartethyia.easyorange.user.adapter.outbound.cache;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -15,7 +14,7 @@ import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.user.domain.constant.UserSecurityConstant;
 import com.cartethyia.easyorange.user.domain.port.SmsSenderPort;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,18 +52,8 @@ class RedisSmsCodeAdapterTest {
 
         InOrder ordered = inOrder(smsSenderPort, valueOps);
         ordered.verify(smsSenderPort).send(eq(PHONE), anyString());
-        ordered.verify(valueOps)
-                .set(
-                        eq(CODE_KEY),
-                        anyString(),
-                        eq(UserSecurityConstant.SMS_CODE_TTL.getSeconds()),
-                        eq(TimeUnit.SECONDS));
-        ordered.verify(valueOps)
-                .set(
-                        eq(LIMIT_KEY),
-                        anyString(),
-                        eq(UserSecurityConstant.SMS_SEND_INTERVAL.getSeconds()),
-                        eq(TimeUnit.SECONDS));
+        ordered.verify(valueOps).set(eq(CODE_KEY), anyString(), eq(UserSecurityConstant.SMS_CODE_TTL));
+        ordered.verify(valueOps).set(eq(LIMIT_KEY), anyString(), eq(UserSecurityConstant.SMS_SEND_INTERVAL));
     }
 
     @Test
@@ -74,8 +63,8 @@ class RedisSmsCodeAdapterTest {
 
         assertThatThrownBy(() -> adapter.send(PHONE)).isInstanceOf(IllegalStateException.class);
 
-        verify(valueOps, never()).set(eq(CODE_KEY), anyString(), anyLong(), any(TimeUnit.class));
-        verify(valueOps, never()).set(eq(LIMIT_KEY), anyString(), anyLong(), any(TimeUnit.class));
+        verify(valueOps, never()).set(eq(CODE_KEY), anyString(), any(Duration.class));
+        verify(valueOps, never()).set(eq(LIMIT_KEY), anyString(), any(Duration.class));
         verify(valueOps).increment(DAILY_KEY);
     }
 

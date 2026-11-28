@@ -23,6 +23,7 @@ import com.cartethyia.easyorange.framework.util.DistributedRateLimiter;
 import com.cartethyia.easyorange.framework.util.LocalRateLimiter;
 import com.cartethyia.easyorange.framework.web.ErrorResponseWriter;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -195,7 +196,7 @@ class RateLimitFilterTest {
         @SuppressWarnings("unchecked")
         ValueOperations<Object, Object> valueOps = mock(ValueOperations.class);
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
-        when(valueOps.setIfAbsent(anyString(), any(), anyLong(), any())).thenReturn(false);
+        when(valueOps.setIfAbsent(anyString(), any(), any(Duration.class))).thenReturn(false);
         stubHandler(handlerFor("noSkip"));
 
         var req = new MockHttpServletRequest("POST", "/api/orders");
@@ -207,7 +208,7 @@ class RateLimitFilterTest {
         assertThat(res.getStatus()).isEqualTo(429);
         assertThat(res.getContentAsString()).contains("A0429");
         assertThat(invoked).isFalse();
-        verify(valueOps).setIfAbsent(anyString(), any(), anyLong(), any());
+        verify(valueOps).setIfAbsent(anyString(), any(), any(Duration.class));
     }
 
     @Test
@@ -216,7 +217,7 @@ class RateLimitFilterTest {
         @SuppressWarnings("unchecked")
         ValueOperations<Object, Object> valueOps = mock(ValueOperations.class);
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
-        when(valueOps.setIfAbsent(anyString(), any(), anyLong(), any())).thenReturn(true);
+        when(valueOps.setIfAbsent(anyString(), any(), any(Duration.class))).thenReturn(true);
         stubHandler(handlerFor("noSkip"));
 
         filter.doFilter(
@@ -227,7 +228,7 @@ class RateLimitFilterTest {
                 (r, s) -> {});
 
         var keyCaptor = ArgumentCaptor.forClass(String.class);
-        verify(valueOps, times(2)).setIfAbsent(keyCaptor.capture(), any(), anyLong(), any());
+        verify(valueOps, times(2)).setIfAbsent(keyCaptor.capture(), any(), any(Duration.class));
 
         assertThat(keyCaptor.getAllValues()).doesNotHaveDuplicates();
         assertThat(keyCaptor.getAllValues().get(0)).contains(":POST:/api/favorites/2001:");
@@ -258,7 +259,7 @@ class RateLimitFilterTest {
         @SuppressWarnings("unchecked")
         ValueOperations<Object, Object> valueOps = mock(ValueOperations.class);
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
-        when(valueOps.setIfAbsent(anyString(), any(), anyLong(), any())).thenReturn(false);
+        when(valueOps.setIfAbsent(anyString(), any(), any(Duration.class))).thenReturn(false);
         stubHandler(handlerFor("noSkip"));
         filter = newFilter(new RateLimitFilterProperties(
                 true, List.of(), new RepeatSubmitConfig(true, 3000L, "不允许重复提交", List.of(), List.of("/mcp"))));

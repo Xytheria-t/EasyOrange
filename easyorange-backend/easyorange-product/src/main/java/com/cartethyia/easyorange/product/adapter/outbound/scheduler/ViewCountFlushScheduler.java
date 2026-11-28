@@ -1,7 +1,7 @@
 package com.cartethyia.easyorange.product.adapter.outbound.scheduler;
 
 import com.cartethyia.easyorange.product.application.service.ViewCountFlushAppService;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -20,7 +20,7 @@ public class ViewCountFlushScheduler {
 
     @Scheduled(initialDelay = 15000, fixedRate = 5000)
     public void flush() {
-        var locked = redisTemplate.opsForValue().setIfAbsent(VIEW_COUNT_LOCK, "1", 10, TimeUnit.SECONDS);
+        var locked = redisTemplate.opsForValue().setIfAbsent(VIEW_COUNT_LOCK, "1", Duration.ofSeconds(10));
         if (!Boolean.TRUE.equals(locked)) return;
 
         try {

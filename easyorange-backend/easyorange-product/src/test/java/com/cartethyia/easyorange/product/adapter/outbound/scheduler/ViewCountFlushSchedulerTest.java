@@ -4,7 +4,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.cartethyia.easyorange.product.application.service.ViewCountFlushAppService;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -39,7 +39,7 @@ class ViewCountFlushSchedulerTest {
         @DisplayName("获取锁成功后执行批处理")
         void flush_lockAcquired_callsProcessor() {
             when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-            when(valueOperations.setIfAbsent(eq("eo:product:views:lock"), eq("1"), eq(10L), eq(TimeUnit.SECONDS)))
+            when(valueOperations.setIfAbsent(eq("eo:product:views:lock"), eq("1"), eq(Duration.ofSeconds(10))))
                     .thenReturn(true);
 
             scheduler.flush();
@@ -52,7 +52,7 @@ class ViewCountFlushSchedulerTest {
         @DisplayName("未获取到锁时跳过")
         void flush_lockNotAcquired_skips() {
             when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-            when(valueOperations.setIfAbsent(anyString(), any(), anyLong(), any()))
+            when(valueOperations.setIfAbsent(anyString(), any(), any(Duration.class)))
                     .thenReturn(false);
 
             scheduler.flush();
@@ -65,7 +65,7 @@ class ViewCountFlushSchedulerTest {
         @DisplayName("批处理异常时释放锁")
         void flush_processorError_releasesLock() {
             when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-            when(valueOperations.setIfAbsent(anyString(), any(), anyLong(), any()))
+            when(valueOperations.setIfAbsent(anyString(), any(), any(Duration.class)))
                     .thenReturn(true);
             doThrow(new RuntimeException("Flush error")).when(batchProcessor).flush();
 

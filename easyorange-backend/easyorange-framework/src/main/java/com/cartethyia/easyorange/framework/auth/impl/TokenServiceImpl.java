@@ -18,7 +18,6 @@ import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -91,7 +90,7 @@ public class TokenServiceImpl implements TokenService {
                 if (expiresAt != null) {
                     var ttl = Duration.between(Instant.now(), expiresAt).getSeconds();
                     if (ttl > 0) {
-                        stringRedisTemplate.opsForValue().set(getBlacklistKey(jti), "1", ttl, TimeUnit.SECONDS);
+                        stringRedisTemplate.opsForValue().set(getBlacklistKey(jti), "1", Duration.ofSeconds(ttl));
                     }
                 }
             }
@@ -150,7 +149,7 @@ public class TokenServiceImpl implements TokenService {
     private String issueSession(String userId) {
         var token = generateToken();
         var hash = sha256(token);
-        stringRedisTemplate.opsForValue().set(SESSION_KEY + hash, userId, ttlSeconds(), TimeUnit.SECONDS);
+        stringRedisTemplate.opsForValue().set(SESSION_KEY + hash, userId, Duration.ofSeconds(ttlSeconds()));
         stringRedisTemplate.opsForSet().add(USER_KEY + userId, hash);
         return token;
     }
@@ -163,8 +162,7 @@ public class TokenServiceImpl implements TokenService {
                 .set(
                         USED_KEY + hash,
                         userId + ":" + System.currentTimeMillis(),
-                        USED_MARKER_TTL_SECONDS,
-                        TimeUnit.SECONDS);
+                        Duration.ofSeconds(USED_MARKER_TTL_SECONDS));
         stringRedisTemplate.opsForSet().remove(USER_KEY + userId, hash);
     }
 
@@ -176,8 +174,7 @@ public class TokenServiceImpl implements TokenService {
                 .set(
                         getForceLogoutKey(userId),
                         String.valueOf(System.currentTimeMillis()),
-                        jwtProperties.accessTokenExpiration(),
-                        TimeUnit.MINUTES);
+                        Duration.ofMinutes(jwtProperties.accessTokenExpiration()));
     }
 
     /** 吊销指定用户全部活跃会话（强制下线 / 改密 / 盗用）。 */
@@ -191,8 +188,7 @@ public class TokenServiceImpl implements TokenService {
                         .set(
                                 USED_KEY + h,
                                 userId + ":" + System.currentTimeMillis(),
-                                USED_MARKER_TTL_SECONDS,
-                                TimeUnit.SECONDS);
+                                Duration.ofSeconds(USED_MARKER_TTL_SECONDS));
             }
             stringRedisTemplate.delete(USER_KEY + userId);
         }

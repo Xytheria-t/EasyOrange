@@ -1,7 +1,7 @@
 package com.cartethyia.easyorange.framework.web.idempotency;
 
 import com.cartethyia.easyorange.framework.config.properties.IdempotencyProperties;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -94,7 +94,7 @@ public class IdempotencyService {
         try {
             return Boolean.TRUE.equals(redisTemplate
                     .opsForValue()
-                    .setIfAbsent(lockKey, LOCK_MARKER, properties.lockTtlSeconds(), TimeUnit.SECONDS));
+                    .setIfAbsent(lockKey, LOCK_MARKER, Duration.ofSeconds(properties.lockTtlSeconds())));
         } catch (Exception e) {
             throw new RedisUnavailableException(e);
         }
@@ -103,7 +103,7 @@ public class IdempotencyService {
     /** 写结果缓存；失败仅记日志，不影响已执行的业务结果。 */
     private void cacheResult(String resultKey, Object result, long ttl, String key) {
         try {
-            redisTemplate.opsForValue().set(resultKey, result, ttl, TimeUnit.SECONDS);
+            redisTemplate.opsForValue().set(resultKey, result, Duration.ofSeconds(ttl));
         } catch (Exception e) {
             log.warn("action=idempotency_cache_write_error, key={}", key, e);
         }

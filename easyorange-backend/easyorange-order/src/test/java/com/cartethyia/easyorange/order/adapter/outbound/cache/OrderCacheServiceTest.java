@@ -8,10 +8,10 @@ import com.cartethyia.easyorange.common.result.PageResult;
 import com.cartethyia.easyorange.order.application.dto.OrderVO;
 import com.cartethyia.easyorange.order.domain.enums.OrderStatus;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -82,7 +82,7 @@ class OrderCacheServiceTest {
         assertThat(cachedResult.get().records()).hasSize(2);
         assertThat(cachedResult.get().total()).isEqualTo(2);
 
-        verify(valueOperations).set(eq(cacheKey), eq(testOrderPage), eq(30L), eq(TimeUnit.MINUTES));
+        verify(valueOperations).set(eq(cacheKey), eq(testOrderPage), eq(Duration.ofMinutes(30)));
     }
 
     @Test
@@ -112,7 +112,7 @@ class OrderCacheServiceTest {
         orderCachePort.putOrderList(null, testOrderPage);
         orderCachePort.getOrderList(null);
 
-        verify(valueOperations, never()).set(anyString(), any(), anyLong(), any());
+        verify(valueOperations, never()).set(anyString(), any(), any(Duration.class));
         verify(valueOperations, never()).get(anyString());
     }
 

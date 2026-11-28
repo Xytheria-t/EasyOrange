@@ -226,13 +226,12 @@ public class AdminProductAdapter implements AdminProductPort {
 
         Product product = findProductOrThrow(productId);
 
-        Transition<Product, ?> transition =
-                switch (newStatus) {
-                    case ONLINE -> product.putOnline();
-                    case OFFLINE -> product.takeOffline();
-                    case SOLD -> product.markAsSold().orElse(null);
-                    default -> throw BusinessException.of("不支持将该商品状态改为: " + newStatus.getDesc());
-                };
+        Transition<Product, ?> transition = switch (newStatus) {
+            case ONLINE -> product.putOnline();
+            case OFFLINE -> product.takeOffline();
+            case SOLD -> product.markAsSold().orElse(null);
+            default -> throw BusinessException.of("不支持将该商品状态改为: " + newStatus.getDesc());
+        };
         if (transition != null) {
             productRepository.save(transition.aggregate());
             domainEventPublisher.publish(transition.event());

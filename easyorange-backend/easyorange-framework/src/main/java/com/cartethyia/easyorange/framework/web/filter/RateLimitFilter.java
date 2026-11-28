@@ -18,6 +18,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.lang.annotation.Annotation;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -203,7 +204,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         try {
             if (Boolean.FALSE.equals(
-                    redisTemplate.opsForValue().setIfAbsent(key, "1", intervalMs, TimeUnit.MILLISECONDS))) {
+                    redisTemplate.opsForValue().setIfAbsent(key, "1", Duration.ofMillis(intervalMs)))) {
                 throw BusinessException.of(config.message());
             }
         } catch (BusinessException ex) {

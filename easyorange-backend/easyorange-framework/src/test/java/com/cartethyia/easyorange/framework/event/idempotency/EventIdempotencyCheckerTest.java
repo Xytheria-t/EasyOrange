@@ -2,16 +2,15 @@ package com.cartethyia.easyorange.framework.event.idempotency;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,7 +48,7 @@ class EventIdempotencyCheckerTest {
     void setUp() {
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> valueOps = mock(ValueOperations.class);
-        when(valueOps.setIfAbsent(anyString(), anyString(), anyLong(), any(TimeUnit.class)))
+        when(valueOps.setIfAbsent(anyString(), anyString(), any(Duration.class)))
                 .thenAnswer(inv -> store.putIfAbsent(inv.getArgument(0), inv.getArgument(1)) == null);
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         when(redisTemplate.delete(anyString())).thenAnswer(inv -> store.remove(inv.getArgument(0)) != null);
@@ -84,7 +83,7 @@ class EventIdempotencyCheckerTest {
     void tryMark_usesAtomicSetNxEx() {
         checker.tryMark(EVENT_TYPE, EVENT_ID);
 
-        verify(redisTemplate.opsForValue()).setIfAbsent(eq(DONE_KEY), eq("1"), eq(24L), eq(TimeUnit.HOURS));
+        verify(redisTemplate.opsForValue()).setIfAbsent(eq(DONE_KEY), eq("1"), eq(Duration.ofHours(24)));
     }
 
     @Test

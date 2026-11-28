@@ -2,7 +2,7 @@ package com.cartethyia.easyorange.product.adapter.outbound.scheduler;
 
 import com.cartethyia.easyorange.framework.metrics.BusinessMetricsService;
 import com.cartethyia.easyorange.product.domain.repository.StockLedgerRepository;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -33,7 +33,7 @@ public class StockReconcileScheduler {
 
     @Scheduled(cron = "${easyorange.product.stock-reconcile.cron:0 20 3 * * ?}")
     public void reconcile() {
-        var locked = redisTemplate.opsForValue().setIfAbsent(RECONCILE_LOCK, "1", 10, TimeUnit.MINUTES);
+        var locked = redisTemplate.opsForValue().setIfAbsent(RECONCILE_LOCK, "1", Duration.ofMinutes(10));
         if (!Boolean.TRUE.equals(locked)) {
             return;
         }

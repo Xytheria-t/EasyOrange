@@ -86,7 +86,7 @@ class ChatSessionStoreTest {
         store.saveTurns("user-42", "sess-1", List.of());
 
         verifyNoInteractions(listOps);
-        verify(redis, never()).expire(anyString(), any());
+        verify(redis, never()).expire(anyString(), any(Duration.class));
     }
 
     @Test

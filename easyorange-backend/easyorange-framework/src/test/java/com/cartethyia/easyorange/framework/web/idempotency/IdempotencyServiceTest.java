@@ -3,7 +3,6 @@ package com.cartethyia.easyorange.framework.web.idempotency;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -11,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.cartethyia.easyorange.framework.config.properties.IdempotencyProperties;
 import com.cartethyia.easyorange.framework.testsupport.PropertyBindings;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -57,14 +57,14 @@ class IdempotencyServiceTest {
         @SuppressWarnings("unchecked")
         ValueOperations<Object, Object> vo = mock(ValueOperations.class);
         when(vo.get(any())).thenAnswer(inv -> store.get(inv.getArgument(0)));
-        when(vo.setIfAbsent(any(), any(), anyLong(), any()))
+        when(vo.setIfAbsent(any(), any(), any(Duration.class)))
                 .thenAnswer(inv -> store.putIfAbsent(inv.getArgument(0), "1") == null);
         doAnswer(inv -> {
                     store.put(inv.getArgument(0), inv.getArgument(1));
                     return null;
                 })
                 .when(vo)
-                .set(any(), any(), anyLong(), any());
+                .set(any(), any(), any(Duration.class));
 
         when(redisTemplate.opsForValue()).thenReturn(vo);
         when(redisTemplate.delete(anyString())).thenAnswer(inv -> store.remove(inv.getArgument(0)) != null);

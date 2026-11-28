@@ -3,7 +3,6 @@ package com.cartethyia.easyorange.user.adapter.outbound.cache;
 import com.cartethyia.easyorange.framework.auth.LoginCacheConstants;
 import com.cartethyia.easyorange.user.domain.port.LoginAttemptPort;
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -24,7 +23,7 @@ public class RedisLoginAttemptAdapter implements LoginAttemptPort {
         // 不用滑动窗口是因为滑动窗口每次自增都要续期，等于用「持续尝试者永不被锁」的规则
         // 换不到额外安全性——账号被盗场景下攻击者持续重试只会让锁定永不触发
         if (count != null && count == 1) {
-            redisTemplate.expire(key, expireAfter.toMinutes(), TimeUnit.MINUTES);
+            redisTemplate.expire(key, expireAfter);
         }
         return count != null ? count : 0;
     }

@@ -1,6 +1,6 @@
 package com.cartethyia.easyorange.framework.event.idempotency;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -37,7 +37,7 @@ public class EventIdempotencyChecker {
     public boolean tryMark(String eventType, String eventId) {
         return Boolean.TRUE.equals(redisTemplate
                 .opsForValue()
-                .setIfAbsent(EVENT_DONE_PREFIX + eventType + ":" + eventId, "1", DONE_TTL_HOURS, TimeUnit.HOURS));
+                .setIfAbsent(EVENT_DONE_PREFIX + eventType + ":" + eventId, "1", Duration.ofHours(DONE_TTL_HOURS)));
     }
 
     /**

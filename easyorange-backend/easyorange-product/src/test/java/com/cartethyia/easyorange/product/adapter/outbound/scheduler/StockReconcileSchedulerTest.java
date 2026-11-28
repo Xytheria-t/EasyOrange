@@ -7,8 +7,8 @@ import static org.mockito.Mockito.*;
 import com.cartethyia.easyorange.framework.metrics.BusinessMetricsService;
 import com.cartethyia.easyorange.product.domain.repository.StockLedgerRepository;
 import com.cartethyia.easyorange.product.domain.valueobject.StockDrift;
+import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -48,7 +48,7 @@ class StockReconcileSchedulerTest {
         @DisplayName("无漂移时不打指标，且释放锁")
         void reconcile_noDrift_recordsNothing() {
             when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-            when(valueOperations.setIfAbsent(eq(LOCK_KEY), eq("1"), eq(10L), eq(TimeUnit.MINUTES)))
+            when(valueOperations.setIfAbsent(eq(LOCK_KEY), eq("1"), eq(Duration.ofMinutes(10))))
                     .thenReturn(true);
             when(stockLedgerRepository.findDrifts(anyInt())).thenReturn(List.of());
 
@@ -62,7 +62,7 @@ class StockReconcileSchedulerTest {
         @DisplayName("发现漂移时按条数打指标")
         void reconcile_withDrift_recordsMetric() {
             when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-            when(valueOperations.setIfAbsent(eq(LOCK_KEY), eq("1"), eq(10L), eq(TimeUnit.MINUTES)))
+            when(valueOperations.setIfAbsent(eq(LOCK_KEY), eq("1"), eq(Duration.ofMinutes(10))))
                     .thenReturn(true);
             when(stockLedgerRepository.findDrifts(anyInt()))
                     .thenReturn(List.of(new StockDrift("p-1", 3, 2), new StockDrift("p-2", 0, 1)));
@@ -76,7 +76,7 @@ class StockReconcileSchedulerTest {
         @DisplayName("未抢到锁（多实例）时不查询也不打指标")
         void reconcile_lockNotAcquired_skips() {
             when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-            when(valueOperations.setIfAbsent(eq(LOCK_KEY), eq("1"), eq(10L), eq(TimeUnit.MINUTES)))
+            when(valueOperations.setIfAbsent(eq(LOCK_KEY), eq("1"), eq(Duration.ofMinutes(10))))
                     .thenReturn(false);
 
             scheduler.reconcile();

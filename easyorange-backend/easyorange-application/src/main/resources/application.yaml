@@ -34,6 +34,9 @@ spring:
       audio.transcription: false
       image: false
       moderation: false
+      # Spring AI 2.1 新增 decision 模型自动装配，默认 matchIfMissing=true，无 key 会在启动期
+      # 因凭据校验失败；本项目决策要走自研 ChatToolLoop（不用 DecisionModel），显式关掉
+      decision: false
 
     # MCP server — 对外公开的只读工具集（streamable HTTP，端点 /mcp，4 个工具）。
     # 外部 MCP client（Cursor / Claude Desktop）无用户上下文：只暴露在售商品检索/详情、

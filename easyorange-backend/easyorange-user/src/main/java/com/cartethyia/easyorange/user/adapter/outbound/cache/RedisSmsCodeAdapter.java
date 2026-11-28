@@ -3,7 +3,7 @@ package com.cartethyia.easyorange.user.adapter.outbound.cache;
 import com.cartethyia.easyorange.user.domain.constant.UserSecurityConstant;
 import com.cartethyia.easyorange.user.domain.port.SmsCodePort;
 import com.cartethyia.easyorange.user.domain.port.SmsSenderPort;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -37,7 +37,7 @@ public class RedisSmsCodeAdapter implements SmsCodePort {
         Long daily = redisTemplate.opsForValue().increment(DAILY_KEY + phone);
         if (daily != null) {
             if (daily == 1) {
-                redisTemplate.expire(DAILY_KEY + phone, 1, TimeUnit.DAYS);
+                redisTemplate.expire(DAILY_KEY + phone, Duration.ofDays(1));
             }
             if (daily > UserSecurityConstant.SMS_MAX_DAILY) {
                 return false;
@@ -48,12 +48,8 @@ public class RedisSmsCodeAdapter implements SmsCodePort {
         // 先投递后落码与间隔锁：发送失败时不残留码、不白锁 60 秒
         // （每日配额在投递前已计，失败尝试照扣防刷）
         smsSenderPort.send(phone, code);
-        redisTemplate
-                .opsForValue()
-                .set(CODE_KEY + phone, code, UserSecurityConstant.SMS_CODE_TTL.getSeconds(), TimeUnit.SECONDS);
-        redisTemplate
-                .opsForValue()
-                .set(LIMIT_KEY + phone, "1", UserSecurityConstant.SMS_SEND_INTERVAL.getSeconds(), TimeUnit.SECONDS);
+        redisTemplate.opsForValue().set(CODE_KEY + phone, code, UserSecurityConstant.SMS_CODE_TTL);
+        redisTemplate.opsForValue().set(LIMIT_KEY + phone, "1", UserSecurityConstant.SMS_SEND_INTERVAL);
 
         return true;
     }
@@ -76,7 +72,7 @@ public class RedisSmsCodeAdapter implements SmsCodePort {
         Long attempts = redisTemplate.opsForValue().increment(VERIFY_KEY + phone);
         if (attempts != null) {
             if (attempts == 1) {
-                redisTemplate.expire(VERIFY_KEY + phone, 10, TimeUnit.MINUTES);
+                redisTemplate.expire(VERIFY_KEY + phone, Duration.ofMinutes(10));
             }
             if (attempts > UserSecurityConstant.SMS_MAX_VERIFY_ATTEMPTS) {
                 redisTemplate.delete(CODE_KEY + phone);

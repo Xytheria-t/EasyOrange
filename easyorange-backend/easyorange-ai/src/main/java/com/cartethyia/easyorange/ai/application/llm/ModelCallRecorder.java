@@ -166,7 +166,7 @@ public class ModelCallRecorder {
                 return standard.intValue();
             }
             if (usage.getNativeUsage() instanceof CompletionUsage completionUsage) {
-                var field = completionUsage._additionalProperties().get(DEEPSEEK_CACHE_HIT_FIELD);
+                var field = completionUsage._allProperties().get(DEEPSEEK_CACHE_HIT_FIELD);
                 if (field != null) {
                     Long value = field.convert(Long.class);
                     return value == null ? 0 : value.intValue();

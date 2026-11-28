@@ -3,10 +3,10 @@ package com.cartethyia.easyorange.order.adapter.outbound.cache;
 import com.cartethyia.easyorange.common.result.PageResult;
 import com.cartethyia.easyorange.order.application.dto.OrderVO;
 import com.cartethyia.easyorange.order.domain.port.OrderCachePort;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Primary;
@@ -45,7 +45,7 @@ public class RedisOrderCacheAdapter implements OrderCachePort<OrderVO> {
     public void putOrderList(String cacheKey, PageResult<OrderVO> pageResult) {
         if (cacheKey == null || pageResult == null) return;
         try {
-            redisTemplate.opsForValue().set(cacheKey, pageResult, TTL_MINUTES, TimeUnit.MINUTES);
+            redisTemplate.opsForValue().set(cacheKey, pageResult, Duration.ofMinutes(TTL_MINUTES));
         } catch (Exception e) {
             log.warn("Failed to set order list cache: key={}", cacheKey, e);
         }

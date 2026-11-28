@@ -56,15 +56,14 @@ public class AdminProductAuditAdapter implements AdminProductAuditPort {
         AuditAction action = parseAction(actionCode);
 
         String beforeStatus = product.getStatus().getCode();
-        Transition<Product, ?> t =
-                switch (action) {
-                    case APPROVED -> product.approve(reason);
-                    case REJECTED -> {
-                        BizRequire.notBlank(reason, "拒绝时必须填写原因");
-                        yield product.reject(reason);
-                    }
-                    default -> throw BusinessException.of("无效的审核动作");
-                };
+        Transition<Product, ?> t = switch (action) {
+            case APPROVED -> product.approve(reason);
+            case REJECTED -> {
+                BizRequire.notBlank(reason, "拒绝时必须填写原因");
+                yield product.reject(reason);
+            }
+            default -> throw BusinessException.of("无效的审核动作");
+        };
 
         productRepository.save(t.aggregate());
 

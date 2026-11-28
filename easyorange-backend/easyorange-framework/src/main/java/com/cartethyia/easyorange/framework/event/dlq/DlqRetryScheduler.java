@@ -166,13 +166,12 @@ public class DlqRetryScheduler {
             return true;
         }
         Object time = retries.get(0) instanceof Map<?, ?> first ? first.get("time") : null;
-        long deathMillis =
-                switch (time) {
-                    case null -> -1;
-                    case Number n -> n.longValue();
-                    case Date d -> d.getTime();
-                    default -> -1;
-                };
+        long deathMillis = switch (time) {
+            case null -> -1;
+            case Number n -> n.longValue();
+            case Date d -> d.getTime();
+            default -> -1;
+        };
         if (deathMillis < 0) {
             return true;
         }
