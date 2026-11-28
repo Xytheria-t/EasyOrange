@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { server } from './mocks/server';
 
 // 全局 MSW 生命周期：所有测试自动 mock HTTP 请求
-server.listen({ onUnhandledRequest: 'error' });
+server.listen({ onUnhandledFrame: 'error' });
 afterEach(() => server.resetHandlers());
 
 // Node.js 26 内置 localStorage 需要 --localstorage-file flag，jsdom 环境不兼容

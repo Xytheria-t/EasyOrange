@@ -18,10 +18,9 @@
     "forceConsistentCasingInFileNames": true,
     "noImplicitOverride": true,
     "verbatimModuleSyntax": true,
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@types/*": ["src/types/*"]
+      "@/*": ["./src/*"],
+      "@types/*": ["./src/types/*"]
     },
     "types": ["vite/client"]
   },

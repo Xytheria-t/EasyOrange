@@ -73,5 +73,17 @@
     "files": {
         "ignoreUnknown": true,
         "includes": ["src/**", "!src/styles/tailwind.css"]
-    }
+    },
+    "overrides": [
+        {
+            "includes": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/testUtils/**"],
+            "linter": {
+                "rules": {
+                    "correctness": {
+                        "noComponentHookFactories": "off"
+                    }
+                }
+            }
+        }
+    ]
 }

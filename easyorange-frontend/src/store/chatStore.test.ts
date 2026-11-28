@@ -133,15 +133,13 @@ describe('chatStore', () => {
     });
 
     describe('setConnectionStatus', () => {
-        it.each([
-            'connected',
-            'connecting',
-            'disconnected',
-            'reconnecting',
-        ] as const)('sets connection status to %s', status => {
-            useChatStore.getState().setConnectionStatus(status);
-            expect(useChatStore.getState().connectionStatus).toBe(status);
-        });
+        it.each(['connected', 'connecting', 'disconnected', 'reconnecting'] as const)(
+            'sets connection status to %s',
+            status => {
+                useChatStore.getState().setConnectionStatus(status);
+                expect(useChatStore.getState().connectionStatus).toBe(status);
+            }
+        );
     });
 
     describe('reset', () => {

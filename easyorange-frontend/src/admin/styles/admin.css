@@ -672,7 +672,8 @@
     .admin-sidebar .nav-item-text,
     /* 写成三级：桌面端 `.admin-sidebar.collapsed .sidebar-env-text` 已经是三级，
        这里若只写两级就会被它按源码顺序压掉。 */
-        .admin-sidebar .sidebar-env
+        .admin-sidebar
+        .sidebar-env
         .sidebar-env-text,
     .admin-sidebar .sidebar-back-link span {
         opacity: 0;
